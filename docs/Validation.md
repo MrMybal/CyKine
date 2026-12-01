@@ -24,6 +24,7 @@ Tous les tests sont compilés en `/W4 /WX` (MSVC) ou `-Wall -Wextra -Wpedantic -
 | `windows-x64-tests` (SIMD + glTF + exemples + mesures) | 9/9 |
 | `windows-x64-cyphys` (+ `CyKine::CyphysBridge` sur Cyphys::Runtime installé) | 10/10 |
 | `windows-x64-scalar` (`CYKINE_ENABLE_SIMD=OFF`) | 9/9 |
+| `windows-x64-asan` (Debug, AddressSanitizer sur toutes les cibles, exemples compris) | 8/8 (sans `cykine_measurements_quick`) |
 | `scripts/verify_simd.py` (CYKINE_SIMD = scalar … sve) | PASS |
 | `cmake --install … --prefix build/install` + `tests/consumer` | OK ; shaders compilés en SPIR-V depuis `CyKine_SHADERS_DIR` seul |
 
@@ -34,7 +35,7 @@ Non vérifié sur cette machine : Linux / macOS (preset `portable-tests`), Andro
 
 ```text
 python scripts/build.py [--preset windows-x64-tests] [--with-cyphys auto] [--install-prefix build/install]
-python scripts/validate.py         # tests + scalar + cyphys (si installé) + install + consommateur + sweep SIMD
+python scripts/validate.py         # tests + scalar + ASan + cyphys (si installé) + install + consommateur + sweep SIMD
 python scripts/verify_simd.py      # CYKINE_SIMD=scalar|sse2|avx2|avx512|neon|sve sur les tests SIMD
 python scripts/build_android.py    # NDK arm64-v8a (preset android-arm64)
 ```

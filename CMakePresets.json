@@ -123,6 +123,12 @@
       "output": { "outputOnFailure": true }
     },
     {
+      "name": "windows-x64-asan",
+      "configurePreset": "windows-x64-asan",
+      "configuration": "Debug",
+      "output": { "outputOnFailure": true }
+    },
+    {
       "name": "portable-tests",
       "configurePreset": "portable-tests",
       "output": { "outputOnFailure": true }

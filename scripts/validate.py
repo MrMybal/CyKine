@@ -4,6 +4,7 @@
   1. configure + build the test preset (warnings as errors), run ctest
      (contracts, regressions of every milestone, Slang layout + SPIR-V compile when slangc exists)
   2. optional scalar preset (CYKINE_ENABLE_SIMD=OFF) + ctest
+     and AddressSanitizer preset (Windows, Debug: every target, examples included) + ctest
   3. optional Cyphys bridge preset when ../Cyphys/build/install exists
   4. cmake --install into build/install and build tests/consumer against it
   5. SIMD dispatch sweep (scripts/verify_simd.py)
@@ -50,6 +51,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="Release")
     ap.add_argument("--skip-scalar", action="store_true")
+    ap.add_argument("--skip-asan", action="store_true")
     ap.add_argument("--skip-cyphys", action="store_true")
     ap.add_argument("--skip-consumer", action="store_true")
     args = ap.parse_args()
@@ -65,6 +67,11 @@ def main() -> int:
 
     if not args.skip_scalar and windows:
         build_and_test(cmake, "windows-x64-scalar", args.config, extra)
+
+    if not args.skip_asan and windows:
+        # Builds every target of the preset (tests, examples, measurements): an executable
+        # left unsanitized fails to link against the sanitized libraries.
+        build_and_test(cmake, "windows-x64-asan", "Debug", extra)
 
     prefixes = cykbuild.cyphys_prefixes()
     if not args.skip_cyphys and prefixes and windows:

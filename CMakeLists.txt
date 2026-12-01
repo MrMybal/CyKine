@@ -280,6 +280,16 @@ install(DIRECTORY docs/ DESTINATION ${CMAKE_INSTALL_DOCDIR})
 if(CYKINE_BUILD_TESTS)
     enable_testing()
 
+    # The MSVC AddressSanitizer runtime DLL sits next to cl.exe, which is not on the PATH of a
+    # plain shell: without it a sanitized test exits with 0xc0000135 (DLL not found).
+    function(cykine_sanitizer_test_environment test_name)
+        if(CYKINE_SANITIZE_ADDRESS AND MSVC)
+            get_filename_component(cykine_msvc_bin "${CMAKE_CXX_COMPILER}" DIRECTORY)
+            set_tests_properties(${test_name} PROPERTIES
+                ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:${cykine_msvc_bin}")
+        endif()
+    endfunction()
+
     function(cykine_add_test test_name test_source)
         add_executable(${test_name} ${test_source})
         target_link_libraries(${test_name} PRIVATE CyKine::CyKine ${ARGN})
@@ -287,6 +297,7 @@ if(CYKINE_BUILD_TESTS)
         cykine_apply_compiler_flags(${test_name})
         cykine_apply_sanitizer(${test_name})
         add_test(NAME ${test_name} COMMAND ${test_name})
+        cykine_sanitizer_test_environment(${test_name})
     endfunction()
 
     # Jalon 0
@@ -322,6 +333,7 @@ if(CYKINE_BUILD_TESTS)
                 --probe ${CMAKE_CURRENT_SOURCE_DIR}/tests/slang/LayoutProbe.slang
                 --shaders ${CMAKE_CURRENT_SOURCE_DIR}/shaders/cykine
                 --work ${CMAKE_CURRENT_BINARY_DIR}/slang_check)
+        cykine_sanitizer_test_environment(cykine_slang_layout)
     else()
         message(STATUS "CyKine: slangc not found - Slang layout test skipped (set CYKINE_SLANG_DIR)")
     endif()
@@ -335,6 +347,9 @@ if(CYKINE_BUILD_MEASUREMENTS)
     target_link_libraries(cykine_measurements PRIVATE CyKine::CyKine)
     target_include_directories(cykine_measurements PRIVATE src tests)
     cykine_apply_compiler_flags(cykine_measurements)
+    # Every executable of a sanitized build is sanitized too: MSVC refuses to link an
+    # unsanitized object with sanitized libraries (LNK2038 annotate_string / annotate_vector).
+    cykine_apply_sanitizer(cykine_measurements)
     if(CYKINE_BUILD_TESTS AND NOT CYKINE_SANITIZE_ADDRESS)
         add_test(NAME cykine_measurements_quick COMMAND cykine_measurements --quick)
     endif()
@@ -349,6 +364,7 @@ if(CYKINE_BUILD_EXAMPLES)
         target_link_libraries(${ex_name} PRIVATE CyKine::CyKine ${ARGN})
         target_include_directories(${ex_name} PRIVATE examples tests)
         cykine_apply_compiler_flags(${ex_name})
+        cykine_apply_sanitizer(${ex_name})
     endfunction()
     cykine_add_example(cykine_ex_motion_matching_ik examples/MotionMatchingAndIkDemo.cpp)
     if(CYKINE_ENABLE_CYPHYS)
