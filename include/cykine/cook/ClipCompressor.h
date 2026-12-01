@@ -46,6 +46,8 @@ Status compressClip(const Skeleton& skeleton, const RawAnimClip& raw, const Comp
                     AnimClip& out, CompressionReport* report = nullptr);
 
 /// Max model-space virtual-vertex error of `clip` versus `raw` over all key frames.
+/// Returns +infinity (and worstBone = 0) when `clip` does not match `skeleton` and `raw`
+/// (empty clip, failed compression, other bone or frame count).
 float measureClipError(const Skeleton& skeleton, const RawAnimClip& raw, const AnimClip& clip,
                        float virtualVertexDistance = 0.10f, uint32_t* worstBone = nullptr);
 

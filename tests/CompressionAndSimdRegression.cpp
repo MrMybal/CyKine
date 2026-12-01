@@ -2,6 +2,7 @@
 // SIMD vs scalar parity on every compiled ISA, root motion, zero allocation.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -324,6 +325,27 @@ void testZeroAllocation(const Skeleton& skel, const AnimClip& clip) {
 
 }  // namespace
 
+/// measureClipError on a clip that does not match the skeleton and the raw frames must not
+/// read outside the clip: it reports an infinite error instead (it used to crash).
+void testMeasureErrorOnMismatchedClip(const Skeleton& skel, const RawAnimClip& walk, const RawAnimClip& run,
+                                      const AnimClip& runClip) {
+    uint32_t worst = 123;
+    const AnimClip empty;
+    CYK_CHECK(std::isinf(measureClipError(skel, walk, empty, 0.1f, &worst)));
+    CYK_CHECK(worst == 0);
+    // A clip of another length.
+    CYK_CHECK(run.frameCount != walk.frameCount);
+    CYK_CHECK(std::isinf(measureClipError(skel, walk, runClip)));
+    // What a failed compression leaves behind.
+    CompressionSettings impossible;
+    impossible.toleranceMeters = 1.0e-9f;
+    AnimClip failed;
+    CYK_CHECK(compressClip(skel, walk, impossible, failed) == Status::NotConverged);
+    CYK_CHECK(std::isinf(measureClipError(skel, walk, failed)));
+    // The matching clip still gives a finite error.
+    CYK_CHECK(std::isfinite(measureClipError(skel, run, runClip)));
+}
+
 int main() {
     const Skeleton skel = cyktest::makeHumanoid();
     cyktest::LocomotionParams walkParams;
@@ -344,6 +366,7 @@ int main() {
     AnimClip walkClip, runClip;
     testCompression(skel, walk, "walk", walkClip);
     testCompression(skel, run, "run+scale", runClip);
+    testMeasureErrorOnMismatchedClip(skel, walk, run, runClip);
     testCurves(skel, walk, walkClip);
     testCodec(skel, walkClip);
     testSimdParity();

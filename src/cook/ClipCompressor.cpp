@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 namespace cykine {
@@ -236,6 +237,15 @@ void boneErrors(const Skeleton& skeleton, const Dense& dense, const AnimClip& cl
 
 float measureClipError(const Skeleton& skeleton, const RawAnimClip& raw, const AnimClip& clip,
                        float virtualVertexDistance, uint32_t* worstBone) {
+    if (worstBone != nullptr) {
+        *worstBone = 0;
+    }
+    // A clip that does not describe this skeleton and these frames (empty, failed compression,
+    // other rig) has no measurable error: decoding it would read outside its tracks.
+    if (clip.boneCount() != skeleton.boneCount() || clip.frameCount() != raw.frameCount ||
+        clip.data().tracks.size() != skeleton.boneCount()) {
+        return std::numeric_limits<float>::infinity();
+    }
     const Dense dense = buildDense(skeleton, raw);
     std::vector<float> e, lr, lt, ls;
     boneErrors(skeleton, dense, clip, virtualVertexDistance, e, lr, lt, ls);
