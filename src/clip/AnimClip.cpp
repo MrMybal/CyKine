@@ -103,10 +103,12 @@ cysokl::i32 AnimClip::findCurve(CurveId id) const {
 }
 
 cysokl::usize AnimClip::compressedSizeBytes() const {
-    return sizeof(AnimClipData) + data_.tracks.size() * sizeof(BoneTrackFormat) +
-           data_.curves.size() * sizeof(CurveFormat) + data_.constants.size() * sizeof(float) +
-           data_.ranges.size() * sizeof(float) + data_.bits.size() * sizeof(cysokl::u32) +
-           data_.notifies.size() * sizeof(AnimNotifyDesc) + data_.syncMarkers.size() * sizeof(SyncMarkerDesc);
+    // The CLIP section of `.cykine` format 2 (BinaryCodec.cpp), field by field: fixed fields
+    // (id 8, sample rate 4, frame count 4, bone count 4, loop 1, root motion 1, root bone 4,
+    // stride 4) and the seven u64 array counts, then the records. The same on every platform.
+    constexpr cysokl::usize kFixed = 30 + 7 * 8;
+    return kFixed + data_.tracks.size() * 28 + data_.curves.size() * 24 + data_.constants.size() * 4 +
+           data_.ranges.size() * 4 + data_.bits.size() * 4 + data_.notifies.size() * 20 + data_.syncMarkers.size() * 12;
 }
 
 cyskalyr::Transform AnimClip::decodeBone(const Skeleton& skeleton, cysokl::u32 bone, cysokl::u32 frame) const {

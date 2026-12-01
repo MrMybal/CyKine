@@ -156,6 +156,8 @@ public:
     std::span<const AnimNotifyDesc> notifies() const { return data_.notifies; }
     std::span<const SyncMarkerDesc> syncMarkers() const { return data_.syncMarkers; }
 
+    /// Bytes of the clip in a `.cykine` file (its CLIP section, the name excluded): the same on
+    /// every platform and standard library.
     cysokl::usize compressedSizeBytes() const;
 
     /// Decodes a key frame for every bone into `out` (no allocation).

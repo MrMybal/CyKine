@@ -1,4 +1,5 @@
-// CyKine — Jalon 5 regression: CyKine::CyphysBridge on the real Cyphys::Runtime.
+// CyKine — Jalon 5 regression: CyKine::CyphysBridge on the real Cyphys::Runtime (0.3.1: Cyngine
+// frame, cm, CySkalyr types; the rig is authored in glTF's frame and converted, like every test).
 //  * rig creation (capsules + ConeTwist joints) matches the animated pose,
 //  * kinematic targets move the bodies,
 //  * CyKine PD torques hold an arm against gravity (pelvis pinned) vs limp sag,
@@ -27,12 +28,13 @@ namespace {
 
 constexpr float kDt = 1.0f / 60.0f;
 
+// Bone, mass (kg), capsule radius (cm).
 const bridge::CyphysRigBone kBones[] = {
-    {kPelvis, 11.0f, 0.12f},   {kSpine, 6.0f, 0.10f},    {kChest, 11.0f, 0.12f},  {kNeck, 1.5f, 0.05f},
-    {kHead, 5.0f, 0.10f},      {kLUpperArm, 2.2f, 0.05f}, {kLForeArm, 1.4f, 0.04f}, {kLHand, 0.5f, 0.04f},
-    {kRUpperArm, 2.2f, 0.05f}, {kRForeArm, 1.4f, 0.04f}, {kRHand, 0.5f, 0.04f},   {kLThigh, 8.5f, 0.07f},
-    {kLCalf, 4.0f, 0.05f},     {kLFoot, 1.2f, 0.04f},    {kRThigh, 8.5f, 0.07f},  {kRCalf, 4.0f, 0.05f},
-    {kRFoot, 1.2f, 0.04f}};
+    {kPelvis, 11.0f, 12.0f},   {kSpine, 6.0f, 10.0f},    {kChest, 11.0f, 12.0f},  {kNeck, 1.5f, 5.0f},
+    {kHead, 5.0f, 10.0f},      {kLUpperArm, 2.2f, 5.0f}, {kLForeArm, 1.4f, 4.0f}, {kLHand, 0.5f, 4.0f},
+    {kRUpperArm, 2.2f, 5.0f}, {kRForeArm, 1.4f, 4.0f}, {kRHand, 0.5f, 4.0f},   {kLThigh, 8.5f, 7.0f},
+    {kLCalf, 4.0f, 5.0f},     {kLFoot, 1.2f, 4.0f},    {kRThigh, 8.5f, 7.0f},  {kRCalf, 4.0f, 5.0f},
+    {kRFoot, 1.2f, 4.0f}};
 
 struct Scene {
     cyphys::PhysicsWorld world;
@@ -45,15 +47,16 @@ struct Scene {
         if (ground) {
             cyphys::BodyDesc g;
             g.motionType = cyphys::MotionType::Static;
-            g.shape = std::make_shared<cyphys::BoxShape>(cyphys::Vec3{50.0f, 0.5f, 50.0f});
-            g.transform.position = {0.0, -0.5, 0.0};
+            // 100 m x 100 m, 1 m thick, its top face at z = 0.
+            g.shape = std::make_shared<cyphys::BoxShape>(cyskalyr::Vec3{5000.0f, 5000.0f, 50.0f});
+            g.transform = cyskalyr::WorldRigidTransform::fromTranslation(cyskalyr::DVec3{0.0, 0.0, -50.0});
             (void)world.createBody(g);
         }
         (void)pose.create(skel);
         pose.setBind(skel);
-        pose.setRotation(kLUpperArm, cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, -0.3f));
-        pose.setRotation(kRUpperArm, cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, 0.3f));
-        charWorld.translation = {0.0f, 0.02f, 0.0f};
+        pose.setRotation(kLUpperArm, authoredRotation(cyskalyr::Vec3{0, 0, 1}, -0.3f));
+        pose.setRotation(kRUpperArm, authoredRotation(cyskalyr::Vec3{0, 0, 1}, 0.3f));
+        charWorld.translation = authoredPoint(0.0f, 0.02f, 0.0f);  // 2 cm above the ground
     }
 };
 
@@ -63,6 +66,38 @@ void testCreation() {
     CYK_CHECK(s.rig.create(s.world, s.joints, s.skel, kBones, s.charWorld, s.pose) == Status::Ok);
     CYK_CHECK(s.rig.bodyCount() == 17);
     CYK_CHECK(s.rig.bodyParent(0) == -1 && s.rig.bodyParent(1) == 0);
+    // Self collision: jointed pairs and pairs whose capsules overlap at creation never collide; the
+    // other pairs of the rig do.
+    cysokl::u32 jointedPairs = 0, overlapPairs = 0, collidingPairs = 0;
+    for (cysokl::u32 i = 0; i < s.rig.bodyCount(); ++i) {
+        for (cysokl::u32 j = i + 1; j < s.rig.bodyCount(); ++j) {
+            const bool jointed = s.rig.bodyParent(j) == static_cast<cysokl::i32>(i) || s.rig.bodyParent(i) == static_cast<cysokl::i32>(j);
+            const bool excluded = s.world.isCollisionExcluded(s.rig.body(i), s.rig.body(j));
+            jointedPairs += jointed ? 1u : 0u;
+            overlapPairs += (!jointed && excluded) ? 1u : 0u;
+            collidingPairs += excluded ? 0u : 1u;
+            CYK_CHECK(!jointed || excluded);
+        }
+    }
+    std::printf("  self collision: %u jointed pairs, %u overlapping at creation (excluded), %u colliding pairs\n", jointedPairs,
+                overlapPairs, collidingPairs);
+    CYK_CHECK(jointedPairs == 16 && collidingPairs > 0);
+    {
+        Scene t(false);
+        bridge::CyphysRigSettings none;
+        none.disableSelfCollision = true;
+        CYK_CHECK(t.rig.create(t.world, t.joints, t.skel, kBones, t.charWorld, t.pose, none) == Status::Ok);
+        bool all = true;
+        for (cysokl::u32 i = 0; i < t.rig.bodyCount(); ++i) {
+            for (cysokl::u32 j = i + 1; j < t.rig.bodyCount(); ++j) {
+                all &= t.world.isCollisionExcluded(t.rig.body(i), t.rig.body(j));
+            }
+        }
+        CYK_CHECK(all);
+        const cyphys::BodyId b0 = t.rig.body(0), b16 = t.rig.body(16);
+        t.rig.destroy();  // removes the exclusions it added (before destroying the bodies)
+        CYK_CHECK(!t.world.isBodyValid(b0) && !t.world.isBodyValid(b16));
+    }
     std::vector<PhysicsBodyState> bodies(s.rig.bodyCount());
     s.rig.readBodies(bodies);
     ModelPose model;
@@ -72,12 +107,16 @@ void testCreation() {
     for (cysokl::u32 b = 0; b < s.rig.bodyCount(); ++b) {
         const cysokl::u32 bone = s.rig.bodyBone(b);
         const cyskalyr::Transform expected = (s.charWorld * cyskalyr::decompose(model[bone]).transform);
-        worst = std::max(worst, distance(bodies[b].position, expected.translation));
-        worstRot = std::max(worstRot, cyskalyr::rotationAngle(bodies[b].rotation * cyskalyr::conjugate(expected.rotation)));
+        worst = std::max(worst, distance(bodies[b].pose.translation, expected.translation));
+        worstRot = std::max(worstRot, cyskalyr::rotationAngle(bodies[b].pose.rotation * cyskalyr::conjugate(expected.rotation)));
+        // The pose Cyphys holds is the same one, in f64.
+        const cyskalyr::RigidTransform held(s.rig.boneWorldPose(b).widened());
+        CYK_CHECK(distance(held.translation, bodies[b].pose.translation) < 1.0e-3f);
     }
-    std::printf("  bodies vs pose: %.2g m / %.2g rad\n", worst, worstRot);
-    CYK_CHECK(worst < 1.0e-4f && worstRot < 1.0e-3f);
-    CYK_CHECK_NEAR(s.rig.gravity().y, -9.81f, 1e-4f);
+    std::printf("  bodies vs pose: %.2g cm / %.2g rad\n", worst, worstRot);
+    CYK_CHECK(worst < 1.0e-2f && worstRot < 1.0e-3f);
+    CYK_CHECK_NEAR(s.rig.gravity().z, -981.0f, 1e-3f);
+    CYK_CHECK(s.rig.gravity().x == 0.0f && s.rig.gravity().y == 0.0f);
 }
 
 void testKinematicAndDrives() {
@@ -92,11 +131,11 @@ void testKinematicAndDrives() {
         s.rig.writeDrives(drives);
         s.rig.setMotorsEnabled(pass == 0);
         // Pin the trunk: kinematic pelvis / spine / chest.
-        std::vector<cyskalyr::Transform> targets(s.rig.bodyCount());
+        std::vector<cyskalyr::RigidTransform> targets(s.rig.bodyCount());
         std::vector<PhysicsBodyState> bodies(s.rig.bodyCount());
         s.rig.readBodies(bodies);
         for (cysokl::u32 b = 0; b < s.rig.bodyCount(); ++b) {
-            targets[b] = cyskalyr::Transform{bodies[b].position, bodies[b].rotation, {1, 1, 1}};
+            targets[b] = bodies[b].pose;
             const cysokl::u32 bone = s.rig.bodyBone(b);
             if (bone == kPelvis || bone == kSpine || bone == kChest || bone == kNeck || bone == kHead ||
                 bone == kLThigh || bone == kRThigh || bone == kLCalf || bone == kRCalf || bone == kLFoot ||
@@ -111,15 +150,15 @@ void testKinematicAndDrives() {
         s.rig.readBodies(bodies);
         float err = 0.0f;
         const cysokl::u32 arm = s.rig.bodyBone(5) == kLUpperArm ? 5u : 0u;
-        const cyskalyr::Quat parentRot = bodies[2].rotation;  // chest
-        const cyskalyr::Quat local = cyskalyr::normalizeOr(conjugate(parentRot) * bodies[arm].rotation, cyskalyr::Quat::identity(), kUnitEpsilon);
+        const cyskalyr::Quat parentRot = bodies[2].pose.rotation;  // chest
+        const cyskalyr::Quat local = cyskalyr::normalizeOr(conjugate(parentRot) * bodies[arm].pose.rotation, cyskalyr::Quat::identity(), kUnitEpsilon);
         err = cyskalyr::rotationAngle(local * cyskalyr::conjugate(s.pose.rotation(kLUpperArm)));
         (pass == 0 ? errDriven : errLimp) = err;
         // Kinematic pelvis stayed where it was asked.
-        CYK_CHECK(distance(bodies[0].position, targets[0].translation) < 1.0e-3f);
+        CYK_CHECK(distance(bodies[0].pose.translation, targets[0].translation) < 0.1f);  // cm
         bool finite = true;
         for (const PhysicsBodyState& b : bodies) {
-            finite &= cyskalyr::isFinite(b.position.x + b.position.y + b.position.z);
+            finite &= cyskalyr::isFinite(b.pose.translation.x + b.pose.translation.y + b.pose.translation.z);
         }
         CYK_CHECK(finite);
     }
@@ -134,14 +173,17 @@ void testRaycast() {
     s.world.step(kDt);  // registers bodies in the broad phase
     bridge::CyphysTerrainRaycaster ray(s.world);
     RaycastHit hit;
-    const bool ok = ray.raycast({3.0f, 2.0f, 1.0f}, {0, -1, 0}, 5.0f, hit);
+    const cyskalyr::Vec3 origin = authoredPoint(3.0f, 2.0f, 1.0f);  // 2 m above the ground
+    const bool ok = ray.raycast(origin, cyskalyr::Vec3::down(), 500.0f, hit);
     CYK_CHECK(ok);
     if (ok) {
-        CYK_CHECK_NEAR(hit.position.y, 0.0f, 1e-3f);
-        CYK_CHECK(hit.normal.y > 0.99f);
-        CYK_CHECK_NEAR(hit.distance, 2.0f, 1e-3f);
+        CYK_CHECK_NEAR(hit.position.z, 0.0f, 0.1f);
+        CYK_CHECK_NEAR(hit.position.x, origin.x, 0.1f);
+        CYK_CHECK_NEAR(hit.position.y, origin.y, 0.1f);
+        CYK_CHECK(hit.normal.z > 0.99f);
+        CYK_CHECK_NEAR(hit.distance, 200.0f, 0.1f);
     }
-    CYK_CHECK(!ray.raycast({3.0f, 2.0f, 1.0f}, {0, 1, 0}, 5.0f, hit));
+    CYK_CHECK(!ray.raycast(origin, cyskalyr::Vec3::up(), 500.0f, hit));
 }
 
 void testController() {
@@ -153,8 +195,8 @@ void testController() {
     d.chest = kChest;
     d.neck = kNeck;
     d.head = kHead;
-    d.legs[0] = {kLThigh, kLCalf, kLFoot, 0.05f};
-    d.legs[1] = {kRThigh, kRCalf, kRFoot, 0.05f};
+    d.legs[0] = {kLThigh, kLCalf, kLFoot, 5.0f};
+    d.legs[1] = {kRThigh, kRCalf, kRFoot, 5.0f};
     d.leftArm[0] = kLUpperArm;
     d.leftArm[1] = kLForeArm;
     d.leftArm[2] = kLHand;
@@ -169,23 +211,41 @@ void testController() {
     bool wasActive = false;
     for (int i = 0; i < 180; ++i) {
         if (i == 20) {
-            ctl.onHit(kChest, {0.0f, 0.0f, 40.0f}, cyskalyr::Vec3{0.0f, 1.4f, 0.0f});
+            ctl.onHit(kChest, authoredPoint(0.0f, 0.0f, 40.0f), authoredPoint(0.0f, 1.4f, 0.0f));  // 40 kg.m/s forward
         }
         ctl.update(kDt, s.pose, s.charWorld, displayed);
         s.rig.step(s.world, kDt, 4);
         wasActive |= ctl.transition().state() != RagdollState::Animated;
         for (const PhysicsBodyState& b : ctl.bodies()) {
-            finite &= cyskalyr::isFinite(b.position.x + b.position.y + b.position.z);
+            finite &= cyskalyr::isFinite(b.pose.translation.x + b.pose.translation.y + b.pose.translation.z);
         }
     }
-    std::printf("  final state %s, pelvis y = %.3f\n", toString(ctl.transition().state()), ctl.bodies()[0].position.y);
+    const float pelvisZ = ctl.bodies()[0].pose.translation.z;
+    std::printf("  final state %s, pelvis z = %.1f cm\n", toString(ctl.transition().state()), pelvisZ);
     CYK_CHECK(finite);
     CYK_CHECK(wasActive);
-    CYK_CHECK(ctl.bodies()[0].position.y < 1.5f && ctl.bodies()[0].position.y > -0.1f);  // no energy injection
+    CYK_CHECK(pelvisZ < 150.0f && pelvisZ > -10.0f);  // no energy injection
+}
+
+/// Mechanical energy of the rig (kg.cm^2/s^2): kinetic energy of translation and of rotation (with
+/// the inertia Cyphys computed for each body) and potential energy, all read from Cyphys.
+double mechanicalEnergy(const Scene& s) {
+    double e = 0.0;
+    for (cysokl::u32 k = 0; k < s.rig.bodyCount(); ++k) {
+        const cyphys::BodyId id = s.rig.body(k);
+        const cyskalyr::WorldRigidTransform pose = s.world.getBodyTransform(id);
+        const cyskalyr::Vec3 v = s.world.getBodyLinearVelocity(id);
+        const cyskalyr::Vec3 w = cyskalyr::inverseRotate(pose.rotation, s.world.getBodyAngularVelocity(id));  // body frame
+        const cyskalyr::Mat3 inertia = cyskalyr::inverse(s.world.bodies().localInvInertia[id.index]);  // kg.cm^2
+        const double m = kBones[k].mass;
+        e += 0.5 * m * static_cast<double>(dot(v, v)) + 0.5 * static_cast<double>(dot(w, inertia * w)) -
+             m * static_cast<double>(s.world.gravity().z) * pose.translation.z;
+    }
+    return e;
 }
 
 void testLimpDrop() {
-    CYK_SECTION("limp ragdoll dropped on the ground stays bounded (no energy injection)");
+    CYK_SECTION("limp ragdoll dropped on the ground: no energy injection, at rest at the end");
     for (int motors = 0; motors < 2; ++motors) {
         Scene s(true);
         CYK_CHECK(s.rig.create(s.world, s.joints, s.skel, kBones, s.charWorld, s.pose) == Status::Ok);
@@ -195,21 +255,38 @@ void testLimpDrop() {
         s.rig.writeDrives(drives);
         s.rig.setMotorsEnabled(motors != 0);
         std::vector<PhysicsBodyState> bodies(s.rig.bodyCount());
-        float maxY = 0.0f, maxSpeed = 0.0f;
+        const double e0 = mechanicalEnergy(s);
+        double eMax = e0, eMin = e0, climb = 0.0;
+        float maxZ = 0.0f, restSpeed = 0.0f;
         for (int i = 0; i < 300; ++i) {
             s.rig.step(s.world, kDt, 4);
             s.rig.readBodies(bodies);
-            if (i > 120) {
-                for (const PhysicsBodyState& b : bodies) {
-                    maxY = std::max(maxY, b.position.y);
-                    maxSpeed = std::max(maxSpeed, length(b.linearVelocity));
+            const double e = mechanicalEnergy(s);
+            eMax = std::max(eMax, e);
+            climb = std::max(climb, e - eMin);
+            eMin = std::min(eMin, e);
+            for (cysokl::u32 k = 0; k < s.rig.bodyCount(); ++k) {
+                if (i > 120) {
+                    maxZ = std::max(maxZ, bodies[k].pose.translation.z);
+                }
+                if (i >= 240) {  // the last second
+                    restSpeed = std::max(restSpeed, length(s.world.getBodyLinearVelocity(s.rig.body(k))));
                 }
             }
         }
-        std::printf("  motors=%d: after 2 s max body height %.3f m, max speed %.3f m/s, pelvis (%.2f %.2f %.2f)\n", motors,
-                    maxY, maxSpeed, bodies[0].position.x, bodies[0].position.y, bodies[0].position.z);
-        CYK_CHECK(maxY < 1.0f);
-        CYK_CHECK(maxSpeed < 2.0f);
+        const cyskalyr::Vec3 pelvis = bodies[0].pose.translation;
+        std::printf("  motors=%d: energy %.3g -> %.3g (max %.4g x E0, largest climb %.2g x E0), after 2 s max body height %.1f cm,\n"
+                    "            last second max centre speed %.1f cm/s, pelvis (%.1f %.1f %.1f) cm\n",
+                    motors, e0, eMin, eMax / e0, climb / e0, maxZ, restSpeed, pelvis.x, pelvis.y, pelvis.z);
+        if (motors == 0) {
+            // Motors off: the bridge applies nothing during a step, so nothing may add energy.
+            // (While the bodies hit the ground, Cyphys' contacts give back up to ~8 % of E0 for a
+            // few frames; the total still never exceeds E0.)
+            CYK_CHECK(eMax <= e0 * 1.001);
+        }
+        CYK_CHECK(eMin < e0 * 0.2);     // the fall happened (most of the energy is gone)
+        CYK_CHECK(maxZ < 100.0f);
+        CYK_CHECK(restSpeed < 100.0f);  // at rest in the last second (cm/s)
     }
 }
 

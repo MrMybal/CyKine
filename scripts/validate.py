@@ -96,11 +96,19 @@ def main() -> int:
         ensure_deps("windows-asan")
         build_and_test(cmake, "windows-x64-asan", "Debug", extra)
 
-    prefixes = cykbuild.cyphys_prefixes()
-    if args.with_cyphys and prefixes and windows:
-        build_and_test(cmake, "windows-x64-cyphys", args.config, extra)
-    elif args.with_cyphys:
-        print("Cyphys install not found: CyKine::CyphysBridge validation skipped")
+    # The bridge on Cyphys 0.3.1, static and shared (Cyphys' prefixes install, install-shared,
+    # install-linux, install-linux-shared).
+    if args.with_cyphys:
+        cyphys = ROOT.parent / "Cyphys" / "build"
+        if windows:
+            flavours = [("install", "windows-x64-cyphys"), ("install-shared", "windows-x64-cyphys-shared")]
+        else:
+            flavours = [("install-linux", "portable-cyphys"), ("install-linux-shared", "portable-cyphys-shared")]
+        for prefix_name, preset in flavours:
+            if (cyphys / prefix_name / "lib" / "cmake" / "Cyphys").exists():
+                build_and_test(cmake, preset, args.config, extra)
+            else:
+                print(f"Cyphys prefix {prefix_name} not found: {preset} skipped")
 
     if not args.skip_consumer:
         prefix = Path(args.install_prefix).resolve()

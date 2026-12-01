@@ -25,21 +25,23 @@ void setModelPosition(const Skeleton& skeleton, LocalPose& local, ModelPose& mod
 
 // --- Two-Bone IK -----------------------------------------------------------------
 struct TwoBoneIkSettings {
+    cyskalyr::Quat endRotation{};  // model-space rotation of the end bone when alignEnd (first: 16-byte aligned)
     cyskalyr::Vec3 target{};
+    cyskalyr::Vec3 pole{};         // model-space point the middle joint should face
     float weight = 1.0f;
-    bool usePole = false;
-    cyskalyr::Vec3 pole{};                 // model-space point the middle joint should face
-    float softness = 0.0f;       // soft IK distance (cm) near full extension
-    float minMidAngle = 0.02f;   // interior angle limits at the middle joint (radians)
+    float softness = 0.0f;         // soft IK distance (cm) near full extension
+    float minMidAngle = 0.02f;     // interior angle limits at the middle joint (radians)
     float maxMidAngle = kPi - 0.002f;
+    bool usePole = false;
     bool alignEnd = false;
-    cyskalyr::Quat endRotation{};          // model-space rotation of the end bone when alignEnd
 };
 
+/// Each solver fills the error of its own kind and leaves the other at zero.
 struct IkResult {
-    bool reachable = true;
-    float error = 0.0f;  // distance end effector -> target after solve
+    float distanceError = 0.0f;  // cm: end effector -> target after the solve (two-bone, FABRIK, full body)
+    float angleError = 0.0f;     // rad: aim direction -> target direction after the solve (aim)
     cysokl::u32 iterations = 0;
+    bool reachable = true;
 };
 
 IkResult solveTwoBoneIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model, cysokl::u32 rootBone,

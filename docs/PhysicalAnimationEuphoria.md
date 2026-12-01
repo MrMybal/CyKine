@@ -45,10 +45,28 @@ Le « pop » est mesuré sur les os simulés (l'os `root`, simple référence du
 
 ## Pont Cyphys
 
-`CyphysRigBridge` crée une capsule (axe Y) par os listé et une articulation **ConeTwist** au niveau de
-l'origine de l'os enfant. Les gains des drives angulaires Cyphys étant figés à la création, le pont
-applique lui-même les couples PD de CyKine : raideur / amortissement / couple max modulables chaque
-frame (réflexes, fondu vers le limp).
+Sur **Cyphys 0.3.1**, qui travaille dans le même repère et les mêmes unités que CyKine (+X avant,
++Y droite, +Z haut, cm, kg, s, rad) et prend les types de CySkalyr : rien n'est converti à la
+frontière. Un corps dans le monde est un `cyskalyr::WorldRigidTransform` (position f64, rotation
+f32), un repère local (capsule dans son os, repère d'articulation) un `cyskalyr::RigidTransform`.
+Les poses de CyKine (f32, `PhysicsBodyState::pose`, cibles cinématiques) entrent par
+`WorldRigidTransform(DRigidTransform(pose))` et reviennent par `RigidTransform(pose.widened())` ;
+le `Transform` du personnage, qui porte une échelle, passe d'abord par `rigidPart()` (les corps n'ont
+pas d'échelle).
+
+`CyphysRigBridge` crée une capsule par os listé, le long du segment vers son premier enfant (les
+capsules Cyphys suivent leur Z local ; 10 cm le long du Z local de l'os s'il n'a pas d'enfant), et une
+articulation **ConeTwist** à l'origine de l'os enfant : axe principal (X local, torsion) le long du
+segment, balancements autour de Y et Z. Collisions internes : comme les squelettes de Cyphys
+(`SkeletalPhysicsAsset`), deux corps articulés ne se touchent pas (`collideConnected`), deux corps dont
+les capsules se chevauchent à la création non plus ; `disableSelfCollision` coupe tous les contacts
+internes. Les exclusions ajoutées sont retirées par `destroy()`.
+
+Les gains des drives angulaires Cyphys étant figés à la création, le pont applique lui-même les couples
+PD de CyKine : raideur / amortissement / couple max modulables chaque frame (réflexes, fondu vers le
+limp). Unités : kg·cm²/s² par rad (1 N·m/rad = 1e4), comme `JointDesc::driveStiffness` et
+`SkeletalBoneSetup::driveStiffness` de Cyphys ; le rapport amortissement / raideur des profils CyKine
+(0,1 s) est celui des valeurs par défaut de Cyphys.
 
 * **PD stable** : Cyphys maintient le couple accumulé constant sur toute la frame (tous ses
   sous-pas). Chaque composante du couple est donc divisée par `1 + (d·h + k·h²)·(1/I_enfant + 1/I_parent)`
@@ -58,8 +76,11 @@ frame (réflexes, fondu vers le limp).
 * **Cibles relatives au corps parent** : `PhysicalProfile::buildDrives` compose les rotations des os
   non simulés intermédiaires (ex. clavicules) dans la cible.
 
-Mesuré (`CyphysBridgeRegression.cpp`, Cyphys::Runtime réel) : corps == pose à 6e-8 près ; bras tenu
-sous PD à 0,050 rad (estimation statique 0,046 rad) contre 1,25 rad en limp ; ragdoll limp lâché au sol
-stable (hauteur max 0,72 m, vitesse max 1,3 m/s, identique à Cyphys seul) ; raycasts de terrain ;
-contrôleur complet poussé → ragdoll actif → ragdoll complet au repos, sans divergence.
+Mesuré (`CyphysBridgeRegression.cpp`, Cyphys::Runtime 0.3.1 réel) : corps == pose à 2,4e-6 cm et
+3e-8 rad près ; bras tenu sous PD à 0,050 rad contre 1,27 rad en limp ; ragdoll limp lâché au sol, moteurs
+coupés : l'énergie mécanique (translation, rotation avec l'inertie de Cyphys, pesanteur) ne dépasse
+jamais sa valeur initiale et finit à 9 % de celle-ci, corps au repos dans la dernière seconde (< 50 cm/s)
+— pendant les chocs au sol, les contacts de Cyphys rendent jusqu'à 8 % de l'énergie initiale pendant
+quelques images ; raycasts de terrain ; contrôleur complet poussé → ragdoll actif → ragdoll complet au
+repos, sans divergence.
 `CyphysTerrainRaycaster` implémente `ITerrainRaycastProvider` sur `PhysicsWorld::queries()`.

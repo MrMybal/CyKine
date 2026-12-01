@@ -30,6 +30,6 @@ int main() {
     }
     static_assert(sizeof(gpu::GpuAnimDriver) == 32);
     std::printf("CyKine %s consumer OK: clip ratio %.2fx, max error %.3f mm, SIMD %s, shaders %s\n", versionString(),
-                report.ratio, report.maxErrorMeters * 10.0f,  /* cm -> mm */ simdLevelName(activeSimdLevel()), CYKINE_SHADERS_DIR_STR);
+                report.ratio, report.maxError * 10.0f,  /* cm -> mm */ simdLevelName(activeSimdLevel()), CYKINE_SHADERS_DIR_STR);
     return 0;
 }

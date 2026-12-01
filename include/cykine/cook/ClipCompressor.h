@@ -15,7 +15,7 @@ namespace cykine {
 
 struct CompressionSettings {
     /// Max model-space error at virtual vertices (cm). Default 0.05 cm (0.5 mm).
-    float toleranceMeters = 0.05f;  // cm (the name changes with the API, phase 3)
+    float tolerance = 0.05f;  // cm
     /// Minimal virtual vertex distance (shell) for bones without children (cm).
     float virtualVertexDistance = 10.0f;  // cm
     /// Fraction of the tolerance under which a track is considered static.
@@ -31,7 +31,7 @@ struct CompressionReport {
     cysokl::usize rawBytes = 0;
     cysokl::usize compressedBytes = 0;
     float ratio = 0.0f;
-    float maxErrorMeters = 0.0f;  // cm, verified at every key frame
+    float maxError = 0.0f;  // cm, verified at every key frame
     cysokl::u32 worstBone = 0;
     cysokl::u32 iterations = 0;
     cysokl::u32 bindTracks = 0;

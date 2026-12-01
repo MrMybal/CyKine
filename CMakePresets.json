@@ -75,6 +75,15 @@
       }
     },
     {
+      "name": "windows-x64-cyphys-shared",
+      "inherits": "windows-x64-tests-shared",
+      "binaryDir": "${sourceDir}/build/windows-x64-cyphys-shared",
+      "cacheVariables": {
+        "CYKINE_ENABLE_CYPHYS": "ON",
+        "CMAKE_PREFIX_PATH": "${sourceDir}/../Cyphys/build/install-shared;${sourceDir}/../CySkalyr/build/install-shared;${sourceDir}/../CySokl/build/install-shared"
+      }
+    },
+    {
       "name": "portable",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/portable",
@@ -104,6 +113,24 @@
       "binaryDir": "${sourceDir}/build/portable-tests-shared",
       "cacheVariables": {
         "CMAKE_PREFIX_PATH": "${sourceDir}/../CySkalyr/build/install-linux-shared;${sourceDir}/../CySokl/build/install-linux-shared"
+      }
+    },
+    {
+      "name": "portable-cyphys",
+      "inherits": "portable-tests",
+      "binaryDir": "${sourceDir}/build/portable-cyphys",
+      "cacheVariables": {
+        "CYKINE_ENABLE_CYPHYS": "ON",
+        "CMAKE_PREFIX_PATH": "${sourceDir}/../Cyphys/build/install-linux;${sourceDir}/../CySkalyr/build/install-linux;${sourceDir}/../CySokl/build/install-linux"
+      }
+    },
+    {
+      "name": "portable-cyphys-shared",
+      "inherits": "portable-tests-shared",
+      "binaryDir": "${sourceDir}/build/portable-cyphys-shared",
+      "cacheVariables": {
+        "CYKINE_ENABLE_CYPHYS": "ON",
+        "CMAKE_PREFIX_PATH": "${sourceDir}/../Cyphys/build/install-linux-shared;${sourceDir}/../CySkalyr/build/install-linux-shared;${sourceDir}/../CySokl/build/install-linux-shared"
       }
     },
     {
@@ -137,6 +164,15 @@
       "cacheVariables": {
         "CySkalyr_DIR": "${sourceDir}/../CySkalyr/build/install-android-arm64-v8a-shared/lib/cmake/CySkalyr",
         "CySokl_DIR": "${sourceDir}/../CySokl/build/install-android-arm64-v8a-shared/lib/cmake/CySokl"
+      }
+    },
+    {
+      "name": "android-arm64-cyphys",
+      "inherits": "android-arm64",
+      "binaryDir": "${sourceDir}/build/android-arm64-cyphys",
+      "cacheVariables": {
+        "CYKINE_ENABLE_CYPHYS": "ON",
+        "Cyphys_DIR": "${sourceDir}/../Cyphys/build/install-android-arm64-v8a/lib/cmake/Cyphys"
       }
     }
   ],
@@ -174,6 +210,11 @@
     {
       "name": "windows-x64-cyphys",
       "configurePreset": "windows-x64-cyphys",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-x64-cyphys-shared",
+      "configurePreset": "windows-x64-cyphys-shared",
       "configuration": "Release"
     },
     {

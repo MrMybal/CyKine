@@ -91,20 +91,46 @@ void VatAtlas::evaluateVertices(const gpu::GpuAnimDriver& driver, std::span<cons
 
 Status VatAtlas::encode(std::vector<cysokl::u8>& out) const {
     BinaryWriter w;
-    w.pod(desc_);
-    w.podArray(clips_);
-    w.podArray(buffer_);
+    w.u32(desc_.vertexCount);
+    w.u32(desc_.clipCount);
+    w.u32(desc_.clipTableByteOffset);
+    w.u32(desc_.frameDataByteOffset);
+    w.f32(desc_.positionScale);
+    w.u32(desc_.encoding);
+    w.u32(desc_.totalFrames);
+    w.u32(desc_.reserved);
+    w.count(clips_.size());
+    for (const gpu::GpuAtlasClip& c : clips_) {
+        w.u32(c.frameOffset);
+        w.u32(c.frameCount);
+        w.f32(c.sampleRate);
+        w.f32(c.duration);
+    }
+    w.u32Array(buffer_);
     out = std::move(w.bytes());
     return Status::Ok;
 }
 
 Status VatAtlas::decode(std::span<const cysokl::u8> bytes) {
     BinaryReader r(bytes);
-    const gpu::GpuVatAtlasDesc desc = r.pod<gpu::GpuVatAtlasDesc>();
-    std::vector<gpu::GpuAtlasClip> clips;
+    gpu::GpuVatAtlasDesc desc{};
+    desc.vertexCount = r.u32();
+    desc.clipCount = r.u32();
+    desc.clipTableByteOffset = r.u32();
+    desc.frameDataByteOffset = r.u32();
+    desc.positionScale = r.f32();
+    desc.encoding = r.u32();
+    desc.totalFrames = r.u32();
+    desc.reserved = r.u32();
+    std::vector<gpu::GpuAtlasClip> clips(r.count(16));
+    for (gpu::GpuAtlasClip& c : clips) {
+        c.frameOffset = r.u32();
+        c.frameCount = r.u32();
+        c.sampleRate = r.f32();
+        c.duration = r.f32();
+    }
     std::vector<cysokl::u32> buffer;
-    r.podArray(clips);
-    r.podArray(buffer);
+    r.u32Array(buffer);
     if (!r.ok() || desc.encoding != gpu::kVatEncodingDeltaSnorm16OctNormal8 || clips.size() != desc.clipCount ||
         buffer.size() < clips.size() * 4) {
         return Status::CorruptData;

@@ -7,6 +7,7 @@
 // host steps it (Cyphys / mock) between PhysicalAnimationController updates.
 #pragma once
 
+#include <cyskalyr/linear/RigidTransform.h>
 #include <cysokl/types/Primitives.h>
 #include <span>
 
@@ -15,9 +16,8 @@
 namespace cykine {
 
 struct PhysicsBodyState {
-    cyskalyr::Vec3 position{};
-    cyskalyr::Quat rotation{};
-    cyskalyr::Vec3 linearVelocity{};
+    cyskalyr::RigidTransform pose{};  // world pose of the bone origin (a body has no scale)
+    cyskalyr::Vec3 linearVelocity{};  // of the bone origin
     cyskalyr::Vec3 angularVelocity{};
     float mass = 1.0f;
 };
@@ -48,8 +48,8 @@ public:
     virtual cysokl::i32 bodyParent(cysokl::u32 body) const = 0;
 
     virtual void readBodies(std::span<PhysicsBodyState> out) const = 0;
-    /// Kinematic targets (world transforms, one per body).
-    virtual void setKinematicTargets(std::span<const cyskalyr::Transform> worldTransforms, float dt) = 0;
+    /// Kinematic targets (world poses of the bone origins, one per body).
+    virtual void setKinematicTargets(std::span<const cyskalyr::RigidTransform> worldPoses, float dt) = 0;
     virtual void writeDrives(std::span<const JointDriveTarget> drives) = 0;
     virtual void setBodyMode(cysokl::u32 body, PhysicsBodyMode mode) = 0;
     virtual void setMotorsEnabled(bool enabled) = 0;

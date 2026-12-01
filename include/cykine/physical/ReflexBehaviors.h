@@ -39,12 +39,12 @@ inline constexpr cysokl::u32 kMaxActiveHits = 8;
 inline constexpr cysokl::u32 kMaxHitBones = 48;
 
 struct ReflexOutput {
+    cyskalyr::Quat headOffset{};            // extra local rotation of the head target (first: 16-byte aligned)
+    cyskalyr::Vec3 leftHandTarget{};        // world
+    cyskalyr::Vec3 rightHandTarget{};       // world
     const float* stiffnessScale = nullptr;  // per bone multiplier
     bool catchFall = false;
-    cyskalyr::Vec3 leftHandTarget{};   // world
-    cyskalyr::Vec3 rightHandTarget{};  // world
     bool headProtect = false;
-    cyskalyr::Quat headOffset{};       // extra local rotation of the head target
 };
 
 class ReflexBehaviors {

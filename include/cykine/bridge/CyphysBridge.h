@@ -3,14 +3,28 @@
 // + ConeTwist joints, and ITerrainRaycastProvider on Cyphys scene queries.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 //
+// Cyphys 0.3.1 works in the same frame and units as CyKine (+X forward, +Y right, +Z up, cm, kg,
+// s, rad) and takes CySkalyr's types: nothing is converted at the boundary. A body in the world is
+// a cyskalyr::WorldRigidTransform (f64 position, f32 rotation), a local frame (capsule offset,
+// joint frame) a cyskalyr::RigidTransform. CyKine's poses are f32: they go in through
+// WorldRigidTransform(DRigidTransform(pose)) and come back through RigidTransform(pose.widened()),
+// a scaled transform through rigidPart() first.
+//
+// Bodies: one capsule per listed bone, along the bone's segment (Cyphys capsules lie along their
+// local Z). Joints: ConeTwist at the child bone origin, primary axis (local X, twist) along the
+// segment, swings about local Y and Z.
+//
 // Joint motors: Cyphys angular drives have creation-time gains, so the bridge
 // applies the CyKine PD torques itself (computePdTorque) before each
 // PhysicsWorld::step(); stiffness / damping / max torque can change every frame
 // (localized hit reactions, limp blends, catch-fall...).
 #pragma once
 
+#include <cyskalyr/linear/RigidTransform.h>
+#include <cyskalyr/lwc/WorldRigidTransform.h>
 #include <cysokl/types/Primitives.h>
 #include <span>
+#include <utility>
 #include <vector>
 
 #include <cyphys/collision/SceneQueries.h>
@@ -25,30 +39,24 @@
 
 namespace cykine::bridge {
 
-inline cyphys::Vec3 toCyphys(cyskalyr::Vec3 v) { return {v.x, v.y, v.z}; }
-inline cyphys::Quat toCyphys(cyskalyr::Quat q) { return {q.x, q.y, q.z, q.w}; }
-inline cyphys::WorldPos toCyphysPos(cyskalyr::Vec3 v) {
-    return {static_cast<double>(v.x), static_cast<double>(v.y), static_cast<double>(v.z)};
-}
-inline cyskalyr::Vec3 fromCyphys(const cyphys::Vec3& v) { return {v.x, v.y, v.z}; }
-inline cyskalyr::Vec3 fromCyphys(const cyphys::Vec3d& v) {
-    return {static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z)};
-}
-inline cyskalyr::Quat fromCyphys(const cyphys::Quat& q) { return {q.x, q.y, q.z, q.w}; }
-
 struct CyphysRigBone {
-    cysokl::u32 bone = 0;     // skeleton bone simulated by this body
+    cysokl::u32 bone = 0;  // skeleton bone simulated by this body
     float mass = 2.0f;     // kg
-    float radius = 0.06f;  // capsule radius (meters)
+    float radius = 6.0f;   // capsule radius (cm)
 };
 
 struct CyphysRigSettings {
-    float swingLimit = 1.4f;   // ConeTwist swing limits (radians)
-    float twistLimit = 0.8f;   // twist limits (radians)
+    float swingLimit = 1.4f;  // ConeTwist swing limits about local Y and Z (rad)
+    float twistLimit = 0.8f;  // twist limits about local X, the segment (rad)
     float linearDamping = 0.05f;
     float angularDamping = 0.3f;
     float jointStiffnessHertz = 60.0f;
+    /// Jointed bodies collide with each other (Cyphys JointDesc::collideConnected).
     bool collideConnected = false;
+    /// Self collision, as Cyphys' own skeletons (SkeletalPhysicsAsset): bodies whose capsules overlap
+    /// at creation never collide (their contact would push them apart from the first step); when
+    /// true, no two bodies of the rig collide at all. Bodies of different rigs always collide.
+    bool disableSelfCollision = false;
     cyphys::CollisionChannel channel = cyphys::CollisionChannel::Pawn;
 };
 
@@ -60,7 +68,8 @@ public:
     CyphysRigBridge& operator=(const CyphysRigBridge&) = delete;
 
     /// One capsule body per listed bone (parents before children), ConeTwist joints
-    /// at child bone origins. Bodies start at `pose` placed by `characterWorld`.
+    /// at child bone origins. Bodies start at `pose` placed by `characterWorld`
+    /// (its scale is not applied to the bodies).
     Status create(cyphys::PhysicsWorld& world, cyphys::JointManager& joints, const Skeleton& skeleton,
                   std::span<const CyphysRigBone> bones, const cyskalyr::Transform& characterWorld, const LocalPose& pose,
                   const CyphysRigSettings& settings = {});
@@ -76,13 +85,15 @@ public:
 
     cyphys::BodyId body(cysokl::u32 i) const { return bodies_[i].id; }
     cyphys::ConstraintId joint(cysokl::u32 i) const { return bodies_[i].joint; }
+    /// World pose of the bone origin of body `i`, as Cyphys holds it.
+    cyskalyr::WorldRigidTransform boneWorldPose(cysokl::u32 i) const;
 
     // IPhysicsRigBridge
     cysokl::u32 bodyCount() const override { return static_cast<cysokl::u32>(bodies_.size()); }
     cysokl::u32 bodyBone(cysokl::u32 body) const override { return bodies_[body].bone; }
     cysokl::i32 bodyParent(cysokl::u32 body) const override { return bodies_[body].parent; }
     void readBodies(std::span<PhysicsBodyState> out) const override;
-    void setKinematicTargets(std::span<const cyskalyr::Transform> worldTransforms, float dt) override;
+    void setKinematicTargets(std::span<const cyskalyr::RigidTransform> worldPoses, float dt) override;
     void writeDrives(std::span<const JointDriveTarget> drives) override;
     void setBodyMode(cysokl::u32 body, PhysicsBodyMode mode) override;
     void setMotorsEnabled(bool enabled) override { motors_ = enabled; }
@@ -92,24 +103,25 @@ public:
 
 private:
     struct Body {
+        cyskalyr::RigidTransform offset{};  // bone frame -> capsule frame (capsule along its local Z)
+        JointDriveTarget drive{};
+        cyphys::BodyId id{};
+        cyphys::ConstraintId joint{};
         cysokl::u32 bone = 0;
         cysokl::i32 parent = -1;
         float mass = 1.0f;
-        cyskalyr::Transform offset{};  // bone frame -> capsule frame
-        cyphys::BodyId id{};
-        cyphys::ConstraintId joint{};
-        PhysicsBodyMode mode = PhysicsBodyMode::Dynamic;
-        float invInertiaAxial = 1.0f;       // capsule inverse inertia about its long axis
+        float invInertiaAxial = 1.0f;       // capsule inverse inertia about its long axis (1 / kg.cm^2)
         float invInertiaTransverse = 1.0f;  // inverse subtree inertia about the joint (swing)
-        JointDriveTarget drive{};
+        PhysicsBodyMode mode = PhysicsBodyMode::Dynamic;
     };
 
-    cyskalyr::Transform boneFrame(const Body& b) const;
-    void placeBody(Body& b, const cyskalyr::Transform& boneWorld, cyskalyr::Vec3 linear, cyskalyr::Vec3 angular);
+    void placeBody(Body& b, const cyskalyr::WorldRigidTransform& boneWorld, cyskalyr::Vec3 linear, cyskalyr::Vec3 angular);
 
     cyphys::PhysicsWorld* world_ = nullptr;
     cyphys::JointManager* joints_ = nullptr;
     std::vector<Body> bodies_;
+    /// Pairs registered with PhysicsWorld::addCollisionExclusion (removed again in destroy()).
+    std::vector<std::pair<cyphys::BodyId, cyphys::BodyId>> exclusions_;
     bool motors_ = true;
 };
 

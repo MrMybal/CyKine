@@ -80,20 +80,21 @@ void cyphysRagdoll() {
     cyphys::JointManager joints(world);
     cyphys::BodyDesc ground;
     ground.motionType = cyphys::MotionType::Static;
-    ground.shape = std::make_shared<cyphys::BoxShape>(cyphys::Vec3{50.0f, 0.5f, 50.0f});
-    ground.transform.position = {0.0, -0.5, 0.0};
+    ground.shape = std::make_shared<cyphys::BoxShape>(cyskalyr::Vec3{5000.0f, 5000.0f, 50.0f});  // top face at z = 0
+    ground.transform = cyskalyr::WorldRigidTransform::fromTranslation(cyskalyr::DVec3{0.0, 0.0, -50.0});
     (void)world.createBody(ground);
     const Skeleton skel = makeHumanoid();
     LocalPose pose, displayed;
     (void)pose.create(skel);
     (void)displayed.create(skel);
     pose.setBind(skel);
-    const bridge::CyphysRigBone bones[] = {{kPelvis, 11, 0.12f}, {kSpine, 6, 0.1f},     {kChest, 11, 0.12f},
-                                           {kNeck, 1.5f, 0.05f}, {kHead, 5, 0.1f},      {kLUpperArm, 2.2f, 0.05f},
-                                           {kLForeArm, 1.4f, 0.04f}, {kLHand, 0.5f, 0.04f}, {kRUpperArm, 2.2f, 0.05f},
-                                           {kRForeArm, 1.4f, 0.04f}, {kRHand, 0.5f, 0.04f}, {kLThigh, 8.5f, 0.07f},
-                                           {kLCalf, 4, 0.05f},   {kLFoot, 1.2f, 0.04f}, {kRThigh, 8.5f, 0.07f},
-                                           {kRCalf, 4, 0.05f},   {kRFoot, 1.2f, 0.04f}};
+    // Bone, mass (kg), capsule radius (cm).
+    const bridge::CyphysRigBone bones[] = {{kPelvis, 11, 12.0f}, {kSpine, 6, 10.0f},     {kChest, 11, 12.0f},
+                                           {kNeck, 1.5f, 5.0f}, {kHead, 5, 10.0f},      {kLUpperArm, 2.2f, 5.0f},
+                                           {kLForeArm, 1.4f, 4.0f}, {kLHand, 0.5f, 4.0f}, {kRUpperArm, 2.2f, 5.0f},
+                                           {kRForeArm, 1.4f, 4.0f}, {kRHand, 0.5f, 4.0f}, {kLThigh, 8.5f, 7.0f},
+                                           {kLCalf, 4, 5.0f},   {kLFoot, 1.2f, 4.0f}, {kRThigh, 8.5f, 7.0f},
+                                           {kRCalf, 4, 5.0f},   {kRFoot, 1.2f, 4.0f}};
     bridge::CyphysRigBridge rig;
     cyskalyr::Transform charWorld{};
     if (failed(rig.create(world, joints, skel, bones, charWorld, pose))) {
@@ -105,8 +106,8 @@ void cyphysRagdoll() {
     d.chest = kChest;
     d.neck = kNeck;
     d.head = kHead;
-    d.legs[0] = {kLThigh, kLCalf, kLFoot, 0.05f};
-    d.legs[1] = {kRThigh, kRCalf, kRFoot, 0.05f};
+    d.legs[0] = {kLThigh, kLCalf, kLFoot, 5.0f};
+    d.legs[1] = {kRThigh, kRCalf, kRFoot, 5.0f};
     d.leftArm[0] = kLUpperArm;
     d.leftArm[1] = kLForeArm;
     d.leftArm[2] = kLHand;
@@ -121,14 +122,14 @@ void cyphysRagdoll() {
     const float dt = 1.0f / 60.0f;
     for (int i = 0; i < 240; ++i) {
         if (i == 30) {
-            ctl.onHit(kChest, {0, 0, 40.0f}, cyskalyr::Vec3{0, 1.4f, 0});
+            ctl.onHit(kChest, cyskalyr::Vec3{4000.0f, 0, 0}, cyskalyr::Vec3{0, 0, 140.0f});  // 40 kg.m/s forward, at the chest
         }
         ctl.update(dt, pose, charWorld, displayed);
         rig.step(world, dt, 4);
         if (i % 30 == 0) {
             const PhysicsBodyState& pelvis = ctl.bodies()[0];
-            std::printf("  t=%.2fs state=%-13s pelvis=(%.2f %.2f %.2f)\n", static_cast<float>(i) * dt,
-                        toString(ctl.transition().state()), pelvis.position.x, pelvis.position.y, pelvis.position.z);
+            std::printf("  t=%.2fs state=%-13s pelvis=(%.1f %.1f %.1f) cm\n", static_cast<float>(i) * dt,
+                        toString(ctl.transition().state()), pelvis.pose.translation.x, pelvis.pose.translation.y, pelvis.pose.translation.z);
         }
     }
 }

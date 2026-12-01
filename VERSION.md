@@ -1,5 +1,24 @@
 # CyKine — Versions
 
+## 0.2.0 (2026-12-01)
+
+Portage sur la base commune de Cyngine. Incompatible avec la 0.1 (API, unités, format).
+
+* **Base Cyngine** — types et maths de **CySkalyr 0.10** (`cyskalyr::Vec3`, `Quat`, `Transform`,
+  `Mat3x4`, `DualQuat`, fonctions élémentaires exactes), entiers et détection CPU de **CySokl 0.2** ;
+  palier SIMD commun (`CYSOKL_MAX_CPU_BACKEND`), variantes statique et partagée.
+* **Repère et unités** — +X avant, +Y droite, +Z haut, main gauche ; 1 unité = 1 cm, radians,
+  secondes ; couples et raideurs en kg·cm² (1 N·m = 1e4). Import glTF par `cyskalyr::kGltfFrame`.
+* **API** — `IkResult::distanceError` / `angleError` ; `CompressionSettings::tolerance`,
+  `CompressionReport::maxError` ; poses sans échelle en `cyskalyr::RigidTransform`
+  (`PhysicsBodyState::pose`, cibles cinématiques) ; ordre stable des notifies et sync markers ;
+  `compressedSizeBytes()` = octets du fichier.
+* **Format `.cykine` 2** — cm, repère Cyngine, chaque structure écrite champ par champ (plus aucun
+  octet de bourrage dans les fichiers) ; le format 1 est refusé avec un message.
+* **Pont Cyphys 0.3.1** — `WorldRigidTransform` / `RigidTransform`, capsules le long de Z local,
+  ConeTwist d'axe principal X, collisions internes comme les squelettes de Cyphys, presets pour les
+  cinq préfixes de Cyphys.
+
 ## 0.1.0 (2026-11-29)
 
 Première version complète, implémentée jalon par jalon selon [docs/ExecutionPlan.md](docs/ExecutionPlan.md).

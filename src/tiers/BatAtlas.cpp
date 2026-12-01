@@ -128,20 +128,46 @@ void BatAtlas::evaluatePaletteMatrices(const gpu::GpuAnimDriver& driver, std::sp
 
 Status BatAtlas::encode(std::vector<cysokl::u8>& out) const {
     BinaryWriter w;
-    w.pod(desc_);
-    w.podArray(clips_);
-    w.podArray(buffer_);
+    w.u32(desc_.boneCount);
+    w.u32(desc_.clipCount);
+    w.u32(desc_.clipTableByteOffset);
+    w.u32(desc_.poseDataByteOffset);
+    w.f32(desc_.dualScale);
+    w.u32(desc_.encoding);
+    w.u32(desc_.totalFrames);
+    w.u32(desc_.reserved);
+    w.count(clips_.size());
+    for (const gpu::GpuAtlasClip& c : clips_) {
+        w.u32(c.frameOffset);
+        w.u32(c.frameCount);
+        w.f32(c.sampleRate);
+        w.f32(c.duration);
+    }
+    w.u32Array(buffer_);
     out = std::move(w.bytes());
     return Status::Ok;
 }
 
 Status BatAtlas::decode(std::span<const cysokl::u8> bytes) {
     BinaryReader r(bytes);
-    const gpu::GpuBatAtlasDesc desc = r.pod<gpu::GpuBatAtlasDesc>();
-    std::vector<gpu::GpuAtlasClip> clips;
+    gpu::GpuBatAtlasDesc desc{};
+    desc.boneCount = r.u32();
+    desc.clipCount = r.u32();
+    desc.clipTableByteOffset = r.u32();
+    desc.poseDataByteOffset = r.u32();
+    desc.dualScale = r.f32();
+    desc.encoding = r.u32();
+    desc.totalFrames = r.u32();
+    desc.reserved = r.u32();
+    std::vector<gpu::GpuAtlasClip> clips(r.count(16));
+    for (gpu::GpuAtlasClip& c : clips) {
+        c.frameOffset = r.u32();
+        c.frameCount = r.u32();
+        c.sampleRate = r.f32();
+        c.duration = r.f32();
+    }
     std::vector<cysokl::u32> buffer;
-    r.podArray(clips);
-    r.podArray(buffer);
+    r.u32Array(buffer);
     if (!r.ok() || desc.encoding != gpu::kBatEncodingDualQuatSnorm16 || clips.size() != desc.clipCount ||
         buffer.size() < clips.size() * 4) {
         return Status::CorruptData;

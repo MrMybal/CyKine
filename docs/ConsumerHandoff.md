@@ -1,6 +1,6 @@
 # CyKine — Handoff consommateurs Cyngine
 
-Contrat d'intégration de CyKine 0.1.0 pour **Cyveyl**, **Cyphys**, **Cyprisme**, **CyOrbe**,
+Contrat d'intégration de CyKine 0.2.0 pour **Cyveyl**, **Cyphys**, **Cyprisme**, **CyOrbe**,
 **CyVekyr** et **CyPhonyr**. Tout ce qui suit est disponible via un package installé :
 
 ```cmake
@@ -20,6 +20,31 @@ Repère et unités : ceux de Cyngine, +X avant, +Y droite, +Z haut (main gauche)
 radians, secondes ; couples, raideurs et amortissements angulaires en kg·cm² (1 N·m = 1e4). Les
 assets glTF sont convertis à l'import par `cyskalyr::kGltfFrame` ; `GltfImportSettings::unitScale`
 est le nombre de mètres par unité du fichier.
+
+Types : ceux de CySkalyr, écrits en clair (`cyskalyr::Vec3`, `cyskalyr::Quat`,
+`cyskalyr::Transform`, `cyskalyr::Mat3x4`…), entiers et tailles de CySokl (`cysokl::u32`…). Une pose
+sans échelle est un `cyskalyr::RigidTransform` (`PhysicsBodyState::pose`, cibles cinématiques de
+`IPhysicsRigBridge`) ; une pose dans le monde de Cyphys, un `cyskalyr::WorldRigidTransform`.
+
+Assets : format `.cykine` **2** (cm, repère Cyngine, écrit champ par champ). Un fichier de CyKine 0.1
+(format 1, mètres, +Y haut) est refusé avec `Status::VersionMismatch` et un message
+(`readCykine(bytes, out, &message)`, `loadCykineFile(path, out, &message)`) : il faut le recuire depuis
+sa source. Voir [BinaryFormat.md](BinaryFormat.md).
+
+Changements d'API de la 0.2 (en plus des types et des unités) :
+
+| Avant (0.1) | 0.2 |
+| --- | --- |
+| `IkResult::error` (distance ou angle selon le solveur) | `distanceError` (cm : two-bone, FABRIK, full body) et `angleError` (rad : aim), l'autre à zéro |
+| `CompressionSettings::toleranceMeters`, `CompressionReport::maxErrorMeters` | `tolerance`, `maxError` (cm) |
+| `PhysicsBodyState::position` + `rotation` | `PhysicsBodyState::pose` (`cyskalyr::RigidTransform`) |
+| `IPhysicsRigBridge::setKinematicTargets(span<const Transform>)` | `span<const cyskalyr::RigidTransform>` |
+| `AnimClip::compressedSizeBytes()` : mémoire, `sizeof` des conteneurs compris | octets de la section `CLIP` du fichier, nom exclu (identique partout) |
+| notifies et sync markers à temps égal : ordre de `std::sort` | ordre de la source (`std::stable_sort`) |
+| `BinaryWriter::pod` / `podArray`, `BinaryReader::pod` / `podArray` | supprimés : scalaires et tableaux de scalaires seulement (`f32Array`, `u32Array`, `vec3Array`, `count`) |
+
+`TwoBoneIkSettings`, `ReflexOutput` et `PhysicsBodyState` ont leur membre aligné sur 16 octets en
+premier : plus d'avertissement C4324 chez les consommateurs MSVC (`/W4`).
 
 Palier SIMD : celui de Cyngine, `cysokl::activeCpuBackend()`, commun à CySokl, CySkalyr et CyKine.
 On le borne avec `CYSOKL_MAX_CPU_BACKEND` ou `cykine::setSimdLevel()` ; la variable `CYKINE_SIMD`
@@ -56,10 +81,23 @@ entrée `cykVatEvalMain`), `CyKineSkinning.slang` (`cykSkinDualQuat`, `cykSkinLi
 
 ## Cyphys (physique)
 
-* `CyKine::CyphysBridge` (`CYKINE_ENABLE_CYPHYS=ON`, OFF par défaut ; preset
-  `windows-x64-cyphys` qui pointe sur `../Cyphys/build/install` et `../Cyprism/build/install`).
-* `bridge::CyphysRigBridge::create(world, joints, skeleton, bones, characterWorld, pose)` : une capsule
-  par os, ConeTwist à l'origine de l'os enfant, canal `Pawn` par défaut.
+* `CyKine::CyphysBridge` (`CYKINE_ENABLE_CYPHYS=ON`, OFF par défaut) sur **Cyphys 0.3.1**, même repère et
+  mêmes unités que CyKine, types de CySkalyr : aucune conversion à la frontière. Presets :
+  `windows-x64-cyphys` (`../Cyphys/build/install`, avec `../Cyprism/build/install` dont ce préfixe
+  dépend), `windows-x64-cyphys-shared` (`install-shared`), `portable-cyphys` (`install-linux`),
+  `portable-cyphys-shared` (`install-linux-shared`), `android-arm64-cyphys`
+  (`install-android-arm64-v8a`, construit contre le CySkalyr statique). Les bibliothèques de Cyphys sont
+  statiques ; la variante de CySkalyr / CySokl doit être celle du préfixe Cyphys.
+* `bridge::CyphysRigBridge::create(world, joints, skeleton, bones, characterWorld, pose, settings)` : une
+  capsule par os (rayon en cm, le long du segment vers l'enfant), ConeTwist à l'origine de l'os enfant
+  (X local = torsion le long du segment, balancements autour de Y et Z), canal `Pawn` par défaut.
+  Collisions internes comme les squelettes de Cyphys : ni les paires articulées ni celles qui se
+  chevauchent à la création (`disableSelfCollision` : aucune).
+* Poses : `PhysicsBodyState::pose` et `boneWorldPose(i)` (`cyskalyr::WorldRigidTransform`, celle que
+  Cyphys tient). Passages : `WorldRigidTransform(DRigidTransform(pose))` à l'aller,
+  `RigidTransform(pose.widened())` au retour ; un `Transform` à échelle passe d'abord par `rigidPart()`.
+  (La forme `WorldRigidTransform(rigidPart(t))` ne compile qu'avec un `cyskalyr::DTransform` ; les
+  `Transform` de CyKine sont en f32.)
 * Boucle : `PhysicalAnimationController::update()` → `CyphysRigBridge::step(world, dt, 4)` (4 sous-pas
   { couples PD stables CyKine → `PhysicsWorld::step(dt/4)` }). Si Cyphys est avancé ailleurs, appeler
   `applyDrives(h)` avant chaque `step(h)`.

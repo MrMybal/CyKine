@@ -15,6 +15,7 @@
 #include "cykine/cook/BinaryCodec.h"
 #include "cykine/cook/ClipCompressor.h"
 #include "cykine/core/Cpu.h"
+#include "cykine/core/Version.h"
 #include "cykine/skeleton/Pose.h"
 #include "simd/SimdKernels.h"
 
@@ -46,10 +47,10 @@ void testCompression(const Skeleton& skel, const RawAnimClip& raw, const char* l
     CYK_CHECK(s == Status::Ok);
     std::printf("  %-10s raw=%zu B compressed=%zu B ratio=%.2fx maxErr=%.4f mm iters=%u avgRotBits=%.1f "
                 "tracks(bind/const/anim)=%u/%u/%u\n",
-                label, report.rawBytes, report.compressedBytes, report.ratio, report.maxErrorMeters * 10.0f,
+                label, report.rawBytes, report.compressedBytes, report.ratio, report.maxError * 10.0f,
                 report.iterations, report.averageRotationBits, report.bindTracks, report.constantTracks,
                 report.animatedTracks);
-    CYK_CHECK(report.maxErrorMeters < 0.1f);  // cm
+    CYK_CHECK(report.maxError < 0.1f);  // cm
     CYK_CHECK(report.ratio > 5.0f);
     CYK_CHECK(report.bindTracks > 0);
     CYK_CHECK(report.constantTracks > 0);
@@ -128,6 +129,26 @@ void testCodec(const Skeleton& skel, const AnimClip& clip) {
     std::vector<cysokl::u8> version = bytes;
     version[4] = 99;
     CYK_CHECK(readCykine(version, loaded) == Status::VersionMismatch);
+    // Format 2 (cm, Z up, field by field). A format 1 file (CyKine 0.1, metres, Y up) is refused,
+    // whatever its content, with a message that says what to do; nothing converts it.
+    CYK_CHECK(kBinaryFormatMajor == 2);
+    CYK_CHECK(peekCykineFormat(bytes).major == 2 && peekCykineFormat(bytes).minor == 0);
+    std::vector<cysokl::u8> formatOne = bytes;
+    formatOne[4] = 1;
+    formatOne[5] = 0;
+    std::string why;
+    CYK_CHECK(peekCykineFormat(formatOne).major == 1);
+    CYK_CHECK(readCykine(formatOne, loaded, &why) == Status::VersionMismatch);
+    std::printf("  format 1: %s\n", why.c_str());
+    CYK_CHECK(why.find("format 1") != std::string::npos && why.find("metres") != std::string::npos &&
+              why.find("Cook the asset again") != std::string::npos);
+    why.clear();
+    CYK_CHECK(readCykine(version, loaded, &why) == Status::VersionMismatch && why.find("newer") != std::string::npos);
+    CYK_CHECK(peekCykineFormat(std::vector<cysokl::u8>(4, 0)).major == 0);
+    // The clip's size is its CLIP section (name excluded), on every platform.
+    std::vector<cysokl::u8> clipBytes;
+    CYK_CHECK(encodeClip(clip, clipBytes) == Status::Ok);
+    CYK_CHECK(clip.compressedSizeBytes() == clipBytes.size() - 4 - clip.data().name.size());
     std::vector<cysokl::u8> truncated(bytes.begin(), bytes.begin() + 10);
     CYK_CHECK(readCykine(truncated, loaded) == Status::CorruptData);
     // File round trip.
@@ -137,6 +158,32 @@ void testCodec(const Skeleton& skel, const AnimClip& clip) {
     CYK_CHECK(loadCykineFile(path, fromFile) == Status::Ok);
     CYK_CHECK(fromFile.clips.size() == 1);
     std::remove(path.c_str());
+    why.clear();
+    CYK_CHECK(loadCykineFile(path, fromFile, &why) == Status::IoError && why.find(path) == 0);
+}
+
+void testEventOrder(const Skeleton& skel, RawAnimClip raw) {
+    CYK_SECTION("notifies and sync markers at the same time keep their authored order");
+    static const char* const kMarkerNames[12] = {"m0", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "m9", "m10", "m11"};
+    raw.notifies.clear();
+    raw.syncMarkers.clear();
+    for (cysokl::u32 i = 0; i < 12; ++i) {
+        // Six events at t = 0.3 s, interleaved with six at 0.1 s; the payload records the order.
+        raw.notifies.push_back({NotifyId(i % 2 == 0 ? "Late" : "Early"), i % 2 == 0 ? 0.3f : 0.1f, 0.0f, i});
+        raw.syncMarkers.push_back({SyncMarkerId(kMarkerNames[i]), i < 6 ? 0.2f : 0.05f});
+    }
+    AnimClip clip;
+    CYK_CHECK(compressClip(skel, raw, CompressionSettings{}, clip) == Status::Ok);
+    const auto n = clip.notifies();
+    CYK_CHECK(n.size() == 12);
+    for (cysokl::u32 i = 0; i < 6; ++i) {
+        CYK_CHECK(n[i].payload == 2 * i + 1 && n[6 + i].payload == 2 * i);
+    }
+    const auto m = clip.syncMarkers();
+    CYK_CHECK(m.size() == 12);
+    for (cysokl::u32 i = 0; i < 12; ++i) {
+        CYK_CHECK(m[i].id == SyncMarkerId(kMarkerNames[(i + 6) % 12]));  // the 0.05 s group (authored 6..11) first
+    }
 }
 
 std::vector<float> randomPose(Rng& rng, cysokl::u32 stride) {
@@ -342,7 +389,7 @@ void testMeasureErrorOnMismatchedClip(const Skeleton& skel, const RawAnimClip& w
     CYK_CHECK(std::isinf(measureClipError(skel, walk, runClip)));
     // What a failed compression leaves behind.
     CompressionSettings impossible;
-    impossible.toleranceMeters = 1.0e-9f;
+    impossible.tolerance = 1.0e-9f;
     AnimClip failed;
     CYK_CHECK(compressClip(skel, walk, impossible, failed) == Status::NotConverged);
     CYK_CHECK(std::isinf(measureClipError(skel, walk, failed)));
@@ -373,6 +420,7 @@ int main() {
     testMeasureErrorOnMismatchedClip(skel, walk, run, runClip);
     testCurves(skel, walk, walkClip);
     testCodec(skel, walkClip);
+    testEventOrder(skel, walk);
     testSimdParity();
     testPublicApiParity(skel, runClip);
     testRootMotion(skel, walkClip, walkParams);

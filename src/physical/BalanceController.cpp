@@ -123,7 +123,7 @@ cyskalyr::Vec3 computeCenterOfMass(std::span<const PhysicsBodyState> bodies, cys
     cyskalyr::Vec3 c{}, v{};
     float m = 0.0f;
     for (const PhysicsBodyState& b : bodies) {
-        c += b.position * b.mass;
+        c += b.pose.translation * b.mass;
         v += b.linearVelocity * b.mass;
         m += b.mass;
     }

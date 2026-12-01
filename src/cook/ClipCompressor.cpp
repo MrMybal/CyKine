@@ -195,11 +195,12 @@ AnimClipData encode(const Skeleton& skeleton, const RawAnimClip& raw, const Dens
         }
     }
     d.notifies = raw.notifies;
-    std::sort(d.notifies.begin(), d.notifies.end(),
-              [](const AnimNotifyDesc& a, const AnimNotifyDesc& b) { return a.time < b.time; });
+    // Stable: two events at the same time keep their authored order on every standard library.
+    std::stable_sort(d.notifies.begin(), d.notifies.end(),
+                     [](const AnimNotifyDesc& a, const AnimNotifyDesc& b) { return a.time < b.time; });
     d.syncMarkers = raw.syncMarkers;
-    std::sort(d.syncMarkers.begin(), d.syncMarkers.end(),
-              [](const SyncMarkerDesc& a, const SyncMarkerDesc& b) { return a.time < b.time; });
+    std::stable_sort(d.syncMarkers.begin(), d.syncMarkers.end(),
+                     [](const SyncMarkerDesc& a, const SyncMarkerDesc& b) { return a.time < b.time; });
     return d;
 }
 
@@ -266,7 +267,7 @@ float measureClipError(const Skeleton& skeleton, const RawAnimClip& raw, const A
 Status compressClip(const Skeleton& skeleton, const RawAnimClip& raw, const CompressionSettings& settings,
                     AnimClip& out, CompressionReport* report) {
     const cysokl::u32 n = skeleton.boneCount();
-    if (raw.frameCount < 2 || raw.sampleRate <= 0.0f || raw.tracks.size() > n || settings.toleranceMeters <= 0.0f) {
+    if (raw.frameCount < 2 || raw.sampleRate <= 0.0f || raw.tracks.size() > n || settings.tolerance <= 0.0f) {
         return Status::InvalidArgument;
     }
     for (const RawBoneTrack& t : raw.tracks) {
@@ -277,7 +278,7 @@ Status compressClip(const Skeleton& skeleton, const RawAnimClip& raw, const Comp
         }
     }
     const Dense dense = buildDense(skeleton, raw);
-    const float tol = settings.toleranceMeters;
+    const float tol = settings.tolerance;
     const float staticTol = tol * settings.staticThresholdFraction;
     const float vvd = settings.virtualVertexDistance;
 
@@ -367,7 +368,7 @@ Status compressClip(const Skeleton& skeleton, const RawAnimClip& raw, const Comp
         for (cysokl::u32 b = 1; b < n; ++b) {
             worst = boneErr[b] > boneErr[worst] ? b : worst;
         }
-        rep.maxErrorMeters = boneErr[worst];
+        rep.maxError = boneErr[worst];
         rep.worstBone = worst;
         if (boneErr[worst] <= tol) {
             break;

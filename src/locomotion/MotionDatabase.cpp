@@ -121,15 +121,21 @@ Status MotionDatabase::encode(std::vector<cysokl::u8>& out) const {
     BinaryWriter w;
     w.u32(kMotionFeatureDims);
     w.f32(sampleRate_);
-    w.raw(trajectoryTimes_, sizeof(trajectoryTimes_));
-    w.raw(mean_, sizeof(mean_));
-    w.raw(scale_, sizeof(scale_));
-    w.pod(weights_);
-    w.podArray(entries_);
-    w.podArray(clipFirst_);
-    w.podArray(clipCount_);
+    w.f32s(trajectoryTimes_);
+    w.f32s(mean_);
+    w.f32s(scale_);
+    w.f32s(weights_.group);
+    w.count(entries_.size());
+    for (const MotionDatabaseEntry& e : entries_) {
+        w.u32(e.clip);
+        w.u32(e.frame);
+        w.f32(e.time);
+        w.u32(e.valid);
+    }
+    w.u32Array(clipFirst_);
+    w.u32Array(clipCount_);
     w.u32(rowStride_);
-    w.raw(features_.data(), features_.size() * sizeof(float));
+    w.f32s(std::span<const float>(features_.data(), features_.size()));
     out = std::move(w.bytes());
     return Status::Ok;
 }
@@ -141,21 +147,27 @@ Status MotionDatabase::decode(std::span<const cysokl::u8> bytes) {
     }
     const float rate = r.f32();
     float times[kMotionTrajectoryPoints], mean[kMotionFeatureDims], scale[kMotionFeatureDims];
-    r.raw(times, sizeof(times));
-    r.raw(mean, sizeof(mean));
-    r.raw(scale, sizeof(scale));
-    const MotionFeatureWeights weights = r.pod<MotionFeatureWeights>();
-    std::vector<MotionDatabaseEntry> entries;
+    r.f32s(times);
+    r.f32s(mean);
+    r.f32s(scale);
+    MotionFeatureWeights weights;
+    r.f32s(weights.group);
+    std::vector<MotionDatabaseEntry> entries(r.count(16));
+    for (MotionDatabaseEntry& e : entries) {
+        e.clip = r.u32();
+        e.frame = r.u32();
+        e.time = r.f32();
+        e.valid = r.u32();
+    }
     std::vector<cysokl::u32> first, count;
-    r.podArray(entries);
-    r.podArray(first);
-    r.podArray(count);
+    r.u32Array(first);
+    r.u32Array(count);
     const cysokl::u32 stride = r.u32();
     if (!r.ok() || stride < entries.size() || static_cast<cysokl::u64>(stride) * kMotionFeatureDims * 4 > r.remaining()) {
         return Status::CorruptData;
     }
     std::vector<float> feats(static_cast<cysokl::usize>(stride) * kMotionFeatureDims);
-    r.raw(feats.data(), feats.size() * sizeof(float));
+    r.f32s(feats);
     if (!r.ok()) {
         return Status::CorruptData;
     }

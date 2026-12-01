@@ -39,7 +39,9 @@ python scripts/validate.py
 
 ou directement avec CMake ≥ 3.24 (`cmake --preset windows-x64-tests` ou `windows-x64-tests-shared`,
 `portable-tests` / `portable-tests-shared` / `portable-tsan` avec Ninja, `android-arm64` /
-`android-arm64-shared` avec le NDK, `windows-x64-cyphys` pour le pont Cyphys).
+`android-arm64-shared` avec le NDK ; le pont Cyphys 0.3.1 avec `windows-x64-cyphys`, `windows-x64-cyphys-shared`,
+`portable-cyphys`, `portable-cyphys-shared` ou `android-arm64-cyphys`). Les assets sont au format `.cykine` 2
+(centimètres, repère Cyngine) ; les fichiers de CyKine 0.1 sont refusés avec un message.
 
 ## Consommer
 

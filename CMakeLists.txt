@@ -1,5 +1,14 @@
 cmake_minimum_required(VERSION 3.24)
-project(CyKine VERSION 0.1.0 LANGUAGES CXX)
+project(CyKine VERSION 0.2.0 LANGUAGES CXX)
+
+# The version is written twice (here and in Version.h, which consumers read without CMake): refuse
+# to configure when they differ.
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/include/cykine/core/Version.h" _cykine_version_line
+     REGEX "^#define CYKINE_VERSION_STRING ")
+string(REGEX REPLACE "^#define CYKINE_VERSION_STRING \"([^\"]*)\".*" "\\1" _cykine_header_version "${_cykine_version_line}")
+if(NOT _cykine_header_version STREQUAL PROJECT_VERSION)
+    message(FATAL_ERROR "CyKine: Version.h says ${_cykine_header_version}, project() says ${PROJECT_VERSION}")
+endif()
 
 if(CMAKE_GENERATOR_PLATFORM STREQUAL "ARM64EC" OR CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "ARM64EC")
     message(FATAL_ERROR "ARM64EC requires a dedicated CyKine ABI/dispatch implementation")

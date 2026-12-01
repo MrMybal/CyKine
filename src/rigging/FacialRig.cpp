@@ -86,9 +86,9 @@ Status MorphTargetSet::encode(std::vector<cysokl::u8>& out) const {
     for (const MorphTarget& t : targets_) {
         w.str(t.name);
         w.u64(t.id.value);
-        w.podArray(t.vertices);
-        w.podArray(t.positionDeltas);
-        w.podArray(t.normalDeltas);
+        w.u32Array(t.vertices);
+        w.vec3Array(t.positionDeltas);
+        w.vec3Array(t.normalDeltas);
     }
     out = std::move(w.bytes());
     return Status::Ok;
@@ -103,9 +103,9 @@ Status MorphTargetSet::decode(std::span<const cysokl::u8> bytes) {
         MorphTarget t;
         t.name = r.str();
         t.id = CurveId(r.u64());
-        r.podArray(t.vertices);
-        r.podArray(t.positionDeltas);
-        r.podArray(t.normalDeltas);
+        r.u32Array(t.vertices);
+        r.vec3Array(t.positionDeltas);
+        r.vec3Array(t.normalDeltas);
         if (!r.ok() || failed(set.add(std::move(t), vc))) {
             return Status::CorruptData;
         }

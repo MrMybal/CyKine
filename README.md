@@ -36,7 +36,9 @@ python scripts/validate.py
 ```
 
 or directly with CMake ≥ 3.24 (`cmake --preset windows-x64-tests`, `portable-tests` for Ninja,
-`android-arm64` with the NDK, `windows-x64-cyphys` for the Cyphys bridge).
+`android-arm64` with the NDK; the Cyphys 0.3.1 bridge with `windows-x64-cyphys`, `windows-x64-cyphys-shared`,
+`portable-cyphys`, `portable-cyphys-shared` or `android-arm64-cyphys`). Assets use the `.cykine` format 2
+(centimetres, Cyngine frame); CyKine 0.1 files are refused with a message.
 
 ## Consume
 

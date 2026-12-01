@@ -64,7 +64,7 @@ void testTwoBone(const Skeleton& skel) {
         TwoBoneIkSettings s;
         s.target = hip + cyktest::fromAuthoredPoint(dir * rng.range(0.25f, 0.85f));
         const IkResult r = solveTwoBoneIk(skel, pose, model, kLThigh, kLCalf, kLFoot, s);
-        worst = std::max(worst, r.error);
+        worst = std::max(worst, r.distanceError);
         CYK_CHECK(r.reachable);
     }
     std::printf("  200 reachable targets: max end error = %.3g cm\n", worst);
@@ -81,7 +81,7 @@ void testTwoBone(const Skeleton& skel) {
     const cyskalyr::Vec3 n = cyskalyr::normalizeOr(s.target - hip, kNormalizeFallback, kLengthEpsilon);
     const cyskalyr::Vec3 kneeDir = cyskalyr::normalizeOr(projectOnPlane(model.position(kLCalf) - hip, n), kNormalizeFallback, kLengthEpsilon);
     const cyskalyr::Vec3 poleDir = cyskalyr::normalizeOr(projectOnPlane(s.pole - hip, n), kNormalizeFallback, kLengthEpsilon);
-    CYK_CHECK(rp.error < 1.0e-2f);
+    CYK_CHECK(rp.distanceError < 1.0e-2f);
     CYK_CHECK(cyskalyr::acos(cyskalyr::clamp(dot(kneeDir, poleDir), -1.0f, 1.0f)) < 2.0e-3f);
     // Hinge limits: target at the hip (fold) -> interior angle >= min.
     stancePose(skel, pose);
@@ -133,8 +133,8 @@ void testAim(const Skeleton& skel) {
     s.target = model.position(kHead) + cyktest::authoredPoint(1.2f, 0.6f, 2.0f);
     s.eyeOffset = cyktest::authoredPoint(0, 0.08f, 0.1f);
     const IkResult r = solveAimIk(skel, pose, model, chain, dist, s);
-    std::printf("  aim error = %.4f deg\n", r.error * 180.0f / kPi);
-    CYK_CHECK(r.error < 0.5f * kPi / 180.0f);
+    std::printf("  aim error = %.4f deg\n", r.angleError * 180.0f / kPi);
+    CYK_CHECK(r.angleError < 0.5f * kPi / 180.0f && r.distanceError == 0.0f);
     // Every chain bone took part of the rotation.
     for (const cysokl::u32 b : chain) {
         CYK_CHECK(cyskalyr::rotationAngle(pose.rotation(b)) > 1.0e-3f);
@@ -161,8 +161,8 @@ void testFabrik(const Skeleton& skel) {
     FabrikSettings s;
     s.target = model.position(kLClavicle) + cyktest::authoredPoint(0.35f, -0.3f, 0.35f);
     const IkResult r = solveFabrik(skel, pose, model, chain, s);
-    std::printf("  reachable: error %.3g cm in %u iterations\n", r.error, r.iterations);
-    CYK_CHECK(r.error < 0.1f);  // cm
+    std::printf("  reachable: error %.3g cm in %u iterations\n", r.distanceError, r.iterations);
+    CYK_CHECK(r.distanceError < 0.1f && r.angleError == 0.0f);  // cm
     // Cone limits 0.6 rad per joint.
     stancePose(skel, pose);
     localToModel(skel, pose, model);

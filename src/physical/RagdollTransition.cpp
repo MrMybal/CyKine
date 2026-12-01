@@ -89,7 +89,7 @@ void RagdollTransition::bodiesToLocal(std::span<const PhysicsBodyState> bodies, 
         const cysokl::i32 body = bodyOfBone_[i];
         if (body >= 0 && static_cast<cysokl::u32>(body) < bodies.size()) {
             const PhysicsBodyState& b = bodies[static_cast<cysokl::u32>(body)];
-            model_[i] = ((toModel * (cyskalyr::Transform{b.position, b.rotation, {1, 1, 1}}))).toMat3x4();
+            model_[i] = (toModel * b.pose.toTransform()).toMat3x4();
         } else {
             const cyskalyr::Mat3x4 l = animated.get(i).toMat3x4();
             model_[i] = p < 0 ? l : ((model_[static_cast<cysokl::u32>(p)]) * l);
@@ -107,7 +107,7 @@ void RagdollTransition::beginGetUp(std::span<const PhysicsBodyState> bodies, con
     const PhysicsBodyState& pelvis = bodies[static_cast<cysokl::u32>(bodyOfBone_[settings_.pelvis])];
     const PhysicsBodyState& chest = bodies[static_cast<cysokl::u32>(bodyOfBone_[settings_.chest])];
     const PhysicsBodyState& head = bodies[static_cast<cysokl::u32>(bodyOfBone_[settings_.head])];
-    const cyskalyr::Vec3 chestFwd = rotate(chest.rotation, settings_.chestForwardLocal);
+    const cyskalyr::Vec3 chestFwd = rotate(chest.pose.rotation, settings_.chestForwardLocal);
     side_ = dot(chestFwd, up) >= 0.0f ? GetUpSide::FaceUp : GetUpSide::FaceDown;
     const AnimClip* clip = side_ == GetUpSide::FaceUp ? faceUp_ : faceDown_;
     if (clip == nullptr) {
@@ -124,11 +124,11 @@ void RagdollTransition::beginGetUp(std::span<const PhysicsBodyState> bodies, con
     const cyskalyr::Vec3 clipHead = model_.position(settings_.head);
     const cyskalyr::Quat upRot = cyskalyr::Quat::fromTo(cyskalyr::Vec3::up(), up);
     const cyskalyr::Vec3 dirClip = rotate(upRot, cyskalyr::normalizeOr(projectOnPlane(clipHead - clipPelvis, cyskalyr::Vec3::up()), cyskalyr::Vec3::forward(), kLengthEpsilon));
-    const cyskalyr::Vec3 dirPhys = cyskalyr::normalizeOr(projectOnPlane(head.position - pelvis.position, up), dirClip, kLengthEpsilon);
+    const cyskalyr::Vec3 dirPhys = cyskalyr::normalizeOr(projectOnPlane(head.pose.translation - pelvis.pose.translation, up), dirClip, kLengthEpsilon);
     cyskalyr::Transform aligned;
     aligned.rotation = cyskalyr::normalizeOr(cyskalyr::Quat::fromTo(dirClip, dirPhys) * upRot, cyskalyr::Quat::identity(), kUnitEpsilon);
     const cyskalyr::Vec3 clipPelvisGround = rotate(aligned.rotation, projectOnPlane(clipPelvis, cyskalyr::Vec3::up()));
-    aligned.translation = projectOnPlane(pelvis.position - clipPelvisGround, up) + up * dot(world.translation, up);
+    aligned.translation = projectOnPlane(pelvis.pose.translation - clipPelvisGround, up) + up * dot(world.translation, up);
     world = aligned;
     // Seed the inertializer with the exact physical pose expressed in the new root frame.
     bodiesToLocal(bodies, animated, world, physicsPose_);
@@ -236,7 +236,7 @@ Status PhysicalAnimationController::create(const Skeleton& skeleton, IPhysicsRig
     }
     bodies_.assign(bridge.bodyCount(), PhysicsBodyState{});
     drives_.assign(bridge.bodyCount(), JointDriveTarget{});
-    kinematic_.assign(bridge.bodyCount(), cyskalyr::Transform{});
+    kinematic_.assign(bridge.bodyCount(), cyskalyr::RigidTransform{});
     for (int i = 0; i < 2; ++i) {
         footBody_[i] = findBodyForBone(bridge, desc.legs[i].ankle);
     }
@@ -293,10 +293,10 @@ void PhysicalAnimationController::update(float dt, const LocalPose& animated, cy
     RagdollState state = transition_.state();
     // Balance + fall detection in active ragdoll.
     if (state == RagdollState::ActiveRagdoll && settings_.autoBalance) {
-        const cyskalyr::Vec3 feet[2] = {bodies_[static_cast<cysokl::u32>(footBody_[0])].position,
-                              bodies_[static_cast<cysokl::u32>(footBody_[1])].position};
-        const cyskalyr::Quat rots[2] = {bodies_[static_cast<cysokl::u32>(footBody_[0])].rotation,
-                              bodies_[static_cast<cysokl::u32>(footBody_[1])].rotation};
+        const cyskalyr::Vec3 feet[2] = {bodies_[static_cast<cysokl::u32>(footBody_[0])].pose.translation,
+                              bodies_[static_cast<cysokl::u32>(footBody_[1])].pose.translation};
+        const cyskalyr::Quat rots[2] = {bodies_[static_cast<cysokl::u32>(footBody_[0])].pose.rotation,
+                              bodies_[static_cast<cysokl::u32>(footBody_[1])].pose.rotation};
         const BalanceStatus& st = balance_.update(dt, com, comVel, gravity, feet, rots);
         const float comHeight = dot(com, up) - dot(st.polygon.origin, up);
         if (st.state == BalanceState::Falling && comHeight < settings_.limpComHeight) {
@@ -304,8 +304,8 @@ void PhysicalAnimationController::update(float dt, const LocalPose& animated, cy
         }
     }
     const ReflexOutput& reflex = reflexes_.update(dt, balance_.status(), up,
-                                                  bodies_[static_cast<cysokl::u32>(shoulderBody_[0])].position,
-                                                  bodies_[static_cast<cysokl::u32>(shoulderBody_[1])].position,
+                                                  bodies_[static_cast<cysokl::u32>(shoulderBody_[0])].pose.translation,
+                                                  bodies_[static_cast<cysokl::u32>(shoulderBody_[1])].pose.translation,
                                                   rotate(world.rotation, cyskalyr::Vec3::forward()));
 
     // Target pose = animation, re-rooted on the physical pelvis, + IK (steps / catch-fall) + head reflex.
@@ -385,7 +385,7 @@ void PhysicalAnimationController::update(float dt, const LocalPose& animated, cy
         localToModel(*skeleton_, displayed, model_);
         for (cysokl::u32 b = 0; b < bridge_->bodyCount(); ++b) {
             const cyskalyr::Transform m = cyskalyr::decompose(model_[bridge_->bodyBone(b)]).transform;
-            kinematic_[b] = (world * (cyskalyr::Transform{m.translation, m.rotation, {1, 1, 1}}));
+            kinematic_[b] = cyskalyr::rigidPart(world * cyskalyr::Transform{m.translation, m.rotation, {1, 1, 1}});
         }
         bridge_->setKinematicTargets(kinematic_, dt);
     }

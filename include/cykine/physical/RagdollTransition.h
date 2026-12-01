@@ -147,7 +147,7 @@ private:
     RagdollTransition transition_;
     std::vector<PhysicsBodyState> bodies_;
     std::vector<JointDriveTarget> drives_;
-    std::vector<cyskalyr::Transform> kinematic_;
+    std::vector<cyskalyr::RigidTransform> kinematic_;
     cysokl::i32 footBody_[2] = {-1, -1};
     cysokl::i32 shoulderBody_[2] = {-1, -1};
     LocalPose target_;

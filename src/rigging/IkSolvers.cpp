@@ -139,7 +139,7 @@ IkResult solveTwoBoneIk(const Skeleton& skeleton, LocalPose& local, ModelPose& m
     if (s.alignEnd) {
         setModelRotation(skeleton, local, model, endBone, nlerp(modelRotation(model, endBone), s.endRotation, s.weight));
     }
-    r.error = distance(pos(model, endBone), cyskalyr::lerp(c, s.target, cyskalyr::saturate(s.weight)));
+    r.distanceError = distance(pos(model, endBone), cyskalyr::lerp(c, s.target, cyskalyr::saturate(s.weight)));
     r.iterations = 1;
     return r;
 }
@@ -183,7 +183,7 @@ IkResult solveAimIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model
     blendBack(skeleton, local, model, chain, saved, s.weight);
     const cyskalyr::Quat tipRot = modelRotation(model, tip);
     const cyskalyr::Vec3 eye = pos(model, tip) + rotate(tipRot, s.eyeOffset);
-    r.error = safeAcos(dot(cyskalyr::normalizeOr(rotate(tipRot, s.forwardAxis), kNormalizeFallback, kUnitEpsilon), cyskalyr::normalizeOr(s.target - eye, kNormalizeFallback, kLengthEpsilon)));
+    r.angleError = safeAcos(dot(cyskalyr::normalizeOr(rotate(tipRot, s.forwardAxis), kNormalizeFallback, kUnitEpsilon), cyskalyr::normalizeOr(s.target - eye, kNormalizeFallback, kLengthEpsilon)));
     return r;
 }
 
@@ -256,7 +256,7 @@ IkResult solveFabrik(const Skeleton& skeleton, LocalPose& local, ModelPose& mode
                          cyskalyr::Quat::fromTo(cyskalyr::normalizeOr(cur, kNormalizeFallback, kLengthEpsilon), cyskalyr::normalizeOr(want, kNormalizeFallback, kLengthEpsilon)) * modelRotation(model, chain[i]));
     }
     blendBack(skeleton, local, model, chain, saved, s.weight);
-    r.error = distance(pos(model, chain[n - 1]), t);
+    r.distanceError = distance(pos(model, chain[n - 1]), t);
     return r;
 }
 
@@ -326,12 +326,12 @@ IkResult solveFullBodyIk(const Skeleton& skeleton, LocalPose& local, ModelPose& 
         for (const FbikEffector& e : effectors) {
             worst = std::max(worst, distance(pos(model, e.endBone), cyskalyr::lerp(pos(model, e.endBone), e.target, e.weight)));
         }
-        r.error = worst;
+        r.distanceError = worst;
         if (worst < s.tolerance) {
             break;
         }
     }
-    r.reachable = r.error < s.tolerance;
+    r.reachable = r.distanceError < s.tolerance;
     return r;
 }
 

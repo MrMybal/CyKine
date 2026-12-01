@@ -5,9 +5,9 @@
 #include <cysokl/types/Primitives.h>
 
 #define CYKINE_VERSION_MAJOR 0
-#define CYKINE_VERSION_MINOR 1
+#define CYKINE_VERSION_MINOR 2
 #define CYKINE_VERSION_PATCH 0
-#define CYKINE_VERSION_STRING "0.1.0"
+#define CYKINE_VERSION_STRING "0.2.0"
 
 namespace cykine {
 
@@ -19,8 +19,9 @@ struct Version {
 
 inline constexpr Version kVersion{CYKINE_VERSION_MAJOR, CYKINE_VERSION_MINOR, CYKINE_VERSION_PATCH};
 
-/// Binary `.cykine` container version (bumped on incompatible layout changes).
-inline constexpr cysokl::u16 kBinaryFormatMajor = 1;
+/// Binary `.cykine` container version (bumped on incompatible layout changes). Format 2: CyKine
+/// 0.2, centimetres in the Cyngine frame, every structure written field by field.
+inline constexpr cysokl::u16 kBinaryFormatMajor = 2;
 inline constexpr cysokl::u16 kBinaryFormatMinor = 0;
 
 /// Runtime accessor compiled into CyKine::Core (detects header/library mismatch).

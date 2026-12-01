@@ -116,16 +116,15 @@ public:
     }
     void readBodies(std::span<PhysicsBodyState> out) const override {
         for (cysokl::u32 b = 0; b < bodyCount() && b < out.size(); ++b) {
-            out[b].position = model_.position(b + 1);
-            out[b].rotation = cyskalyr::decompose(model_[b + 1]).transform.rotation;
+            out[b].pose = {model_.position(b + 1), cyskalyr::decompose(model_[b + 1]).transform.rotation};
             out[b].linearVelocity = vel_[b];
             out[b].angularVelocity = {};
             out[b].mass = boneMass(b + 1);
         }
     }
-    void setKinematicTargets(std::span<const cyskalyr::Transform> world, float) override {
+    void setKinematicTargets(std::span<const cyskalyr::RigidTransform> world, float) override {
         for (cysokl::u32 b = 0; b < bodyCount() && b < world.size(); ++b) {
-            kinematic_[b] = world[b];
+            kinematic_[b] = world[b].toTransform();
         }
         hasKinematic_ = true;
     }
@@ -155,9 +154,9 @@ public:
         }
     }
     void teleport(std::span<const PhysicsBodyState> states) override {
-        std::vector<cyskalyr::Transform> t(states.size());
+        std::vector<cyskalyr::RigidTransform> t(states.size());
         for (cysokl::usize i = 0; i < states.size(); ++i) {
-            t[i] = cyskalyr::Transform{states[i].position, states[i].rotation, {1, 1, 1}};
+            t[i] = states[i].pose;
         }
         setKinematicTargets(t, 0.0f);
         applyKinematic();
@@ -260,7 +259,7 @@ private:
             for (const cysokl::u32 bone : legs[f]) {
                 omega_[bone - 1] = {};  // the contact constraint absorbs the leg joint velocities
             }
-            if (r.error > 3.0f) {
+            if (r.distanceError > 3.0f) {
                 pinned_[f] = false;  // cannot hold the contact: let the foot go
             }
         }

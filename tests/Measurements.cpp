@@ -147,7 +147,7 @@ int main(int argc, char** argv) {
     for (cysokl::u32 i = 0; i < driverCount; ++i) {
         AgentDesc d;
         d.clip = i % 2;
-        d.position = {static_cast<float>(i % 250), 0, static_cast<float>(i / 250)};
+        d.position = authoredPoint(static_cast<float>(i % 250), 0, static_cast<float>(i / 250));  // a 1 m grid
         d.tier = i % 3 == 0 ? AnimTier::GpuBat : AnimTier::GpuVat;
         d.startTime = static_cast<float>(i % 97) / 97.0f;
         (void)mgr.addAgent(d);
@@ -161,7 +161,7 @@ int main(int argc, char** argv) {
             if (it % 10 == 0) {
                 mgr.play(static_cast<cysokl::u32>(it) % driverCount, static_cast<cysokl::u32>(it / 10) % 2, 0.25f);
             }
-            mgr.updateTiers(1.0f / 60.0f, {static_cast<float>(it), 0, 0});
+            mgr.updateTiers(1.0f / 60.0f, authoredPoint(static_cast<float>(it), 0, 0));  // the camera moves 1 m per frame
         }
         const double ms = msSince(t0, iterations * 4);
         tierAllocs = probe.count();
