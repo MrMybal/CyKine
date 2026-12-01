@@ -68,6 +68,13 @@ inline int finish(const char* name) {
 #define CYKTEST_ALIGNED_FREE(p) std::free(p)
 #endif
 
+// GCC 13 cannot tell that these replacements pair malloc with free themselves and reports
+// -Wmismatched-new-delete on every delete below (an error with -Werror).
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wmismatched-new-delete"
+#endif
+
 void* operator new(std::size_t size) {
     ::cyktest::gHeapAllocations.fetch_add(1, std::memory_order_relaxed);
     if (void* p = std::malloc(size == 0 ? 1 : size)) {
@@ -97,3 +104,7 @@ void operator delete(void* p, std::align_val_t) noexcept { CYKTEST_ALIGNED_FREE(
 void operator delete[](void* p, std::align_val_t) noexcept { CYKTEST_ALIGNED_FREE(p); }
 void operator delete(void* p, std::size_t, std::align_val_t) noexcept { CYKTEST_ALIGNED_FREE(p); }
 void operator delete[](void* p, std::size_t, std::align_val_t) noexcept { CYKTEST_ALIGNED_FREE(p); }
+
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
