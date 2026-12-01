@@ -8,6 +8,8 @@
 #include "cykine/core/Memory.h"
 #include "cykine/core/Version.h"
 
+#include <cyskalyr/core/Approx.h>
+
 #if defined(_MSC_VER)
 #include <malloc.h>
 #endif
@@ -15,6 +17,8 @@
 namespace cykine {
 
 const char* versionString() { return CYKINE_VERSION_STRING; }
+
+bool libraryFloatEnvironmentIsStrict() { return cyskalyr::floatEnvironmentIsStrict(); }
 
 namespace {
 std::atomic<uint64_t> gAlignedAllocations{0};

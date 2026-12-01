@@ -26,4 +26,10 @@ inline constexpr uint16_t kBinaryFormatMinor = 0;
 /// Runtime accessor compiled into CyKine::Core (detects header/library mismatch).
 const char* versionString();
 
+/// False when CyKine::Core itself was compiled with implicit FMA contraction or fast-math
+/// (cyskalyr::floatEnvironmentIsStrict() evaluated inside the library). Every CyKine result is
+/// reproducible across machines only when this and cyskalyr::libraryFloatEnvironmentIsStrict()
+/// are true.
+bool libraryFloatEnvironmentIsStrict();
+
 }  // namespace cykine

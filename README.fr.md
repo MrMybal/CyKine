@@ -19,18 +19,27 @@ d'animation de foules GPU unifiée de **Cyngine** — C++20 + Slang standalone, 
   pilotés par le même `GpuAnimDriver` de 32 octets ; atlas BAT/VAT cuits depuis les mêmes clips ;
   promotion à la demande `GpuVat → GpuBat → FullPhysicalRig` avec une discontinuité < 1 mm.
 
-`CyKine::Core` ne dépend que de la bibliothèque standard. Cibles optionnelles : `CyKine::Gltf`
+`CyKine::Core` repose sur la base commune de Cyngine : **CySkalyr 0.10** (mathématiques) et
+**CySokl 0.2** (types de base, détection du CPU), trouvés par `find_package(CySkalyr 0.10)`.
+Cibles optionnelles : `CyKine::Gltf`
 (cgltf vendorisé, MIT), `CyKine::CyphysBridge` (Cyphys::Runtime, OFF par défaut).
 
 ## Construire
+
+Prérequis : les préfixes installés de CySkalyr et de CySokl à côté de ce dépôt
+(`../CySkalyr/build/install*`, `../CySokl/build/install*`), dans la même variante (statique ou
+partagée). Les presets les désignent ; pour Debug et les sanitizers,
+`python scripts/build_deps.py --variant windows-debug|windows-asan|linux-tsan` les construit depuis
+leur commit dans `build/deps/`.
 
 ```powershell
 python scripts/build.py --preset windows-x64-tests
 python scripts/validate.py
 ```
 
-ou directement avec CMake ≥ 3.24 (`cmake --preset windows-x64-tests`, `portable-tests` avec Ninja,
-`android-arm64` avec le NDK, `windows-x64-cyphys` pour le pont Cyphys).
+ou directement avec CMake ≥ 3.24 (`cmake --preset windows-x64-tests` ou `windows-x64-tests-shared`,
+`portable-tests` / `portable-tests-shared` / `portable-tsan` avec Ninja, `android-arm64` /
+`android-arm64-shared` avec le NDK, `windows-x64-cyphys` pour le pont Cyphys).
 
 ## Consommer
 

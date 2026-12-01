@@ -12,6 +12,7 @@
       "architecture": "x64",
       "binaryDir": "${sourceDir}/build/windows-x64",
       "cacheVariables": {
+        "CMAKE_PREFIX_PATH": "${sourceDir}/../CySkalyr/build/install;${sourceDir}/../CySokl/build/install",
         "CYKINE_DETERMINISTIC": "ON",
         "CYKINE_ENABLE_SIMD": "ON",
         "CYKINE_BUILD_TESTS": "OFF",
@@ -31,6 +32,14 @@
       }
     },
     {
+      "name": "windows-x64-tests-shared",
+      "inherits": "windows-x64-tests",
+      "binaryDir": "${sourceDir}/build/windows-x64-tests-shared",
+      "cacheVariables": {
+        "CMAKE_PREFIX_PATH": "${sourceDir}/../CySkalyr/build/install-shared;${sourceDir}/../CySokl/build/install-shared"
+      }
+    },
+    {
       "name": "windows-x64-scalar",
       "inherits": "windows-x64-tests",
       "binaryDir": "${sourceDir}/build/windows-x64-scalar",
@@ -39,10 +48,19 @@
       }
     },
     {
+      "name": "windows-x64-debug",
+      "inherits": "windows-x64-tests",
+      "binaryDir": "${sourceDir}/build/windows-x64-debug",
+      "cacheVariables": {
+        "CMAKE_PREFIX_PATH": "${sourceDir}/build/deps/windows-debug/install"
+      }
+    },
+    {
       "name": "windows-x64-asan",
       "inherits": "windows-x64-tests",
       "binaryDir": "${sourceDir}/build/windows-x64-asan",
       "cacheVariables": {
+        "CMAKE_PREFIX_PATH": "${sourceDir}/build/deps/windows-asan/install",
         "CYKINE_SANITIZE_ADDRESS": "ON",
         "CYKINE_BUILD_MEASUREMENTS": "OFF"
       }
@@ -53,7 +71,7 @@
       "binaryDir": "${sourceDir}/build/windows-x64-cyphys",
       "cacheVariables": {
         "CYKINE_ENABLE_CYPHYS": "ON",
-        "CMAKE_PREFIX_PATH": "${sourceDir}/../Cyphys/build/install;${sourceDir}/../Cyprism/build/install"
+        "CMAKE_PREFIX_PATH": "${sourceDir}/../Cyphys/build/install;${sourceDir}/../Cyprism/build/install;${sourceDir}/../CySkalyr/build/install;${sourceDir}/../CySokl/build/install"
       }
     },
     {
@@ -62,6 +80,7 @@
       "binaryDir": "${sourceDir}/build/portable",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_PREFIX_PATH": "${sourceDir}/../CySkalyr/build/install-linux;${sourceDir}/../CySokl/build/install-linux",
         "CYKINE_DETERMINISTIC": "ON",
         "CYKINE_ENABLE_SIMD": "ON",
         "CYKINE_BUILD_TESTS": "OFF"
@@ -80,6 +99,24 @@
       }
     },
     {
+      "name": "portable-tests-shared",
+      "inherits": "portable-tests",
+      "binaryDir": "${sourceDir}/build/portable-tests-shared",
+      "cacheVariables": {
+        "CMAKE_PREFIX_PATH": "${sourceDir}/../CySkalyr/build/install-linux-shared;${sourceDir}/../CySokl/build/install-linux-shared"
+      }
+    },
+    {
+      "name": "portable-tsan",
+      "inherits": "portable-tests",
+      "binaryDir": "${sourceDir}/build/portable-tsan",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_PREFIX_PATH": "${sourceDir}/build/deps/linux-tsan/install",
+        "CYKINE_SANITIZE_THREAD": "ON"
+      }
+    },
+    {
       "name": "android-arm64",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/android-arm64",
@@ -87,51 +124,144 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "ANDROID_ABI": "arm64-v8a",
-        "ANDROID_PLATFORM": "android-29",
+        "ANDROID_PLATFORM": "android-28",
+        "CySkalyr_DIR": "${sourceDir}/../CySkalyr/build/install-android-arm64-v8a/lib/cmake/CySkalyr",
+        "CySokl_DIR": "${sourceDir}/../CySokl/build/install-android-arm64-v8a/lib/cmake/CySokl",
         "CYKINE_BUILD_TESTS": "OFF"
+      }
+    },
+    {
+      "name": "android-arm64-shared",
+      "inherits": "android-arm64",
+      "binaryDir": "${sourceDir}/build/android-arm64-shared",
+      "cacheVariables": {
+        "CySkalyr_DIR": "${sourceDir}/../CySkalyr/build/install-android-arm64-v8a-shared/lib/cmake/CySkalyr",
+        "CySokl_DIR": "${sourceDir}/../CySokl/build/install-android-arm64-v8a-shared/lib/cmake/CySokl"
       }
     }
   ],
   "buildPresets": [
-    { "name": "windows-x64", "configurePreset": "windows-x64", "configuration": "Release" },
-    { "name": "windows-x64-tests", "configurePreset": "windows-x64-tests", "configuration": "Release" },
-    { "name": "windows-x64-tests-debug", "configurePreset": "windows-x64-tests", "configuration": "Debug" },
-    { "name": "windows-x64-scalar", "configurePreset": "windows-x64-scalar", "configuration": "Release" },
-    { "name": "windows-x64-asan", "configurePreset": "windows-x64-asan", "configuration": "Debug" },
-    { "name": "windows-x64-cyphys", "configurePreset": "windows-x64-cyphys", "configuration": "Release" },
-    { "name": "portable", "configurePreset": "portable" },
-    { "name": "portable-tests", "configurePreset": "portable-tests" },
-    { "name": "android-arm64", "configurePreset": "android-arm64" }
+    {
+      "name": "windows-x64",
+      "configurePreset": "windows-x64",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-x64-tests",
+      "configurePreset": "windows-x64-tests",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-x64-tests-shared",
+      "configurePreset": "windows-x64-tests-shared",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-x64-tests-debug",
+      "configurePreset": "windows-x64-debug",
+      "configuration": "Debug"
+    },
+    {
+      "name": "windows-x64-scalar",
+      "configurePreset": "windows-x64-scalar",
+      "configuration": "Release"
+    },
+    {
+      "name": "windows-x64-asan",
+      "configurePreset": "windows-x64-asan",
+      "configuration": "Debug"
+    },
+    {
+      "name": "windows-x64-cyphys",
+      "configurePreset": "windows-x64-cyphys",
+      "configuration": "Release"
+    },
+    {
+      "name": "portable",
+      "configurePreset": "portable"
+    },
+    {
+      "name": "portable-tests",
+      "configurePreset": "portable-tests"
+    },
+    {
+      "name": "portable-tests-shared",
+      "configurePreset": "portable-tests-shared"
+    },
+    {
+      "name": "portable-tsan",
+      "configurePreset": "portable-tsan"
+    },
+    {
+      "name": "android-arm64",
+      "configurePreset": "android-arm64"
+    },
+    {
+      "name": "android-arm64-shared",
+      "configurePreset": "android-arm64-shared"
+    }
   ],
   "testPresets": [
     {
       "name": "windows-x64-tests",
       "configurePreset": "windows-x64-tests",
       "configuration": "Release",
-      "output": { "outputOnFailure": true }
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "windows-x64-tests-shared",
+      "configurePreset": "windows-x64-tests-shared",
+      "configuration": "Release",
+      "output": {
+        "outputOnFailure": true
+      }
     },
     {
       "name": "windows-x64-tests-debug",
-      "configurePreset": "windows-x64-tests",
+      "configurePreset": "windows-x64-debug",
       "configuration": "Debug",
-      "output": { "outputOnFailure": true }
+      "output": {
+        "outputOnFailure": true
+      }
     },
     {
       "name": "windows-x64-scalar",
       "configurePreset": "windows-x64-scalar",
       "configuration": "Release",
-      "output": { "outputOnFailure": true }
+      "output": {
+        "outputOnFailure": true
+      }
     },
     {
       "name": "windows-x64-asan",
       "configurePreset": "windows-x64-asan",
       "configuration": "Debug",
-      "output": { "outputOnFailure": true }
+      "output": {
+        "outputOnFailure": true
+      }
     },
     {
       "name": "portable-tests",
       "configurePreset": "portable-tests",
-      "output": { "outputOnFailure": true }
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "portable-tests-shared",
+      "configurePreset": "portable-tests-shared",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "portable-tsan",
+      "configurePreset": "portable-tsan",
+      "output": {
+        "outputOnFailure": true
+      }
     }
   ]
 }

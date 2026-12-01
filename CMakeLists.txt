@@ -23,6 +23,7 @@ option(CYKINE_BUILD_EXAMPLES "Build CyKine examples" OFF)
 option(CYKINE_BUILD_TESTS "Build CyKine contract and regression tests" OFF)
 option(CYKINE_BUILD_MEASUREMENTS "Build CyKine benchmark measurements" OFF)
 option(CYKINE_SANITIZE_ADDRESS "Enable AddressSanitizer for validation builds" OFF)
+option(CYKINE_SANITIZE_THREAD "Enable ThreadSanitizer for validation builds (GCC / Clang)" OFF)
 option(CYKINE_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 
 set(CYKINE_SLANG_DIR "" CACHE PATH "Optional Slang SDK root (bin/slangc) used to validate shared headers and shaders")
@@ -34,6 +35,9 @@ foreach(_cyk_root IN ITEMS "${CYKINE_SLANG_DIR}" "$ENV{SLANG_DIR}" "$ENV{VULKAN_
 endforeach()
 find_program(CYKINE_SLANGC_EXECUTABLE NAMES slangc slangc.exe HINTS ${_cykine_slang_hints})
 
+if(CYKINE_SANITIZE_THREAD AND (MSVC OR CYKINE_SANITIZE_ADDRESS))
+    message(FATAL_ERROR "CYKINE_SANITIZE_THREAD needs GCC or Clang and excludes CYKINE_SANITIZE_ADDRESS")
+endif()
 if(CYKINE_BUILD_GLTF AND NOT CYKINE_BUILD_COOK)
     message(FATAL_ERROR "CYKINE_BUILD_GLTF requires CYKINE_BUILD_COOK")
 endif()
@@ -61,6 +65,10 @@ function(cykine_apply_compiler_flags target_name)
 endfunction()
 
 function(cykine_apply_sanitizer target_name)
+    if(CYKINE_SANITIZE_THREAD AND TARGET ${target_name})
+        target_compile_options(${target_name} PRIVATE -fsanitize=thread -fno-omit-frame-pointer)
+        target_link_options(${target_name} PRIVATE -fsanitize=thread)
+    endif()
     if(CYKINE_SANITIZE_ADDRESS AND TARGET ${target_name})
         if(MSVC)
             target_compile_options(${target_name} PRIVATE /fsanitize=address /Zi)
@@ -72,8 +80,28 @@ function(cykine_apply_sanitizer target_name)
     endif()
 endfunction()
 
+# Windows has no run path: an executable linked to the shared CySkalyr / CySokl gets a copy
+# of their DLLs next to it (nothing is copied with the static libraries).
+function(cykine_copy_runtime_dlls target_name)
+    if(WIN32)
+        add_custom_command(TARGET ${target_name} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E
+                $<IF:$<BOOL:$<TARGET_RUNTIME_DLLS:${target_name}>>,copy_if_different,true>
+                $<TARGET_RUNTIME_DLLS:${target_name}> $<TARGET_FILE_DIR:${target_name}>
+            COMMAND_EXPAND_LISTS)
+    endif()
+endfunction()
+
 # ---------------------------------------------------------------------------
-# CyKine::Core — standalone runtime (STL C++20 only, zero external dependency)
+# Cyngine base: CySkalyr (maths) and, through it, CySokl (base types).
+# Use the same flavour everywhere (static or shared): a shared CySkalyr requires a shared
+# CySokl, and a process must not mix the two.
+# ---------------------------------------------------------------------------
+find_package(CySkalyr 0.10 CONFIG REQUIRED)
+message(STATUS "CyKine: CySkalyr ${CySkalyr_VERSION} (${CySkalyr_DIR}), CySokl ${CySokl_VERSION} (${CySokl_DIR})")
+
+# ---------------------------------------------------------------------------
+# CyKine::Core — runtime on the Cyngine base (CySkalyr, CySokl), no other dependency
 # ---------------------------------------------------------------------------
 add_library(CyKineCore STATIC
     src/core/Cpu.cpp
@@ -124,6 +152,7 @@ target_include_directories(CyKineCore
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
+target_link_libraries(CyKineCore PUBLIC CySkalyr::CySkalyr)
 cykine_configure_simd(CyKineCore)
 cykine_apply_compiler_flags(CyKineCore)
 cykine_apply_sanitizer(CyKineCore)
@@ -296,12 +325,15 @@ if(CYKINE_BUILD_TESTS)
         target_include_directories(${test_name} PRIVATE src tests)
         cykine_apply_compiler_flags(${test_name})
         cykine_apply_sanitizer(${test_name})
+        cykine_copy_runtime_dlls(${test_name})
         add_test(NAME ${test_name} COMMAND ${test_name})
         cykine_sanitizer_test_environment(${test_name})
     endfunction()
 
     # Jalon 0
     cykine_add_test(cykine_contracts tests/Contracts.cpp)
+    cykine_add_test(cykine_cyngine_base_link tests/CyngineBaseLink.cpp)
+    cykine_add_test(cykine_job_system_stress tests/JobSystemStress.cpp)
     cykine_add_test(cykine_compression_simd_regression tests/CompressionAndSimdRegression.cpp)
 
     # Jalon 1
@@ -350,6 +382,7 @@ if(CYKINE_BUILD_MEASUREMENTS)
     # Every executable of a sanitized build is sanitized too: MSVC refuses to link an
     # unsanitized object with sanitized libraries (LNK2038 annotate_string / annotate_vector).
     cykine_apply_sanitizer(cykine_measurements)
+    cykine_copy_runtime_dlls(cykine_measurements)
     if(CYKINE_BUILD_TESTS AND NOT CYKINE_SANITIZE_ADDRESS)
         add_test(NAME cykine_measurements_quick COMMAND cykine_measurements --quick)
     endif()
@@ -365,6 +398,7 @@ if(CYKINE_BUILD_EXAMPLES)
         target_include_directories(${ex_name} PRIVATE examples tests)
         cykine_apply_compiler_flags(${ex_name})
         cykine_apply_sanitizer(${ex_name})
+        cykine_copy_runtime_dlls(${ex_name})
     endfunction()
     cykine_add_example(cykine_ex_motion_matching_ik examples/MotionMatchingAndIkDemo.cpp)
     if(CYKINE_ENABLE_CYPHYS)

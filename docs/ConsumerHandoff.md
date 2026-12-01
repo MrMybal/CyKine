@@ -11,8 +11,13 @@ target_link_libraries(app PRIVATE CyKine::CyKine)   # Core + Cook + GpuShaders
 
 Variables exportées : `CyKine_SHADERS_DIR` (`share/CyKine/shaders`), `CyKine_SHADER_INCLUDE_DIRS`,
 `CyKine_HAS_COOK`, `CyKine_HAS_GLTF`, `CyKine_HAS_CYPHYS_BRIDGE` ; propriété
-`CYKINE_SHADERS_DIR` sur `CyKine::GpuShaders`. Aucune dépendance transitive hors STL (+ Threads sous
-POSIX, + `Cyphys` si le pont est construit).
+`CYKINE_SHADERS_DIR` sur `CyKine::GpuShaders`. Dépendance transitive : **CySkalyr 0.10** (et, par
+lui, **CySokl 0.2**), retrouvée par `find_dependency` ; le consommateur ajoute leurs préfixes à
+`CMAKE_PREFIX_PATH`, dans la même variante (statique ou partagée) pour tout le processus. En plus :
+Threads sous POSIX, `Cyphys` si le pont est construit.
+
+`cykine::libraryFloatEnvironmentIsStrict()` vaut faux si CyKine a été compilé avec contraction FMA
+ou fast-math.
 
 ---
 

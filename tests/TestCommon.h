@@ -59,6 +59,21 @@ inline int finish(const char* name) {
 // ---------------------------------------------------------------------------
 // Global operator new/delete replacement counting heap allocations.
 // ---------------------------------------------------------------------------
+// ThreadSanitizer's runtime defines operator new/delete itself (a second definition fails to
+// link): under TSan the heap is not counted and the zero-allocation checks only see CyKine's
+// aligned allocations. Every other build counts.
+#if defined(__SANITIZE_THREAD__)
+#define CYKTEST_COUNT_HEAP 0
+#elif defined(__has_feature)
+#if __has_feature(thread_sanitizer)
+#define CYKTEST_COUNT_HEAP 0
+#endif
+#endif
+#ifndef CYKTEST_COUNT_HEAP
+#define CYKTEST_COUNT_HEAP 1
+#endif
+
+#if CYKTEST_COUNT_HEAP
 #if defined(_MSC_VER)
 #include <malloc.h>
 #define CYKTEST_ALIGNED_ALLOC(size, align) _aligned_malloc(size, align)
@@ -108,3 +123,5 @@ void operator delete[](void* p, std::size_t, std::align_val_t) noexcept { CYKTES
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic pop
 #endif
+
+#endif  // CYKTEST_COUNT_HEAP

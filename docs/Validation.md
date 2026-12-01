@@ -5,6 +5,8 @@
 | Test | Jalon | Contenu |
 | --- | --- | --- |
 | `cykine_contracts` | 0 | `sizeof/alignof/offsetof` des structs partagées (GpuAnimDriver = 32 o), SoA, tri topologique, hash, allocateur, dispatch, job system, maths |
+| `cykine_cyngine_base_link` | portage | CySkalyr 0.10 et CySokl 0.2 liés une seule fois (versions des en-têtes == bibliothèques), variante statique ou partagée, environnement flottant strict dans le test, CySkalyr et CyKine::Core, palier actif de chaque bibliothèque |
+| `cykine_job_system_stress` | portage | pools de 0 à 6 threads créés et détruits, grains 1 à 300, plages vides, `defaultJobSystem`, 64 personnages évalués en parallèle == en série au bit près (écrit pour TSan) |
 | `cykine_compression_simd_regression` | 0 | erreur < 1 mm (clés et entre clés), ratio > 5x, codec `.cykine` (corruption, version), parité de tous les ISA vs scalaire (bit à bit), root motion, 0 allocation |
 | `cykine_graph_motionmatch_regression` | 1 | notifies, BlendSpaces, SyncGroups (100k pas), Inertialization C1 (quintique / cubique), graphe + state machine, layered / additive, Motion Matching, parité SIMD de la recherche, 0 allocation |
 | `cykine_ik_retarget_regression` | 2 | Two-Bone, Aim, FABRIK, FBIK, Foot Lock (escalier, verrou, mur 90°, plafond 180°, pente), secondary motion, FACS, retargeting 1,80 → 3,20 m |
@@ -17,25 +19,28 @@
 
 Tous les tests sont compilés en `/W4 /WX` (MSVC) ou `-Wall -Wextra -Wpedantic -Werror`.
 
-État vérifié (Windows x64, MSVC 2022, Release) :
+État vérifié (phase 1 du portage sur CySkalyr 0.10 / CySokl 0.2) :
 
-| Preset | Résultat |
+| Plateforme / preset | Résultat |
 | --- | --- |
-| `windows-x64-tests` (SIMD + glTF + exemples + mesures) | 9/9 |
-| `windows-x64-cyphys` (+ `CyKine::CyphysBridge` sur Cyphys::Runtime installé) | 10/10 |
-| `windows-x64-scalar` (`CYKINE_ENABLE_SIMD=OFF`) | 9/9 |
-| `windows-x64-asan` (Debug, AddressSanitizer sur toutes les cibles, exemples compris) | 8/8 (sans `cykine_measurements_quick`) |
+| Windows x64, MSVC 2022 : `windows-x64-tests` (statique), `windows-x64-tests-shared` | 11/11, 11/11 |
+| Windows : `windows-x64-scalar`, `windows-x64-debug` (dépendances Debug depuis leur commit) | 11/11, 11/11 |
+| Windows : `windows-x64-asan` (Debug, AddressSanitizer sur toutes les cibles et les dépendances) | 10/10 (sans `cykine_measurements_quick`) |
+| Linux x64 (Ubuntu 24.04) : `portable-tests`, `portable-tests-shared`, GCC 13.3 et Clang 18.1 | 10/10 dans les quatre cas |
+| Linux : `portable-tsan`, Clang 18.1, ThreadSanitizer sur CyKine, CySkalyr et CySokl | 10/10, aucun rapport |
+| Android arm64 (Meta Quest 3, NDK 27.2, API 28) : `android-arm64`, `android-arm64-shared` | 10 tests × 2 variantes × paliers NEON et scalaire : tous passent |
 | `scripts/verify_simd.py` (CYKINE_SIMD = scalar … sve) | PASS |
-| `cmake --install … --prefix build/install` + `tests/consumer` | OK ; shaders compilés en SPIR-V depuis `CyKine_SHADERS_DIR` seul |
+| `cmake --install` dans `build/install-check` + `tests/consumer` | OK |
 
-Non vérifié sur cette machine : Linux / macOS (preset `portable-tests`), Android NDK
-(`scripts/build_android.py`), exécution réelle des kernels NEON / SVE.
+Le pont `windows-x64-cyphys` n'est pas construit à cette étape (phase 3).
+Non vérifié : macOS, Windows ARM64, exécution des noyaux SVE (le Quest 3 n'a pas SVE).
 
 ## Scripts
 
 ```text
 python scripts/build.py [--preset windows-x64-tests] [--with-cyphys auto] [--install-prefix build/install]
-python scripts/validate.py         # tests + scalar + ASan + cyphys (si installé) + install + consommateur + sweep SIMD
+python scripts/validate.py         # statique + partagé + scalar + Debug + ASan (+ --with-cyphys) + install-check + consommateur + sweep SIMD
+python scripts/build_deps.py --variant windows-debug|windows-asan|linux-tsan   # CySkalyr / CySokl depuis leur commit
 python scripts/verify_simd.py      # CYKINE_SIMD=scalar|sse2|avx2|avx512|neon|sve sur les tests SIMD
 python scripts/build_android.py    # NDK arm64-v8a (preset android-arm64)
 ```

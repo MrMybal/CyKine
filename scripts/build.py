@@ -76,7 +76,9 @@ def main() -> int:
         if not prefixes:
             print("Cyphys install not found (../Cyphys/build/install)", file=sys.stderr)
             return 1
-        cfg += ["-DCYKINE_ENABLE_CYPHYS=ON", "-DCMAKE_PREFIX_PATH=" + ";".join(prefixes)]
+        base = "install" if os.name == "nt" else "install-linux"
+        cyngine = [str(ROOT.parent / "CySkalyr" / "build" / base), str(ROOT.parent / "CySokl" / "build" / base)]
+        cfg += ["-DCYKINE_ENABLE_CYPHYS=ON", "-DCMAKE_PREFIX_PATH=" + ";".join(prefixes + cyngine)]
         print("CyKine: enabling CyKine::CyphysBridge with", prefixes)
     cfg += [f"-D{e}" for e in args.extra]
     run(cfg)
