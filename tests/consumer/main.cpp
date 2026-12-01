@@ -21,7 +21,7 @@ int main() {
     raw.frameCount = 31;
     raw.tracks.resize(2);
     for (cysokl::u32 f = 0; f < raw.frameCount; ++f) {
-        raw.tracks[1].rotations.push_back(quatFromAxisAngle({0, 1, 0}, 0.1f * static_cast<float>(f)));
+        raw.tracks[1].rotations.push_back(cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 1, 0}, 0.1f * static_cast<float>(f)));
     }
     AnimClip clip;
     CompressionReport report;

@@ -3,7 +3,7 @@
 #include "cykine/clip/AnimClip.h"
 
 #include <atomic>
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 
 #include "cykine/skeleton/Pose.h"
 #include "cykine/skeleton/Skeleton.h"
@@ -13,7 +13,7 @@ namespace {
 
 std::atomic<cysokl::u64> gClipUid{1};
 
-inline Quat decodeRotation(const AnimClipData& d, const BoneTrackFormat& t, cysokl::u32 frame) {
+inline cyskalyr::Quat decodeRotation(const AnimClipData& d, const BoneTrackFormat& t, cysokl::u32 frame) {
     const cysokl::u64 base = static_cast<cysokl::u64>(frame) * d.frameStrideBits + t.rotationBitOffset;
     const cysokl::u32 largest = bitpack::read(d.bits.data(), base, 2);
     const cysokl::u32 b = t.rotationBits;
@@ -24,16 +24,16 @@ inline Quat decodeRotation(const AnimClipData& d, const BoneTrackFormat& t, cyso
         c[k] = (bitpack::dequantizeUnit(q, b) * 2.0f - 1.0f) * bitpack::kSmallestThreeRange;
         sum += c[k] * c[k];
     }
-    const float l = std::sqrt(sum < 1.0f ? 1.0f - sum : 0.0f);
+    const float l = cyskalyr::sqrt(sum < 1.0f ? 1.0f - sum : 0.0f);
     float comps[4];
     cysokl::u32 j = 0;
     for (cysokl::u32 i = 0; i < 4; ++i) {
         comps[i] = (i == largest) ? l : c[j++];
     }
-    return normalize(Quat{comps[0], comps[1], comps[2], comps[3]});
+    return cyskalyr::normalizeOr(cyskalyr::Quat{comps[0], comps[1], comps[2], comps[3]}, cyskalyr::Quat::identity(), kEpsilon);
 }
 
-inline Vec3 decodeRanged(const AnimClipData& d, cysokl::u32 bitOffset, cysokl::u32 bits, const float* range, cysokl::u32 frame) {
+inline cyskalyr::Vec3 decodeRanged(const AnimClipData& d, cysokl::u32 bitOffset, cysokl::u32 bits, const float* range, cysokl::u32 frame) {
     const cysokl::u64 base = static_cast<cysokl::u64>(frame) * d.frameStrideBits + bitOffset;
     float v[3];
     for (cysokl::u32 k = 0; k < 3; ++k) {
@@ -45,14 +45,14 @@ inline Vec3 decodeRanged(const AnimClipData& d, cysokl::u32 bitOffset, cysokl::u
 
 }  // namespace
 
-Transform RawAnimClip::sampleBone(const Skeleton& skeleton, cysokl::u32 bone, cysokl::u32 frame) const {
-    Transform t = skeleton.bindLocal(bone);
+cyskalyr::Transform RawAnimClip::sampleBone(const Skeleton& skeleton, cysokl::u32 bone, cysokl::u32 frame) const {
+    cyskalyr::Transform t = skeleton.bindLocal(bone);
     if (bone >= tracks.size()) {
         return t;
     }
     const RawBoneTrack& tr = tracks[bone];
     if (!tr.rotations.empty()) {
-        t.rotation = normalize(tr.rotations[tr.rotations.size() == 1 ? 0 : frame]);
+        t.rotation = cyskalyr::normalizeOr(tr.rotations[tr.rotations.size() == 1 ? 0 : frame], cyskalyr::Quat::identity(), kEpsilon);
     }
     if (!tr.translations.empty()) {
         t.translation = tr.translations[tr.translations.size() == 1 ? 0 : frame];
@@ -109,9 +109,9 @@ cysokl::usize AnimClip::compressedSizeBytes() const {
            data_.notifies.size() * sizeof(AnimNotifyDesc) + data_.syncMarkers.size() * sizeof(SyncMarkerDesc);
 }
 
-Transform AnimClip::decodeBone(const Skeleton& skeleton, cysokl::u32 bone, cysokl::u32 frame) const {
+cyskalyr::Transform AnimClip::decodeBone(const Skeleton& skeleton, cysokl::u32 bone, cysokl::u32 frame) const {
     const BoneTrackFormat& t = data_.tracks[bone];
-    Transform r = skeleton.bindLocal(bone);
+    cyskalyr::Transform r = skeleton.bindLocal(bone);
     const float* c = data_.constants.data() + t.constantOffset;
     cysokl::u32 ci = 0;
     switch (t.rotationMode) {

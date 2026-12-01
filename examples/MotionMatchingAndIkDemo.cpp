@@ -5,7 +5,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include <cysokl/types/Primitives.h>
 #include <algorithm>
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 #include <cstdio>
 #include <vector>
 
@@ -23,9 +23,9 @@ namespace {
 struct Stairs final : ITerrainRaycastProvider {
     /// 6 steps of 17 cm (30 cm deep) starting at z = 2 m, then a landing.
     static float heightAt(float z) {
-        return z < 2.0f ? 0.0f : std::min(std::floor((z - 2.0f) / 0.3f) + 1.0f, 6.0f) * 0.17f;
+        return z < 2.0f ? 0.0f : std::min(cyskalyr::floor((z - 2.0f) / 0.3f) + 1.0f, 6.0f) * 0.17f;
     }
-    bool raycast(Vec3 o, Vec3 d, float maxDist, RaycastHit& hit) const override {
+    bool raycast(cyskalyr::Vec3 o, cyskalyr::Vec3 d, float maxDist, RaycastHit& hit) const override {
         if (d.y > -0.99f) {
             return false;
         }
@@ -94,21 +94,21 @@ int main() {
     ModelPose model;
     (void)pose.create(skel);
     (void)model.create(skel);
-    Transform world{};
+    cyskalyr::Transform world{};
     cysokl::u32 lastClip = 0xFFFFFFFFu;
     const float dt = 1.0f / 60.0f;
     for (int frame = 0; frame < 600; ++frame) {
         const float t = static_cast<float>(frame) * dt;
-        Vec2 desired{0, 0};
+        cyskalyr::Vec2 desired{0, 0};
         if (t > 1.0f && t < 4.0f) desired = {0, 1.4f};
         if (t >= 4.0f && t < 6.0f) desired = {0, 4.0f};
         if (t >= 6.0f && t < 8.0f) desired = {1.4f, 0};
         mm.update(dt, desired, {0, 1});
         mm.evaluate(pose);
         // Integrate root motion in world space.
-        const Transform delta = mm.rootMotionDelta();
+        const cyskalyr::Transform delta = mm.rootMotionDelta();
         world.translation += rotate(world.rotation, delta.translation);
-        world.rotation = normalize(world.rotation * delta.rotation);
+        world.rotation = cyskalyr::normalizeOr(world.rotation * delta.rotation, cyskalyr::Quat::identity(), kEpsilon);
         // Minimal character controller: the root follows the ground under it.
         world.translation.y = Stairs::heightAt(world.translation.z);
         localToModel(skel, pose, model);
@@ -119,8 +119,8 @@ int main() {
                         mm.lastCost(), mm.jumpCount());
         }
         if (frame % 60 == 0) {
-            const Vec3 l = transformPoint(world, model.position(kLFoot));
-            const Vec3 r = transformPoint(world, model.position(kRFoot));
+            const cyskalyr::Vec3 l = transformPoint(world, model.position(kLFoot));
+            const cyskalyr::Vec3 r = transformPoint(world, model.position(kRFoot));
             std::printf("t=%.2fs  root z=%.2f  ankles y=(%.3f, %.3f) locked=(%d, %d) pelvis offset %.3f\n", t,
                         world.translation.z, l.y, r.y, footLock.foot(0).locked, footLock.foot(1).locked,
                         footLock.pelvisOffset());

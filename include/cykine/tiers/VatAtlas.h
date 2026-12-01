@@ -33,17 +33,17 @@ public:
     cysokl::usize recordBytes() const { return static_cast<cysokl::usize>(desc_.totalFrames) * desc_.vertexCount * 8u; }
 
     /// Vertex position delta + normal of a driver (CyKineVatEval.slang math).
-    void evaluateVertex(const gpu::GpuAnimDriver& driver, cysokl::u32 vertex, Vec3& delta, Vec3& normal) const;
+    void evaluateVertex(const gpu::GpuAnimDriver& driver, cysokl::u32 vertex, cyskalyr::Vec3& delta, cyskalyr::Vec3& normal) const;
     /// out = rest + delta for every vertex. Zero allocation.
-    void evaluateVertices(const gpu::GpuAnimDriver& driver, std::span<const Vec3> rest, std::span<Vec3> outPositions,
-                          std::span<Vec3> outNormals) const;
+    void evaluateVertices(const gpu::GpuAnimDriver& driver, std::span<const cyskalyr::Vec3> rest, std::span<cyskalyr::Vec3> outPositions,
+                          std::span<cyskalyr::Vec3> outNormals) const;
 
     Status encode(std::vector<cysokl::u8>& out) const;
     Status decode(std::span<const cysokl::u8> bytes);
 
 private:
-    void sampleClip(cysokl::u32 clipIndex, float t, cysokl::u32 vertex, Vec3& delta, Vec3& normal) const;
-    void record(cysokl::u32 globalFrame, cysokl::u32 vertex, Vec3& delta, Vec3& normal) const;
+    void sampleClip(cysokl::u32 clipIndex, float t, cysokl::u32 vertex, cyskalyr::Vec3& delta, cyskalyr::Vec3& normal) const;
+    void record(cysokl::u32 globalFrame, cysokl::u32 vertex, cyskalyr::Vec3& delta, cyskalyr::Vec3& normal) const;
 
     gpu::GpuVatAtlasDesc desc_{};
     std::vector<gpu::GpuAtlasClip> clips_;

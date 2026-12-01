@@ -55,7 +55,7 @@ struct PoseKernels {
         r.z = O::add(qa.z, O::mul(O::sub(O::mul(qb.z, s), qa.z), w));
         r.w = O::add(qa.w, O::mul(O::sub(O::mul(qb.w, s), qa.w), w));
         storeQ(out, stride, i, normalizeQ(r));
-        for (uint32_t k = 4; k < kSoaStreamCount; ++k) {
+        for (uint32_t k = 4; k < kPoseStreamCount; ++k) {
             const R va = O::load(a + k * stride + i);
             const R vb = O::load(b + k * stride + i);
             O::store(out + k * stride + i, O::add(va, O::mul(O::sub(vb, va), w)));
@@ -101,7 +101,7 @@ struct PoseKernels {
                 const R va = O::load(additive + k * stride + i);
                 O::store(out + k * stride + i, O::add(vb, O::mul(va, w)));
             }
-            for (uint32_t k = 7; k < kSoaStreamCount; ++k) {
+            for (uint32_t k = 7; k < kPoseStreamCount; ++k) {
                 const R vb = O::load(base + k * stride + i);
                 const R va = O::load(additive + k * stride + i);
                 O::store(out + k * stride + i, O::mul(vb, O::add(one, O::mul(O::sub(va, one), w))));
@@ -121,7 +121,7 @@ struct PoseKernels {
             qa.z = O::add(qa.z, O::mul(qs.z, s));
             qa.w = O::add(qa.w, O::mul(qs.w, s));
             storeQ(acc, stride, i, qa);
-            for (uint32_t k = 4; k < kSoaStreamCount; ++k) {
+            for (uint32_t k = 4; k < kPoseStreamCount; ++k) {
                 const R v = O::load(src + k * stride + i);
                 O::store(acc + k * stride + i, O::add(O::load(acc + k * stride + i), O::mul(v, w)));
             }
@@ -134,7 +134,7 @@ struct PoseKernels {
         }
     }
 
-    static void poseToMatrices(const float* pose, uint32_t stride, uint32_t count, Mat3x4* out) {
+    static void poseToMatrices(const float* pose, uint32_t stride, uint32_t count, float* out) {
         const R one = O::set1(1.0f);
         const R two = O::set1(2.0f);
         alignas(64) float tmp[12][O::kLanes];
@@ -163,9 +163,9 @@ struct PoseKernels {
             O::store(tmp[11], tz);
             const uint32_t lanes = (count - i) < O::kLanes ? (count - i) : O::kLanes;
             for (uint32_t l = 0; l < lanes; ++l) {
-                Mat3x4& m = out[i + l];
-                for (uint32_t e = 0; e < 12; ++e) {
-                    m.m[e / 4][e % 4] = tmp[e][l];
+                float* m = out + (i + l) * kMatrixFloats;
+                for (uint32_t e = 0; e < kMatrixFloats; ++e) {
+                    m[e] = tmp[e][l];
                 }
             }
         }
@@ -210,7 +210,7 @@ struct PoseKernels {
     static inline float advanceScalar(float t, float rate, float loop, float dt) {
         float v = t + rate * dt;
         if (loop != 0.0f) {
-            v = v - std::floor(v);
+            v = v - floorExact(v);
         } else {
             v = v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
         }
@@ -236,7 +236,7 @@ struct PoseKernels {
 };
 
 template <typename O>
-constexpr SimdKernels makeKernels(SimdLevel level, void (*multiply)(const Mat3x4*, const Mat3x4*, Mat3x4*, uint32_t)) {
+constexpr SimdKernels makeKernels(KernelLevel level, void (*multiply)(const float*, const float*, float*, uint32_t)) {
     return SimdKernels{level,
                        &PoseKernels<O>::blendPose,
                        &PoseKernels<O>::blendPoseMasked,

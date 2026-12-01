@@ -60,10 +60,10 @@ cysokl::i32 MorphTargetSet::find(CurveId id) const {
     return -1;
 }
 
-void MorphTargetSet::apply(std::span<const Vec3> base, const float* weights, std::span<Vec3> out, float minWeight) const {
+void MorphTargetSet::apply(std::span<const cyskalyr::Vec3> base, const float* weights, std::span<cyskalyr::Vec3> out, float minWeight) const {
     const cysokl::usize n = std::min(base.size(), out.size());
     if (out.data() != base.data()) {
-        std::memcpy(out.data(), base.data(), n * sizeof(Vec3));
+        std::memcpy(out.data(), base.data(), n * sizeof(cyskalyr::Vec3));
     }
     for (cysokl::usize t = 0; t < targets_.size(); ++t) {
         const float w = weights[t];
@@ -184,7 +184,7 @@ Status FacialRig::bindClip(const AnimClip& clip, std::vector<cysokl::i32>& bindi
 void FacialRig::setOverride(cysokl::u32 channel, float value, float weight) {
     if (channel < channelCount()) {
         overrideValue_[channel] = value;
-        overrideWeight_[channel] = saturate(weight);
+        overrideWeight_[channel] = cyskalyr::saturate(weight);
     }
 }
 
@@ -205,7 +205,7 @@ void FacialRig::evaluate(std::span<const float> curveValues, std::span<const cys
         }
     }
     for (cysokl::u32 c = 0; c < channelCount(); ++c) {
-        channels_[c] = saturate(lerp(channels_[c], overrideValue_[c], overrideWeight_[c]));
+        channels_[c] = cyskalyr::saturate(cyskalyr::lerp(channels_[c], overrideValue_[c], overrideWeight_[c]));
     }
     for (cysokl::u32 t = 0; t < out.count(); ++t) {
         out[t] = 0.0f;
@@ -227,8 +227,8 @@ void FacialRig::applyBoneDrivers(LocalPose& local) const {
         if (d.bone >= local.boneCount()) {
             continue;
         }
-        const Quat q = quatFromAxisAngle(d.axis, channels_[d.channel] * d.angleAtOne);
-        local.setRotation(d.bone, normalize(local.rotation(d.bone) * q));
+        const cyskalyr::Quat q = cyskalyr::Quat::fromAxisAngle(cyskalyr::normalizeOr(d.axis, kNormalizeFallback, kEpsilon), channels_[d.channel] * d.angleAtOne);
+        local.setRotation(d.bone, cyskalyr::normalizeOr(local.rotation(d.bone) * q, cyskalyr::Quat::identity(), kEpsilon));
     }
 }
 

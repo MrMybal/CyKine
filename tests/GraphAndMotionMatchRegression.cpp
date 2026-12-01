@@ -4,7 +4,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include <cysokl/types/Primitives.h>
 #include <algorithm>
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 #include <cstdio>
 #include <vector>
 
@@ -111,19 +111,19 @@ void testBlendSpaces() {
     CYK_CHECK(bs1.build(s1) == Status::Ok);
     BlendWeight w[3];
     CYK_CHECK(bs1.evaluate(0.7f, w) == 2);
-    CYK_CHECK(bs1.sample(w[0].sample).clip == 0 && std::fabs(w[0].weight - 0.5f) < 1e-5f);
+    CYK_CHECK(bs1.sample(w[0].sample).clip == 0 && cyskalyr::abs(w[0].weight - 0.5f) < 1e-5f);
     CYK_CHECK(bs1.evaluate(5.0f, w) == 1 && bs1.sample(w[0].sample).clip == 2 && w[0].weight == 1.0f);
-    CYK_CHECK(bs1.evaluate(2.7f, w) == 2 && std::fabs(w[0].weight + w[1].weight - 1.0f) < 1e-6f);
+    CYK_CHECK(bs1.evaluate(2.7f, w) == 2 && cyskalyr::abs(w[0].weight + w[1].weight - 1.0f) < 1e-6f);
 
     BlendSpace2D bs2;
     const BlendSample s2[] = {{{0, 0}, 0}, {{0, 1.4f}, 1}, {{0, 4.0f}, 4}, {{1.4f, 0}, 2}, {{-1.4f, 0}, 3}};
     CYK_CHECK(bs2.build(s2) == Status::Ok);
     CYK_CHECK(bs2.triangles().size() >= 3);
-    const Vec2 queries[] = {{0.7f, 0.7f}, {-0.3f, 2.0f}, {0.1f, 0.1f}, {0.0f, 1.4f}};
-    for (const Vec2 q : queries) {
+    const cyskalyr::Vec2 queries[] = {{0.7f, 0.7f}, {-0.3f, 2.0f}, {0.1f, 0.1f}, {0.0f, 1.4f}};
+    for (const cyskalyr::Vec2 q : queries) {
         const cysokl::u32 n = bs2.evaluate(q, w);
         float sum = 0.0f;
-        Vec2 rec{0, 0};
+        cyskalyr::Vec2 rec{0, 0};
         for (cysokl::u32 i = 0; i < n; ++i) {
             sum += w[i].weight;
             rec = rec + bs2.sample(w[i].sample).position * w[i].weight;
@@ -134,7 +134,7 @@ void testBlendSpaces() {
         CYK_CHECK_NEAR(rec.y, q.y, 1e-4f);
     }
     const cysokl::u32 n = bs2.evaluate({3.0f, 3.0f}, w);  // outside the hull
-    CYK_CHECK(n == 2 && std::fabs(w[0].weight + w[1].weight - 1.0f) < 1e-5f);
+    CYK_CHECK(n == 2 && cyskalyr::abs(w[0].weight + w[1].weight - 1.0f) < 1e-5f);
 }
 
 void testSyncGroups() {
@@ -142,14 +142,14 @@ void testSyncGroups() {
     SyncGroup g;
     float worst = 0.0f;
     for (int step = 0; step < 100000; ++step) {
-        const float wa = 0.5f + 0.5f * std::sin(static_cast<float>(step) * 0.001f);
+        const float wa = 0.5f + 0.5f * cyskalyr::sin(static_cast<float>(step) * 0.001f);
         g.begin();
         g.addMember(1.0f, wa);
         g.addMember(0.7f, 1.0f - wa);
         g.advance(kDt);
         const float pa = g.member(0).time / 1.0f;
         const float pb = g.member(1).time / 0.7f;
-        worst = std::max(worst, std::fabs(pa - pb));
+        worst = std::max(worst, cyskalyr::abs(pa - pb));
     }
     std::printf("  normalized phase drift after 100000 steps: %.3g\n", worst);
     CYK_CHECK(worst < 1.0e-5f);
@@ -170,15 +170,15 @@ void testSyncGroups() {
         float fa = 0, fb = 0;
         markerPhase(ma, 1.0f, gm.member(0).time, sa, fa);
         markerPhase(mb, 0.7f, gm.member(1).time, sb, fb);
-        segmentsMatch &= (sa == sb) || std::fabs(fa - fb) > 0.99f;  // boundary tolerance
-        worstFrac = std::max(worstFrac, std::min(std::fabs(fa - fb), 1.0f - std::fabs(fa - fb)));
+        segmentsMatch &= (sa == sb) || cyskalyr::abs(fa - fb) > 0.99f;  // boundary tolerance
+        worstFrac = std::max(worstFrac, std::min(cyskalyr::abs(fa - fb), 1.0f - cyskalyr::abs(fa - fb)));
     }
     std::printf("  marker sync worst segment fraction mismatch: %.3g\n", worstFrac);
     CYK_CHECK(segmentsMatch);
     CYK_CHECK(worstFrac < 1.0e-4f);
 }
 
-void modelPositions(const Skeleton& skel, const LocalPose& pose, ModelPose& model, std::vector<Vec3>& out) {
+void modelPositions(const Skeleton& skel, const LocalPose& pose, ModelPose& model, std::vector<cyskalyr::Vec3>& out) {
     localToModel(skel, pose, model);
     out.resize(skel.boneCount());
     for (cysokl::u32 i = 0; i < skel.boneCount(); ++i) {
@@ -203,8 +203,8 @@ void testInertializationC1(const Skeleton& skel, const ClipSet& set, InertialCur
     const cysokl::u32 switchFrame = 30;
     const float blendTime = 0.3f;
     const float runStart = 0.35f;
-    std::vector<std::vector<Vec3>> pos;
-    std::vector<Vec3> hardSwitch;
+    std::vector<std::vector<cyskalyr::Vec3>> pos;
+    std::vector<cyskalyr::Vec3> hardSwitch;
     for (cysokl::u32 n = 0; n < 90; ++n) {
         const float t = static_cast<float>(n) * kDt;
         if (n < switchFrame) {
@@ -222,7 +222,7 @@ void testInertializationC1(const Skeleton& skel, const ClipSet& set, InertialCur
                 float off = 0.0f;
                 for (cysokl::u32 b = 0; b < skel.boneCount(); ++b) {
                     off = std::max(off, distance(out.translation(b), target.translation(b)));
-                    off = std::max(off, quatAngleBetween(out.rotation(b), target.rotation(b)));
+                    off = std::max(off, cyskalyr::rotationAngle(out.rotation(b) * cyskalyr::conjugate(target.rotation(b))));
                 }
                 CYK_CHECK(off < 1.0e-5f);
                 CYK_CHECK(!inert.active());
@@ -230,7 +230,7 @@ void testInertializationC1(const Skeleton& skel, const ClipSet& set, InertialCur
         }
         h1.copyFrom(h0);
         h0.copyFrom(out);
-        std::vector<Vec3> p;
+        std::vector<cyskalyr::Vec3> p;
         modelPositions(skel, out, model, p);
         pos.push_back(p);
     }
@@ -238,18 +238,18 @@ void testInertializationC1(const Skeleton& skel, const ClipSet& set, InertialCur
     const cysokl::u32 N = switchFrame;
     const cysokl::u32 blendFrames = static_cast<cysokl::u32>(blendTime / kDt) + 2;
     for (cysokl::u32 b = 0; b < skel.boneCount(); ++b) {
-        const Vec3 vBefore = (pos[N - 1][b] - pos[N - 2][b]) / kDt;
-        const Vec3 vAfter = (pos[N][b] - pos[N - 1][b]) / kDt;
-        const Vec3 vPrev = (pos[N - 2][b] - pos[N - 3][b]) / kDt;
-        const Vec3 vHard = (hardSwitch[b] - pos[N - 1][b]) / kDt;
+        const cyskalyr::Vec3 vBefore = (pos[N - 1][b] - pos[N - 2][b]) / kDt;
+        const cyskalyr::Vec3 vAfter = (pos[N][b] - pos[N - 1][b]) / kDt;
+        const cyskalyr::Vec3 vPrev = (pos[N - 2][b] - pos[N - 3][b]) / kDt;
+        const cyskalyr::Vec3 vHard = (hardSwitch[b] - pos[N - 1][b]) / kDt;
         dvTransition = std::max(dvTransition, length(vAfter - vBefore));
         dvNormal = std::max(dvNormal, length(vBefore - vPrev));
         dvHard = std::max(dvHard, length(vHard - vBefore));
         dpTransition = std::max(dpTransition, distance(pos[N][b], pos[N - 1][b]));
         vMax = std::max(vMax, length(vBefore));
         for (cysokl::u32 n = N; n < N + blendFrames; ++n) {
-            const Vec3 v1 = (pos[n + 1][b] - pos[n][b]) / kDt;
-            const Vec3 v0 = (pos[n][b] - pos[n - 1][b]) / kDt;
+            const cyskalyr::Vec3 v1 = (pos[n + 1][b] - pos[n][b]) / kDt;
+            const cyskalyr::Vec3 v0 = (pos[n][b] - pos[n - 1][b]) / kDt;
             dvWindow = std::max(dvWindow, length(v1 - v0));
         }
     }
@@ -314,10 +314,10 @@ GraphRig makeLocomotionGraph() {
 
 bool poseValid(const LocalPose& p) {
     for (cysokl::u32 i = 0; i < p.boneCount(); ++i) {
-        const Quat q = p.rotation(i);
-        const float l = std::sqrt(dot(q, q));
-        const Vec3 t = p.translation(i);
-        if (!(std::fabs(l - 1.0f) < 1e-3f) || !std::isfinite(t.x + t.y + t.z)) {
+        const cyskalyr::Quat q = p.rotation(i);
+        const float l = cyskalyr::sqrt(dot(q, q));
+        const cyskalyr::Vec3 t = p.translation(i);
+        if (!(cyskalyr::abs(l - 1.0f) < 1e-3f) || !cyskalyr::isFinite(t.x + t.y + t.z)) {
             return false;
         }
     }
@@ -382,7 +382,7 @@ void testStateMachineGraph(const Skeleton& skel, const ClipSet& set) {
     CYK_SECTION("zero allocation: graph update + evaluate (600 frames)");
     cyktest::AllocationProbe probe;
     for (int i = 0; i < 600; ++i) {
-        g.setFloat(rig.speed, 2.0f + 2.0f * std::sin(static_cast<float>(i) * 0.02f));
+        g.setFloat(rig.speed, 2.0f + 2.0f * cyskalyr::sin(static_cast<float>(i) * 0.02f));
         if (i == 300) {
             g.fireTrigger(rig.jump);
         }
@@ -417,10 +417,10 @@ void testLayeredAdditive(const Skeleton& skel, const ClipSet& set) {
         g.evaluate(pose);
         const float t = 30.0f * kDt;
         sampler.sample(set.clips[ClipSet::Idle], t, ref);
-        CYK_CHECK(quatAngleBetween(pose.rotation(kLThigh), ref.rotation(kLThigh)) < 1e-4f);
+        CYK_CHECK(cyskalyr::rotationAngle(pose.rotation(kLThigh) * cyskalyr::conjugate(ref.rotation(kLThigh))) < 1e-4f);
         sampler.sample(set.clips[ClipSet::Walk], t, ref);
-        CYK_CHECK(quatAngleBetween(pose.rotation(kLUpperArm), ref.rotation(kLUpperArm)) < 1e-4f);
-        CYK_CHECK(quatAngleBetween(pose.rotation(kHead), ref.rotation(kHead)) < 1e-4f);
+        CYK_CHECK(cyskalyr::rotationAngle(pose.rotation(kLUpperArm) * cyskalyr::conjugate(ref.rotation(kLUpperArm))) < 1e-4f);
+        CYK_CHECK(cyskalyr::rotationAngle(pose.rotation(kHead) * cyskalyr::conjugate(ref.rotation(kHead))) < 1e-4f);
     }
     {
         AnimGraphBuilder b;
@@ -436,7 +436,7 @@ void testLayeredAdditive(const Skeleton& skel, const ClipSet& set) {
         sampler.sample(set.clips[ClipSet::Walk], 0.0f, ref);
         float worst = 0.0f;
         for (cysokl::u32 i = 0; i < skel.boneCount(); ++i) {
-            worst = std::max(worst, quatAngleBetween(pose.rotation(i), ref.rotation(i)));
+            worst = std::max(worst, cyskalyr::rotationAngle(pose.rotation(i) * cyskalyr::conjugate(ref.rotation(i))));
             worst = std::max(worst, distance(pose.translation(i), ref.translation(i)));
         }
         CYK_CHECK(worst < 1e-4f);
@@ -482,7 +482,7 @@ void testMotionMatching(const Skeleton& skel, const ClipSet& set) {
     CYK_CHECK_NEAR(rawZ, 1.4f, 0.05f);
 
     struct Case {
-        Vec2 velocity;
+        cyskalyr::Vec2 velocity;
         cysokl::u32 expected;
         const char* name;
     };
@@ -500,12 +500,12 @@ void testMotionMatching(const Skeleton& skel, const ClipSet& set) {
         MotionMatchingController ctl;
         CYK_CHECK(ctl.create(skel, db, locoClips, mms, 0) == Status::Ok);
         for (int i = 0; i < 180; ++i) {
-            ctl.update(kDt, c.velocity, Vec2{0, 1});
+            ctl.update(kDt, c.velocity, cyskalyr::Vec2{0, 1});
             ctl.evaluate(pose);
         }
         const cysokl::u32 jumpsBefore = ctl.jumpCount();
         for (int i = 0; i < 120; ++i) {
-            ctl.update(kDt, c.velocity, Vec2{0, 1});
+            ctl.update(kDt, c.velocity, cyskalyr::Vec2{0, 1});
             ctl.evaluate(pose);
         }
         std::printf("  %-13s -> clip %u (%s) jumps(last 2s)=%u\n", c.name, ctl.currentClip(),
@@ -546,7 +546,7 @@ void testMotionMatching(const Skeleton& skel, const ClipSet& set) {
     cyktest::AllocationProbe probe;
     for (int i = 0; i < 600; ++i) {
         const float a = static_cast<float>(i) * 0.01f;
-        ctl.update(kDt, {std::sin(a) * 2.0f, std::cos(a) * 2.0f}, {0, 1});
+        ctl.update(kDt, {cyskalyr::sin(a) * 2.0f, cyskalyr::cos(a) * 2.0f}, {0, 1});
         ctl.evaluate(pose);
     }
     std::printf("  allocations during 600 controller frames: %llu (jumps=%u)\n",

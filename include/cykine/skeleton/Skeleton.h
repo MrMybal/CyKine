@@ -25,7 +25,7 @@ inline constexpr cysokl::u32 kMaxLodLevels = 8;
 struct BoneDesc {
     std::string name;
     cysokl::i32 parent = -1;         // index in the *input* array, -1 for roots
-    Transform bindLocal{};       // bind pose relative to the parent
+    cyskalyr::Transform bindLocal{};       // bind pose relative to the parent
     cysokl::u8 maxLod = kMaxLodLevels - 1;  // bone evaluated for lod <= maxLod
 };
 
@@ -47,12 +47,12 @@ public:
     cysokl::i32 findBone(BoneId id) const;
     cysokl::i32 findBone(std::string_view name) const { return findBone(BoneId(name)); }
 
-    const Transform& bindLocal(cysokl::u32 bone) const { return bindLocal_[bone]; }
-    std::span<const Transform> bindLocals() const { return bindLocal_; }
-    const Mat3x4& bindModel(cysokl::u32 bone) const { return bindModel_[bone]; }
-    std::span<const Mat3x4> bindModels() const { return bindModel_.span(); }
-    const Mat3x4& inverseBindModel(cysokl::u32 bone) const { return inverseBind_[bone]; }
-    std::span<const Mat3x4> inverseBindModels() const { return inverseBind_.span(); }
+    const cyskalyr::Transform& bindLocal(cysokl::u32 bone) const { return bindLocal_[bone]; }
+    std::span<const cyskalyr::Transform> bindLocals() const { return bindLocal_; }
+    const cyskalyr::Mat3x4& bindModel(cysokl::u32 bone) const { return bindModel_[bone]; }
+    std::span<const cyskalyr::Mat3x4> bindModels() const { return bindModel_.span(); }
+    const cyskalyr::Mat3x4& inverseBindModel(cysokl::u32 bone) const { return inverseBind_[bone]; }
+    std::span<const cyskalyr::Mat3x4> inverseBindModels() const { return inverseBind_.span(); }
 
     /// Highest LOD at which the bone is still evaluated (children <= parent).
     cysokl::u8 boneMaxLod(cysokl::u32 bone) const { return maxLod_[bone]; }
@@ -67,7 +67,7 @@ public:
     bool isAncestorOrSelf(cysokl::u32 ancestor, cysokl::u32 bone) const;
 
     /// Overrides the per-bone inverse bind matrices (e.g. from a glTF skin).
-    Status setInverseBindModels(std::span<const Mat3x4> inverseBind);
+    Status setInverseBindModels(std::span<const cyskalyr::Mat3x4> inverseBind);
 
 private:
     void computeDerived();
@@ -75,12 +75,12 @@ private:
     std::vector<cysokl::i16> parents_;
     std::vector<std::string> names_;
     std::vector<BoneId> ids_;
-    std::vector<Transform> bindLocal_;
+    std::vector<cyskalyr::Transform> bindLocal_;
     std::vector<cysokl::u8> maxLod_;
     std::vector<cysokl::u32> depth_;
     std::vector<float> extent_;
-    AlignedArray<Mat3x4> bindModel_;
-    AlignedArray<Mat3x4> inverseBind_;
+    AlignedArray<cyskalyr::Mat3x4> bindModel_;
+    AlignedArray<cyskalyr::Mat3x4> inverseBind_;
     cysokl::u32 soaStride_ = 0;
 };
 

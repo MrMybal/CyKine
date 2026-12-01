@@ -1,9 +1,8 @@
 // CyKine — AArch64 NEON kernels (4 lanes).
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include <arm_neon.h>
-#include <cmath>
 
-#include "simd/SimdKernels.h"
+#include "simd/KernelAbi.h"
 
 namespace cykine::simd {
 namespace {
@@ -29,25 +28,25 @@ struct Ops {
 
 #include "simd/KernelBody.inl"
 
-void multiplyNeon(const Mat3x4* a, const Mat3x4* b, Mat3x4* out, uint32_t count) {
+void multiplyNeon(const float* a, const float* b, float* out, uint32_t count) {
     const float e3v[4] = {0.0f, 0.0f, 0.0f, 1.0f};
     const float32x4_t e3 = vld1q_f32(e3v);
     for (uint32_t i = 0; i < count; ++i) {
-        const float32x4_t b0 = vld1q_f32(b[i].m[0]);
-        const float32x4_t b1 = vld1q_f32(b[i].m[1]);
-        const float32x4_t b2 = vld1q_f32(b[i].m[2]);
+        const float32x4_t b0 = vld1q_f32(b + i * kMatrixFloats + 0);
+        const float32x4_t b1 = vld1q_f32(b + i * kMatrixFloats + 4);
+        const float32x4_t b2 = vld1q_f32(b + i * kMatrixFloats + 8);
         for (int r = 0; r < 3; ++r) {
-            const float* ar = a[i].m[r];
+            const float* ar = a + i * kMatrixFloats + r * 4;
             float32x4_t v = vmulq_f32(vdupq_n_f32(ar[0]), b0);
             v = vaddq_f32(v, vmulq_f32(vdupq_n_f32(ar[1]), b1));
             v = vaddq_f32(v, vmulq_f32(vdupq_n_f32(ar[2]), b2));
             v = vaddq_f32(v, vmulq_f32(vdupq_n_f32(ar[3]), e3));
-            vst1q_f32(out[i].m[r], v);
+            vst1q_f32(out + i * kMatrixFloats + r * 4, v);
         }
     }
 }
 
-const SimdKernels kNeon = makeKernels<Ops>(SimdLevel::Neon, &multiplyNeon);
+const SimdKernels kNeon = makeKernels<Ops>(KernelLevel::Neon, &multiplyNeon);
 
 }  // namespace
 

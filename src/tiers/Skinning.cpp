@@ -2,7 +2,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/tiers/Skinning.h"
 
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 
 namespace cykine {
 
@@ -19,7 +19,7 @@ Status SkinnedMesh::validate(cysokl::u32 boneCount) const {
             }
             sum += weights[v][k];
         }
-        if (std::fabs(sum - 1.0f) > 1.0e-3f) {
+        if (cyskalyr::abs(sum - 1.0f) > 1.0e-3f) {
             return Status::InvalidArgument;
         }
     }
@@ -28,7 +28,7 @@ Status SkinnedMesh::validate(cysokl::u32 boneCount) const {
 
 std::vector<gpu::GpuSkinInfluence> SkinnedMesh::packInfluences() const {
     std::vector<gpu::GpuSkinInfluence> out(positions.size());
-    auto unorm16 = [](float w) { return static_cast<cysokl::u32>(clamp(w, 0.0f, 1.0f) * 65535.0f + 0.5f); };
+    auto unorm16 = [](float w) { return static_cast<cysokl::u32>(cyskalyr::clamp(w, 0.0f, 1.0f) * 65535.0f + 0.5f); };
     for (cysokl::usize v = 0; v < positions.size(); ++v) {
         out[v].joints01 = static_cast<cysokl::u32>(joints[v][0]) | (static_cast<cysokl::u32>(joints[v][1]) << 16);
         out[v].joints23 = static_cast<cysokl::u32>(joints[v][2]) | (static_cast<cysokl::u32>(joints[v][3]) << 16);
@@ -38,25 +38,23 @@ std::vector<gpu::GpuSkinInfluence> SkinnedMesh::packInfluences() const {
     return out;
 }
 
-void skinDualQuat(const SkinnedMesh& mesh, std::span<const DualQuat> palette, std::span<Vec3> outPositions,
-                  std::span<Vec3> outNormals) {
+void skinDualQuat(const SkinnedMesh& mesh, std::span<const cyskalyr::DualQuat> palette, std::span<cyskalyr::Vec3> outPositions,
+                  std::span<cyskalyr::Vec3> outNormals) {
     const cysokl::usize n = mesh.positions.size() < outPositions.size() ? mesh.positions.size() : outPositions.size();
     for (cysokl::usize v = 0; v < n; ++v) {
-        const DualQuat& first = palette[mesh.joints[v][0]];
-        Quat r{0, 0, 0, 0}, d{0, 0, 0, 0};
+        const cyskalyr::DualQuat& first = palette[mesh.joints[v][0]];
+        cyskalyr::DualQuat sum = cyskalyr::DualQuat::zero();
         for (int k = 0; k < 4; ++k) {
             const float w = mesh.weights[v][k];
             if (w <= 0.0f) {
                 continue;
             }
-            const DualQuat& q = palette[mesh.joints[v][k]];
-            const float s = dot(q.real, first.real) < 0.0f ? -w : w;
-            r = {r.x + q.real.x * s, r.y + q.real.y * s, r.z + q.real.z * s, r.w + q.real.w * s};
-            d = {d.x + q.dual.x * s, d.y + q.dual.y * s, d.z + q.dual.z * s, d.w + q.dual.w * s};
+            // Weighted sum in the hemisphere of the first influence.
+            sum = cyskalyr::accumulate(sum, palette[mesh.joints[v][k]], w, first);
         }
-        Quat rot;
-        Vec3 t;
-        fromDualQuat(DualQuat{r, d}, rot, t);
+        cyskalyr::Quat rot;
+        cyskalyr::Vec3 t;
+        fromDualQuat(sum, rot, t);
         outPositions[v] = rotate(rot, mesh.positions[v]) + t;
         if (v < outNormals.size()) {
             outNormals[v] = rotate(rot, mesh.normals[v]);
@@ -64,32 +62,32 @@ void skinDualQuat(const SkinnedMesh& mesh, std::span<const DualQuat> palette, st
     }
 }
 
-void skinLinear(const SkinnedMesh& mesh, std::span<const Mat3x4> palette, std::span<Vec3> outPositions,
-                std::span<Vec3> outNormals) {
+void skinLinear(const SkinnedMesh& mesh, std::span<const cyskalyr::Mat3x4> palette, std::span<cyskalyr::Vec3> outPositions,
+                std::span<cyskalyr::Vec3> outNormals) {
     const cysokl::usize n = mesh.positions.size() < outPositions.size() ? mesh.positions.size() : outPositions.size();
     for (cysokl::usize v = 0; v < n; ++v) {
-        Vec3 p{}, nn{};
+        cyskalyr::Vec3 p{}, nn{};
         for (int k = 0; k < 4; ++k) {
             const float w = mesh.weights[v][k];
             if (w <= 0.0f) {
                 continue;
             }
-            const Mat3x4& m = palette[mesh.joints[v][k]];
+            const cyskalyr::Mat3x4& m = palette[mesh.joints[v][k]];
             p += transformPoint(m, mesh.positions[v]) * w;
             nn += transformVector(m, mesh.normals[v]) * w;
         }
         outPositions[v] = p;
         if (v < outNormals.size()) {
-            outNormals[v] = normalize(nn, {0, 1, 0});
+            outNormals[v] = cyskalyr::normalizeOr(nn, cyskalyr::Vec3{0, 1, 0}, kEpsilon);
         }
     }
 }
 
-void buildDualQuatPalette(std::span<const Mat3x4> model, std::span<const Mat3x4> inverseBind, std::span<DualQuat> out) {
+void buildDualQuatPalette(std::span<const cyskalyr::Mat3x4> model, std::span<const cyskalyr::Mat3x4> inverseBind, std::span<cyskalyr::DualQuat> out) {
     const cysokl::usize n = model.size() < out.size() ? model.size() : out.size();
     for (cysokl::usize i = 0; i < n; ++i) {
-        const Mat3x4 skin = mul(model[i], inverseBind[i]);
-        out[i] = toDualQuat(quatFromMat3x4(skin), translationOf(skin));
+        const cyskalyr::Mat3x4 skin = (model[i] * inverseBind[i]);
+        out[i] = cyskalyr::DualQuat::fromRotationTranslation(cyskalyr::decompose(skin).transform.rotation, skin.translation());
     }
 }
 

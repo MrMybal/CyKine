@@ -13,7 +13,7 @@
 namespace cykine {
 
 struct BlendSample {
-    Vec2 position{};
+    cyskalyr::Vec2 position{};
     cysokl::u32 clip = 0;  // clip index in the owning graph
 };
 
@@ -45,7 +45,7 @@ public:
 
     Status build(std::span<const BlendSample> samples);
     /// Writes up to 3 weights; returns the count (weights sum to 1).
-    cysokl::u32 evaluate(Vec2 p, BlendWeight out[3]) const;
+    cysokl::u32 evaluate(cyskalyr::Vec2 p, BlendWeight out[3]) const;
     cysokl::u32 sampleCount() const { return static_cast<cysokl::u32>(samples_.size()); }
     const BlendSample& sample(cysokl::u32 i) const { return samples_[i]; }
     std::span<const Triangle> triangles() const { return triangles_; }

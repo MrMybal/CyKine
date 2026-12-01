@@ -3,7 +3,7 @@
 #include "cykine/io/GltfAnimImporter.h"
 
 #include <algorithm>
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 #include <cstring>
 #include <map>
 
@@ -24,36 +24,36 @@
 namespace cykine {
 namespace {
 
-Mat3x4 fromGltfMatrix(const float m[16], float scale) {
-    Mat3x4 r;
+cyskalyr::Mat3x4 fromGltfMatrix(const float m[16], float scale) {
+    cyskalyr::Mat3x4 r;
     for (int row = 0; row < 3; ++row) {
         for (int col = 0; col < 4; ++col) {
-            r.m[row][col] = m[col * 4 + row];
+            r.at(row, col) = m[col * 4 + row];
         }
-        r.m[row][3] *= scale;
+        r.at(row, 3) *= scale;
     }
     return r;
 }
 
-Mat3x4 nodeWorld(const cgltf_node* n, float scale) {
+cyskalyr::Mat3x4 nodeWorld(const cgltf_node* n, float scale) {
     float m[16];
     cgltf_node_transform_world(n, m);
     return fromGltfMatrix(m, scale);
 }
 
-Transform nodeLocalRest(const cgltf_node* n, float scale) {
+cyskalyr::Transform nodeLocalRest(const cgltf_node* n, float scale) {
     if (n->has_matrix) {
-        return toTransform(fromGltfMatrix(n->matrix, scale));
+        return cyskalyr::decompose(fromGltfMatrix(n->matrix, scale)).transform;
     }
-    Transform t;
+    cyskalyr::Transform t;
     if (n->has_translation) {
-        t.translation = Vec3{n->translation[0], n->translation[1], n->translation[2]} * scale;
+        t.translation = cyskalyr::Vec3{n->translation[0], n->translation[1], n->translation[2]} * scale;
     }
     if (n->has_rotation) {
-        t.rotation = normalize(Quat{n->rotation[0], n->rotation[1], n->rotation[2], n->rotation[3]});
+        t.rotation = cyskalyr::normalizeOr(cyskalyr::Quat{n->rotation[0], n->rotation[1], n->rotation[2], n->rotation[3]}, cyskalyr::Quat::identity(), kEpsilon);
     }
     if (n->has_scale) {
-        t.scale = Vec3{n->scale[0], n->scale[1], n->scale[2]};
+        t.scale = cyskalyr::Vec3{n->scale[0], n->scale[1], n->scale[2]};
     }
     return t;
 }
@@ -129,7 +129,7 @@ void sampleChannel(const cgltf_animation_sampler* s, float t, cysokl::u32 width,
                      (u3 - u2) * dt * m1[c];
         }
         if (rotation) {
-            const Quat q = normalize(Quat{out[0], out[1], out[2], out[3]});
+            const cyskalyr::Quat q = cyskalyr::normalizeOr(cyskalyr::Quat{out[0], out[1], out[2], out[3]}, cyskalyr::Quat::identity(), kEpsilon);
             out[0] = q.x;
             out[1] = q.y;
             out[2] = q.z;
@@ -138,7 +138,7 @@ void sampleChannel(const cgltf_animation_sampler* s, float t, cysokl::u32 width,
         return;
     }
     if (rotation) {
-        const Quat q = slerp(Quat{a[0], a[1], a[2], a[3]}, Quat{b[0], b[1], b[2], b[3]}, u);
+        const cyskalyr::Quat q = slerp(cyskalyr::Quat{a[0], a[1], a[2], a[3]}, cyskalyr::Quat{b[0], b[1], b[2], b[3]}, u);
         out[0] = q.x;
         out[1] = q.y;
         out[2] = q.z;
@@ -166,7 +166,7 @@ Status convert(cgltf_data* data, const GltfImportSettings& settings, GltfImportR
     }
     // Bones: parent = nearest joint ancestor; preTransform covers non-joint nodes in between.
     std::vector<BoneDesc> descs(jointCount);
-    std::vector<Transform> pre(jointCount);
+    std::vector<cyskalyr::Transform> pre(jointCount);
     for (cysokl::usize j = 0; j < jointCount; ++j) {
         const cgltf_node* n = skin.joints[j];
         descs[j].name = n->name != nullptr ? n->name : ("joint_" + std::to_string(j));
@@ -181,10 +181,10 @@ Status convert(cgltf_data* data, const GltfImportSettings& settings, GltfImportR
             }
         }
         descs[j].parent = parent;
-        const Mat3x4 parentNodeWorld = n->parent != nullptr ? nodeWorld(n->parent, scale) : Mat3x4{};
-        const Mat3x4 jointParentWorld = jp != nullptr ? nodeWorld(jp, scale) : Mat3x4{};
-        pre[j] = toTransform(mul(inverseAffine(jointParentWorld), parentNodeWorld));
-        descs[j].bindLocal = compose(pre[j], nodeLocalRest(n, scale));
+        const cyskalyr::Mat3x4 parentNodeWorld = n->parent != nullptr ? nodeWorld(n->parent, scale) : cyskalyr::Mat3x4{};
+        const cyskalyr::Mat3x4 jointParentWorld = jp != nullptr ? nodeWorld(jp, scale) : cyskalyr::Mat3x4{};
+        pre[j] = cyskalyr::decompose((affineInverseOrZero(jointParentWorld) * parentNodeWorld)).transform;
+        descs[j].bindLocal = (pre[j] * (nodeLocalRest(n, scale)));
     }
     std::vector<cysokl::u16> remap;
     Status s = Skeleton::build(descs, out.skeleton, &remap);
@@ -193,7 +193,7 @@ Status convert(cgltf_data* data, const GltfImportSettings& settings, GltfImportR
     }
     const cysokl::u32 bones = out.skeleton.boneCount();
     if (skin.inverse_bind_matrices != nullptr && skin.inverse_bind_matrices->count >= jointCount) {
-        std::vector<Mat3x4> ibm(bones);
+        std::vector<cyskalyr::Mat3x4> ibm(bones);
         for (cysokl::usize j = 0; j < jointCount; ++j) {
             float m[16];
             cgltf_accessor_read_float(skin.inverse_bind_matrices, j, m, 16);
@@ -236,8 +236,8 @@ Status convert(cgltf_data* data, const GltfImportSettings& settings, GltfImportR
                 cgltf_accessor_read_uint(jnt, v, j, 4);
                 cgltf_accessor_read_float(wgt, v, w, 4);
                 const float sum = w[0] + w[1] + w[2] + w[3];
-                out.mesh.positions[v] = Vec3{p[0], p[1], p[2]} * scale;
-                out.mesh.normals[v] = normalize(Vec3{nn[0], nn[1], nn[2]});
+                out.mesh.positions[v] = cyskalyr::Vec3{p[0], p[1], p[2]} * scale;
+                out.mesh.normals[v] = cyskalyr::normalizeOr(cyskalyr::Vec3{nn[0], nn[1], nn[2]}, kNormalizeFallback, kEpsilon);
                 for (int k = 0; k < 4; ++k) {
                     out.mesh.joints[v][k] = j[k] < jointCount ? remap[j[k]] : 0;
                     out.mesh.weights[v][k] = sum > 0.0f ? w[k] / sum : (k == 0 ? 1.0f : 0.0f);
@@ -257,8 +257,8 @@ Status convert(cgltf_data* data, const GltfImportSettings& settings, GltfImportR
                         for (cysokl::usize v = 0; v < at.data->count && v < vc; ++v) {
                             float d[3] = {0, 0, 0};
                             cgltf_accessor_read_float(at.data, v, d, 3);
-                            const Vec3 dv = Vec3{d[0], d[1], d[2]} * scale;
-                            if (lengthSq(dv) > 1.0e-14f) {
+                            const cyskalyr::Vec3 dv = cyskalyr::Vec3{d[0], d[1], d[2]} * scale;
+                            if (cyskalyr::lengthSquared(dv) > 1.0e-14f) {
                                 mt.vertices.push_back(static_cast<cysokl::u32>(v));
                                 mt.positionDeltas.push_back(dv);
                             }
@@ -290,7 +290,7 @@ Status convert(cgltf_data* data, const GltfImportSettings& settings, GltfImportR
         RawAnimClip clip;
         clip.name = anim.name != nullptr ? anim.name : ("animation_" + std::to_string(ai));
         clip.sampleRate = settings.sampleRate;
-        clip.frameCount = std::max<cysokl::u32>(2u, static_cast<cysokl::u32>(std::ceil(duration * settings.sampleRate - 1.0e-4f)) + 1u);
+        clip.frameCount = std::max<cysokl::u32>(2u, static_cast<cysokl::u32>(cyskalyr::ceil(duration * settings.sampleRate - 1.0e-4f)) + 1u);
         clip.loop = settings.loopClips;
         clip.rootMotion = settings.rootMotion;
         clip.tracks.resize(bones);
@@ -331,26 +331,26 @@ Status convert(cgltf_data* data, const GltfImportSettings& settings, GltfImportR
             }
             const cysokl::u32 j = static_cast<cysokl::u32>(it->second);
             RawBoneTrack& track = clip.tracks[remap[j]];
-            const Transform rest = nodeLocalRest(ch.target_node, scale);
+            const cyskalyr::Transform rest = nodeLocalRest(ch.target_node, scale);
             for (cysokl::u32 f = 0; f < clip.frameCount; ++f) {
                 const float t = static_cast<float>(f) / effectiveRate;
                 float v[4] = {0, 0, 0, 1};
                 switch (ch.target_path) {
                     case cgltf_animation_path_type_translation: {
                         sampleChannel(ch.sampler, t, 3, false, v);
-                        Transform local = rest;
-                        local.translation = Vec3{v[0], v[1], v[2]} * scale;
-                        track.translations.push_back(compose(pre[j], local).translation);
+                        cyskalyr::Transform local = rest;
+                        local.translation = cyskalyr::Vec3{v[0], v[1], v[2]} * scale;
+                        track.translations.push_back((pre[j] * local).translation);
                         break;
                     }
                     case cgltf_animation_path_type_rotation: {
                         sampleChannel(ch.sampler, t, 4, true, v);
-                        track.rotations.push_back(normalize(pre[j].rotation * normalize(Quat{v[0], v[1], v[2], v[3]})));
+                        track.rotations.push_back(cyskalyr::normalizeOr(pre[j].rotation * cyskalyr::normalizeOr(cyskalyr::Quat{v[0], v[1], v[2], v[3]}, cyskalyr::Quat::identity(), kEpsilon), cyskalyr::Quat::identity(), kEpsilon));
                         break;
                     }
                     case cgltf_animation_path_type_scale:
                         sampleChannel(ch.sampler, t, 3, false, v);
-                        track.scales.push_back(Vec3{v[0], v[1], v[2]});
+                        track.scales.push_back(cyskalyr::Vec3{v[0], v[1], v[2]});
                         break;
                     default: break;
                 }

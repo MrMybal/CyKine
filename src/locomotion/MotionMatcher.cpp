@@ -2,7 +2,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/locomotion/MotionMatcher.h"
 
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 
 #include "simd/SimdKernels.h"
 
@@ -62,13 +62,13 @@ MotionMatchResult MotionMatcher::search(const float* q, cysokl::i32 exclude) con
     return best;
 }
 
-TrajectoryPrediction predictTrajectory(Vec2 v, Vec2 vd, Vec2 facing, Vec2 desiredFacing, float halflife,
+TrajectoryPrediction predictTrajectory(cyskalyr::Vec2 v, cyskalyr::Vec2 vd, cyskalyr::Vec2 facing, cyskalyr::Vec2 desiredFacing, float halflife,
                                        const float times[kMotionTrajectoryPoints]) {
     TrajectoryPrediction p;
-    const float y = (4.0f * 0.69314718056f / std::fmax(halflife, 1.0e-3f)) * 0.5f;
-    const Vec2 j0 = v - vd;
-    const float a0 = std::atan2(facing.x, facing.y);
-    const float ad = std::atan2(desiredFacing.x, desiredFacing.y);
+    const float y = (4.0f * 0.69314718056f / cyskalyr::max(halflife, 1.0e-3f)) * 0.5f;
+    const cyskalyr::Vec2 j0 = v - vd;
+    const float a0 = cyskalyr::atan2(facing.x, facing.y);
+    const float ad = cyskalyr::atan2(desiredFacing.x, desiredFacing.y);
     float da = a0 - ad;
     while (da > kPi) {
         da -= kTwoPi;
@@ -79,10 +79,10 @@ TrajectoryPrediction predictTrajectory(Vec2 v, Vec2 vd, Vec2 facing, Vec2 desire
     const float speedD = length(desiredFacing);
     for (cysokl::u32 i = 0; i < kMotionTrajectoryPoints; ++i) {
         const float t = times[i];
-        const float e = std::exp(-y * t);
+        const float e = cyskalyr::exp(-y * t);
         p.positions[i] = j0 * (e * (-2.0f / y - t) + 2.0f / y) + vd * t;
         const float a = speedD > 1.0e-4f ? ad + da * e * (1.0f + y * t) : a0;
-        p.directions[i] = {std::sin(a), std::cos(a)};
+        p.directions[i] = {cyskalyr::sin(a), cyskalyr::cos(a)};
     }
     return p;
 }
@@ -111,9 +111,9 @@ Status MotionMatchingController::create(const Skeleton& skeleton, const MotionDa
     return Status::Ok;
 }
 
-void MotionMatchingController::buildQuery(Vec2 desiredVelocity, Vec2 desiredFacing, float* q) const {
+void MotionMatchingController::buildQuery(cyskalyr::Vec2 desiredVelocity, cyskalyr::Vec2 desiredFacing, float* q) const {
     database_->row(entry_, q);
-    const TrajectoryPrediction tp = predictTrajectory(velocity_, desiredVelocity, Vec2{0, 1}, desiredFacing, settings_.trajectoryHalflife,
+    const TrajectoryPrediction tp = predictTrajectory(velocity_, desiredVelocity, cyskalyr::Vec2{0, 1}, desiredFacing, settings_.trajectoryHalflife,
                                                       database_->trajectoryTimes());
     float raw[kMotionFeatureDims] = {};
     for (cysokl::u32 i = 0; i < kMotionTrajectoryPoints; ++i) {
@@ -127,7 +127,7 @@ void MotionMatchingController::buildQuery(Vec2 desiredVelocity, Vec2 desiredFaci
     }
 }
 
-void MotionMatchingController::update(float dt, Vec2 desiredVelocity, Vec2 desiredFacing) {
+void MotionMatchingController::update(float dt, cyskalyr::Vec2 desiredVelocity, cyskalyr::Vec2 desiredFacing) {
     jumped_ = false;
     lastDt_ = dt > 0.0f ? dt : lastDt_;
     const AnimClip& clip = *clips_[clip_];
@@ -137,7 +137,7 @@ void MotionMatchingController::update(float dt, Vec2 desiredVelocity, Vec2 desir
     bool atEnd = false;
     if (clip.looping()) {
         if (t >= clip.duration()) {
-            t = std::fmod(t, clip.duration());
+            t = cyskalyr::fmod(t, clip.duration());
             wrapped = true;
         }
     } else if (t >= clip.duration()) {
@@ -147,7 +147,7 @@ void MotionMatchingController::update(float dt, Vec2 desiredVelocity, Vec2 desir
     time_ = t;
     rootDelta_ = sampler_.rootMotionDelta(clip, prev, time_, wrapped);
     if (dt > 0.0f) {
-        velocity_ = Vec2{rootDelta_.translation.x / dt, rootDelta_.translation.z / dt};
+        velocity_ = cyskalyr::Vec2{rootDelta_.translation.x / dt, rootDelta_.translation.z / dt};
     }
     entry_ = database_->findEntry(clip_, time_);
     sinceSearch_ += dt;

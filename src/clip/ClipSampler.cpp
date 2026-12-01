@@ -2,7 +2,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/clip/ClipSampler.h"
 
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 #include <utility>
 
 #include "simd/SimdKernels.h"
@@ -15,25 +15,25 @@ float wrapClipTime(const AnimClip& clip, float timeSeconds) {
         return 0.0f;
     }
     if (clip.looping()) {
-        float t = std::fmod(timeSeconds, d);
+        float t = cyskalyr::fmod(timeSeconds, d);
         if (t < 0.0f) {
             t += d;
         }
         return t;
     }
-    return clamp(timeSeconds, 0.0f, d);
+    return cyskalyr::clamp(timeSeconds, 0.0f, d);
 }
 
-Transform rootMotionReference(const Transform& root, RootMotionMode mode) {
-    Transform ref;
+cyskalyr::Transform rootMotionReference(const cyskalyr::Transform& root, RootMotionMode mode) {
+    cyskalyr::Transform ref;
     if (mode == RootMotionMode::None) {
         return ref;
     }
-    ref.translation = Vec3{root.translation.x, 0.0f, root.translation.z};
+    ref.translation = cyskalyr::Vec3{root.translation.x, 0.0f, root.translation.z};
     if (mode == RootMotionMode::TranslationAndYaw) {
-        const Vec3 fwd = rotate(root.rotation, Vec3{0.0f, 0.0f, 1.0f});
-        const float yaw = std::atan2(fwd.x, fwd.z);
-        ref.rotation = quatFromAxisAngle(Vec3{0.0f, 1.0f, 0.0f}, yaw);
+        const cyskalyr::Vec3 fwd = rotate(root.rotation, cyskalyr::Vec3{0.0f, 0.0f, 1.0f});
+        const float yaw = cyskalyr::atan2(fwd.x, fwd.z);
+        ref.rotation = cyskalyr::Quat::fromAxisAngle(cyskalyr::normalizeOr(cyskalyr::Vec3{0.0f, 1.0f, 0.0f}, kNormalizeFallback, kEpsilon), yaw);
     }
     return ref;
 }
@@ -72,7 +72,7 @@ void ClipSampler::sample(const AnimClip& clip, float timeSeconds, LocalPose& out
         k = clip.frameCount() - 2;
     }
     float alpha = f - static_cast<float>(k);
-    alpha = clamp(alpha, 0.0f, 1.0f);
+    alpha = cyskalyr::clamp(alpha, 0.0f, 1.0f);
     // Keep the two decoded keys in A/B; swap roles when advancing by one frame.
     if (cacheUidB_ == clip.uid() && cacheFrameB_ == k && !(cacheUidA_ == clip.uid() && cacheFrameA_ == k)) {
         keyA_.swapStorage(keyB_);
@@ -85,9 +85,9 @@ void ClipSampler::sample(const AnimClip& clip, float timeSeconds, LocalPose& out
 
     if (removeRootMotion && clip.rootMotion() != RootMotionMode::None && clip.rootBone() < out.boneCount()) {
         const cysokl::u32 r = clip.rootBone();
-        const Transform root = out.get(r);
-        const Transform ref = rootMotionReference(root, clip.rootMotion());
-        out.set(r, compose(inverse(ref), root));
+        const cyskalyr::Transform root = out.get(r);
+        const cyskalyr::Transform ref = rootMotionReference(root, clip.rootMotion());
+        out.set(r, (cyskalyr::inverse(ref) * root));
     }
 }
 
@@ -98,7 +98,7 @@ void ClipSampler::sampleCurves(const AnimClip& clip, float timeSeconds, float* o
     if (k > clip.frameCount() - 2) {
         k = clip.frameCount() - 2;
     }
-    const float alpha = clamp(f - static_cast<float>(k), 0.0f, 1.0f);
+    const float alpha = cyskalyr::clamp(f - static_cast<float>(k), 0.0f, 1.0f);
     const cysokl::u32 n = count < clip.curveCount() ? count : clip.curveCount();
     for (cysokl::u32 c = 0; c < n; ++c) {
         const float a = clip.decodeCurve(c, k);
@@ -107,33 +107,33 @@ void ClipSampler::sampleCurves(const AnimClip& clip, float timeSeconds, float* o
     }
 }
 
-Transform ClipSampler::sampleRoot(const AnimClip& clip, float timeSeconds) const {
-    const float t = clamp(timeSeconds, 0.0f, clip.duration());
+cyskalyr::Transform ClipSampler::sampleRoot(const AnimClip& clip, float timeSeconds) const {
+    const float t = cyskalyr::clamp(timeSeconds, 0.0f, clip.duration());
     const float f = t * clip.sampleRate();
     cysokl::u32 k = static_cast<cysokl::u32>(f);
     if (k > clip.frameCount() - 2) {
         k = clip.frameCount() - 2;
     }
-    const float alpha = clamp(f - static_cast<float>(k), 0.0f, 1.0f);
+    const float alpha = cyskalyr::clamp(f - static_cast<float>(k), 0.0f, 1.0f);
     const cysokl::u32 r = clip.rootBone();
-    return lerpTransform(clip.decodeBone(*skeleton_, r, k), clip.decodeBone(*skeleton_, r, k + 1), alpha);
+    return cyskalyr::lerp(clip.decodeBone(*skeleton_, r, k), clip.decodeBone(*skeleton_, r, k + 1), alpha);
 }
 
-Transform ClipSampler::rootMotionDelta(const AnimClip& clip, float fromTime, float toTime, bool wrapped) const {
+cyskalyr::Transform ClipSampler::rootMotionDelta(const AnimClip& clip, float fromTime, float toTime, bool wrapped) const {
     const RootMotionMode mode = clip.rootMotion();
     if (mode == RootMotionMode::None) {
         return {};
     }
-    const Transform from = rootMotionReference(sampleRoot(clip, fromTime), mode);
-    const Transform to = rootMotionReference(sampleRoot(clip, toTime), mode);
+    const cyskalyr::Transform from = rootMotionReference(sampleRoot(clip, fromTime), mode);
+    const cyskalyr::Transform to = rootMotionReference(sampleRoot(clip, toTime), mode);
     if (!wrapped) {
-        return compose(inverse(from), to);
+        return (cyskalyr::inverse(from) * to);
     }
-    const Transform end = rootMotionReference(sampleRoot(clip, clip.duration()), mode);
-    const Transform start = rootMotionReference(sampleRoot(clip, 0.0f), mode);
-    const Transform firstLeg = compose(inverse(from), end);
-    const Transform secondLeg = compose(inverse(start), to);
-    return compose(firstLeg, secondLeg);
+    const cyskalyr::Transform end = rootMotionReference(sampleRoot(clip, clip.duration()), mode);
+    const cyskalyr::Transform start = rootMotionReference(sampleRoot(clip, 0.0f), mode);
+    const cyskalyr::Transform firstLeg = (cyskalyr::inverse(from) * end);
+    const cyskalyr::Transform secondLeg = (cyskalyr::inverse(start) * to);
+    return (firstLeg * secondLeg);
 }
 
 }  // namespace cykine

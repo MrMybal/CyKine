@@ -50,11 +50,11 @@ private:
 
 /// Critically damped spring trajectory prediction (character space, xz).
 struct TrajectoryPrediction {
-    Vec2 positions[kMotionTrajectoryPoints];
-    Vec2 directions[kMotionTrajectoryPoints];
+    cyskalyr::Vec2 positions[kMotionTrajectoryPoints]{};
+    cyskalyr::Vec2 directions[kMotionTrajectoryPoints]{};
 };
-TrajectoryPrediction predictTrajectory(Vec2 currentVelocity, Vec2 desiredVelocity, Vec2 currentFacing,
-                                       Vec2 desiredFacing, float halflife, const float times[kMotionTrajectoryPoints]);
+TrajectoryPrediction predictTrajectory(cyskalyr::Vec2 currentVelocity, cyskalyr::Vec2 desiredVelocity, cyskalyr::Vec2 currentFacing,
+                                       cyskalyr::Vec2 desiredFacing, float halflife, const float times[kMotionTrajectoryPoints]);
 
 /// Self-contained motion matching locomotion controller.
 class MotionMatchingController {
@@ -63,7 +63,7 @@ public:
                   const MotionMatchSettings& settings, cysokl::u32 startEntry = 0);
 
     /// desiredVelocity / desiredFacing are in character space (xz, +Z forward).
-    void update(float dt, Vec2 desiredVelocity, Vec2 desiredFacing);
+    void update(float dt, cyskalyr::Vec2 desiredVelocity, cyskalyr::Vec2 desiredFacing);
     /// Evaluates the current pose (inertialized after jumps). Zero allocation.
     void evaluate(LocalPose& out);
 
@@ -72,10 +72,10 @@ public:
     cysokl::u32 currentEntry() const { return entry_; }
     cysokl::u32 jumpCount() const { return jumps_; }
     bool jumpedThisFrame() const { return jumped_; }
-    const Transform& rootMotionDelta() const { return rootDelta_; }
+    const cyskalyr::Transform& rootMotionDelta() const { return rootDelta_; }
     float lastCost() const { return lastCost_; }
     /// Builds the normalized query (pose part from the playing entry + trajectory).
-    void buildQuery(Vec2 desiredVelocity, Vec2 desiredFacing, float* normalizedOut) const;
+    void buildQuery(cyskalyr::Vec2 desiredVelocity, cyskalyr::Vec2 desiredFacing, float* normalizedOut) const;
 
 private:
     const Skeleton* skeleton_ = nullptr;
@@ -96,8 +96,8 @@ private:
     float sinceSearch_ = 0.0f;
     float lastDt_ = 1.0f / 60.0f;
     float lastCost_ = 0.0f;
-    Vec2 velocity_{};
-    Transform rootDelta_{};
+    cyskalyr::Vec2 velocity_{};
+    cyskalyr::Transform rootDelta_{};
 };
 
 }  // namespace cykine

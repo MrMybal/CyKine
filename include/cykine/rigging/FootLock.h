@@ -15,8 +15,8 @@
 namespace cykine {
 
 struct RaycastHit {
-    Vec3 position{};
-    Vec3 normal{0, 1, 0};
+    cyskalyr::Vec3 position{};
+    cyskalyr::Vec3 normal{0, 1, 0};
     float distance = 0.0f;
 };
 
@@ -25,7 +25,7 @@ class ITerrainRaycastProvider {
 public:
     virtual ~ITerrainRaycastProvider() = default;
     /// `direction` is unit length. Returns true and fills `hit` on the first hit within maxDistance.
-    virtual bool raycast(Vec3 origin, Vec3 direction, float maxDistance, RaycastHit& hit) const = 0;
+    virtual bool raycast(cyskalyr::Vec3 origin, cyskalyr::Vec3 direction, float maxDistance, RaycastHit& hit) const = 0;
 };
 
 inline constexpr cysokl::u32 kMaxFootLockFeet = 4;
@@ -50,10 +50,10 @@ struct FootLockSettings {
 struct FootState {
     bool grounded = false;   // a surface was found under the foot
     bool locked = false;
-    Vec3 lockWorld{};        // locked ankle position (world)
-    Vec3 targetWorld{};      // final ankle target (world)
-    Vec3 surfaceNormal{0, 1, 0};
-    Vec3 previousAnimated{}; // previous animated ankle position (world)
+    cyskalyr::Vec3 lockWorld{};        // locked ankle position (world)
+    cyskalyr::Vec3 targetWorld{};      // final ankle target (world)
+    cyskalyr::Vec3 surfaceNormal{0, 1, 0};
+    cyskalyr::Vec3 previousAnimated{}; // previous animated ankle position (world)
 };
 
 class FootLock {
@@ -65,7 +65,7 @@ public:
     /// Adapts `local`/`model` (model already computed from `local`). The
     /// character's model space maps to world through `characterWorld` (its
     /// rotation defines the up axis: +Y in model space). Zero allocation.
-    void update(float dt, const Transform& characterWorld, const ITerrainRaycastProvider* terrain, LocalPose& local,
+    void update(float dt, const cyskalyr::Transform& characterWorld, const ITerrainRaycastProvider* terrain, LocalPose& local,
                 ModelPose& model);
 
     cysokl::u32 footCount() const { return footCount_; }

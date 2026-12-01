@@ -26,8 +26,8 @@ struct MorphTarget {
     std::string name;
     CurveId id{};
     std::vector<cysokl::u32> vertices;
-    std::vector<Vec3> positionDeltas;
-    std::vector<Vec3> normalDeltas;  // optional (empty or same size)
+    std::vector<cyskalyr::Vec3> positionDeltas;
+    std::vector<cyskalyr::Vec3> normalDeltas;  // optional (empty or same size)
 };
 
 class MorphTargetSet {
@@ -38,7 +38,7 @@ public:
     const MorphTarget& target(cysokl::u32 i) const { return targets_[i]; }
     cysokl::i32 find(CurveId id) const;
     /// out = base + sum_i weights[i] * delta_i (CPU reference of the GPU morph pass). Zero allocation.
-    void apply(std::span<const Vec3> basePositions, const float* weights, std::span<Vec3> outPositions,
+    void apply(std::span<const cyskalyr::Vec3> basePositions, const float* weights, std::span<cyskalyr::Vec3> outPositions,
                float minWeight = 1.0e-4f) const;
 
     Status encode(std::vector<cysokl::u8>& out) const;
@@ -67,7 +67,7 @@ struct FacsCorrective {
 struct FacialBoneDriver {
     cysokl::u32 channel = 0;
     cysokl::u32 bone = 0;
-    Vec3 axis{1, 0, 0};
+    cyskalyr::Vec3 axis{1, 0, 0};
     float angleAtOne = 0.35f;
 };
 

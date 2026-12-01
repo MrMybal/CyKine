@@ -17,23 +17,23 @@ namespace cykine {
 /// Recomputes model matrices of `bone` and all its descendants from `local`.
 void updateModelSubtree(const Skeleton& skeleton, const LocalPose& local, ModelPose& model, cysokl::u32 bone);
 /// Rotation part (unit quaternion) of a model matrix.
-inline Quat modelRotation(const ModelPose& model, cysokl::u32 bone) { return quatFromMat3x4(model[bone]); }
+inline cyskalyr::Quat modelRotation(const ModelPose& model, cysokl::u32 bone) { return cyskalyr::decompose(model[bone]).transform.rotation; }
 /// Sets the model-space rotation of `bone` (converted to local), then updates the subtree.
-void setModelRotation(const Skeleton& skeleton, LocalPose& local, ModelPose& model, cysokl::u32 bone, Quat modelRot);
+void setModelRotation(const Skeleton& skeleton, LocalPose& local, ModelPose& model, cysokl::u32 bone, cyskalyr::Quat modelRot);
 /// Sets the model-space position of `bone` (converted to local translation), then updates the subtree.
-void setModelPosition(const Skeleton& skeleton, LocalPose& local, ModelPose& model, cysokl::u32 bone, Vec3 modelPos);
+void setModelPosition(const Skeleton& skeleton, LocalPose& local, ModelPose& model, cysokl::u32 bone, cyskalyr::Vec3 modelPos);
 
 // --- Two-Bone IK -----------------------------------------------------------------
 struct TwoBoneIkSettings {
-    Vec3 target{};
+    cyskalyr::Vec3 target{};
     float weight = 1.0f;
     bool usePole = false;
-    Vec3 pole{};                 // model-space point the middle joint should face
+    cyskalyr::Vec3 pole{};                 // model-space point the middle joint should face
     float softness = 0.0f;       // soft IK distance (meters) near full extension
     float minMidAngle = 0.02f;   // interior angle limits at the middle joint (radians)
     float maxMidAngle = kPi - 0.002f;
     bool alignEnd = false;
-    Quat endRotation{};          // model-space rotation of the end bone when alignEnd
+    cyskalyr::Quat endRotation{};          // model-space rotation of the end bone when alignEnd
 };
 
 struct IkResult {
@@ -47,9 +47,9 @@ IkResult solveTwoBoneIk(const Skeleton& skeleton, LocalPose& local, ModelPose& m
 
 // --- Aim / Look-At -----------------------------------------------------------------
 struct AimIkSettings {
-    Vec3 target{};
-    Vec3 forwardAxis{0, 0, 1};  // aiming axis in the tip bone's local frame
-    Vec3 eyeOffset{};           // aim origin offset in the tip bone's local frame
+    cyskalyr::Vec3 target{};
+    cyskalyr::Vec3 forwardAxis{0, 0, 1};  // aiming axis in the tip bone's local frame
+    cyskalyr::Vec3 eyeOffset{};           // aim origin offset in the tip bone's local frame
     float weight = 1.0f;
     float maxAngle = kPi;       // cone limit around the animated aim direction
     cysokl::u32 iterations = 3;
@@ -62,7 +62,7 @@ IkResult solveAimIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model
 
 // --- FABRIK ------------------------------------------------------------------------
 struct FabrikSettings {
-    Vec3 target{};
+    cyskalyr::Vec3 target{};
     float weight = 1.0f;
     cysokl::u32 maxIterations = 32;
     float tolerance = 1.0e-4f;
@@ -79,11 +79,11 @@ struct FbikEffector {
     cysokl::u32 rootBone = 0;  // shoulder / thigh
     cysokl::u32 midBone = 0;   // elbow / knee
     cysokl::u32 endBone = 0;   // hand / foot
-    Vec3 target{};
+    cyskalyr::Vec3 target{};
     float weight = 1.0f;
     float pull = 1.0f;      // how strongly this effector drags the body
     bool usePole = false;
-    Vec3 pole{};
+    cyskalyr::Vec3 pole{};
 };
 
 struct FullBodyIkSettings {

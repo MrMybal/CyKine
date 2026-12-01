@@ -25,16 +25,16 @@
 
 namespace cykine::bridge {
 
-inline cyphys::Vec3 toCyphys(Vec3 v) { return {v.x, v.y, v.z}; }
-inline cyphys::Quat toCyphys(Quat q) { return {q.x, q.y, q.z, q.w}; }
-inline cyphys::WorldPos toCyphysPos(Vec3 v) {
+inline cyphys::Vec3 toCyphys(cyskalyr::Vec3 v) { return {v.x, v.y, v.z}; }
+inline cyphys::Quat toCyphys(cyskalyr::Quat q) { return {q.x, q.y, q.z, q.w}; }
+inline cyphys::WorldPos toCyphysPos(cyskalyr::Vec3 v) {
     return {static_cast<double>(v.x), static_cast<double>(v.y), static_cast<double>(v.z)};
 }
-inline Vec3 fromCyphys(const cyphys::Vec3& v) { return {v.x, v.y, v.z}; }
-inline Vec3 fromCyphys(const cyphys::Vec3d& v) {
+inline cyskalyr::Vec3 fromCyphys(const cyphys::Vec3& v) { return {v.x, v.y, v.z}; }
+inline cyskalyr::Vec3 fromCyphys(const cyphys::Vec3d& v) {
     return {static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z)};
 }
-inline Quat fromCyphys(const cyphys::Quat& q) { return {q.x, q.y, q.z, q.w}; }
+inline cyskalyr::Quat fromCyphys(const cyphys::Quat& q) { return {q.x, q.y, q.z, q.w}; }
 
 struct CyphysRigBone {
     cysokl::u32 bone = 0;     // skeleton bone simulated by this body
@@ -62,7 +62,7 @@ public:
     /// One capsule body per listed bone (parents before children), ConeTwist joints
     /// at child bone origins. Bodies start at `pose` placed by `characterWorld`.
     Status create(cyphys::PhysicsWorld& world, cyphys::JointManager& joints, const Skeleton& skeleton,
-                  std::span<const CyphysRigBone> bones, const Transform& characterWorld, const LocalPose& pose,
+                  std::span<const CyphysRigBone> bones, const cyskalyr::Transform& characterWorld, const LocalPose& pose,
                   const CyphysRigSettings& settings = {});
     void destroy();
 
@@ -82,20 +82,20 @@ public:
     cysokl::u32 bodyBone(cysokl::u32 body) const override { return bodies_[body].bone; }
     cysokl::i32 bodyParent(cysokl::u32 body) const override { return bodies_[body].parent; }
     void readBodies(std::span<PhysicsBodyState> out) const override;
-    void setKinematicTargets(std::span<const Transform> worldTransforms, float dt) override;
+    void setKinematicTargets(std::span<const cyskalyr::Transform> worldTransforms, float dt) override;
     void writeDrives(std::span<const JointDriveTarget> drives) override;
     void setBodyMode(cysokl::u32 body, PhysicsBodyMode mode) override;
     void setMotorsEnabled(bool enabled) override { motors_ = enabled; }
-    void applyImpulse(cysokl::u32 body, Vec3 impulse, Vec3 worldPoint) override;
+    void applyImpulse(cysokl::u32 body, cyskalyr::Vec3 impulse, cyskalyr::Vec3 worldPoint) override;
     void teleport(std::span<const PhysicsBodyState> states) override;
-    Vec3 gravity() const override;
+    cyskalyr::Vec3 gravity() const override;
 
 private:
     struct Body {
         cysokl::u32 bone = 0;
         cysokl::i32 parent = -1;
         float mass = 1.0f;
-        Transform offset{};  // bone frame -> capsule frame
+        cyskalyr::Transform offset{};  // bone frame -> capsule frame
         cyphys::BodyId id{};
         cyphys::ConstraintId joint{};
         PhysicsBodyMode mode = PhysicsBodyMode::Dynamic;
@@ -104,8 +104,8 @@ private:
         JointDriveTarget drive{};
     };
 
-    Transform boneFrame(const Body& b) const;
-    void placeBody(Body& b, const Transform& boneWorld, Vec3 linear, Vec3 angular);
+    cyskalyr::Transform boneFrame(const Body& b) const;
+    void placeBody(Body& b, const cyskalyr::Transform& boneWorld, cyskalyr::Vec3 linear, cyskalyr::Vec3 angular);
 
     cyphys::PhysicsWorld* world_ = nullptr;
     cyphys::JointManager* joints_ = nullptr;
@@ -119,7 +119,7 @@ public:
     explicit CyphysTerrainRaycaster(const cyphys::PhysicsWorld& world, cyphys::QueryFilter filter = {})
         : world_(&world), filter_(filter) {}
     void setIgnoredBody(cyphys::BodyId id) { filter_.ignoreBody = id; }
-    bool raycast(Vec3 origin, Vec3 direction, float maxDistance, RaycastHit& hit) const override;
+    bool raycast(cyskalyr::Vec3 origin, cyskalyr::Vec3 direction, float maxDistance, RaycastHit& hit) const override;
 
 private:
     const cyphys::PhysicsWorld* world_;

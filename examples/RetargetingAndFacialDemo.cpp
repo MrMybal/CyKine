@@ -21,8 +21,8 @@ int main() {
     for (const cysokl::u32 b : {kLForeArm, kLHand, kRForeArm, kRHand}) {
         giantDescs[b].bindLocal.translation = giantDescs[b].bindLocal.translation * 1.15f;
     }
-    giantDescs[kLUpperArm].bindLocal.rotation = quatFromAxisAngle({0, 0, 1}, -0.6f);
-    giantDescs[kRUpperArm].bindLocal.rotation = quatFromAxisAngle({0, 0, 1}, 0.6f);
+    giantDescs[kLUpperArm].bindLocal.rotation = cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, -0.6f);
+    giantDescs[kRUpperArm].bindLocal.rotation = cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, 0.6f);
     Skeleton giant;
     (void)Skeleton::build(giantDescs, giant);
 
@@ -53,7 +53,7 @@ int main() {
         retargeter.retarget(src, dst);
         localToModel(human, src, sm);
         localToModel(giant, dst, gm);
-        const Vec3 hs = sm.position(kLFoot), hg = gm.position(kLFoot);
+        const cyskalyr::Vec3 hs = sm.position(kLFoot), hg = gm.position(kLFoot);
         std::printf("  t=%.1fs human foot (%.2f %.2f %.2f) -> giant foot (%.2f %.2f %.2f)\n", t, hs.x, hs.y, hs.z, hg.x,
                     hg.y, hg.z);
     }

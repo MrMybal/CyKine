@@ -3,7 +3,7 @@
 #include "cykine/physical/ReflexBehaviors.h"
 
 #include <algorithm>
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 
 namespace cykine {
 
@@ -36,14 +36,14 @@ Status ReflexBehaviors::create(const Skeleton& skeleton, const ReflexBones& bone
     return Status::Ok;
 }
 
-void ReflexBehaviors::onHit(cysokl::u32 bone, Vec3 impulse) {
+void ReflexBehaviors::onHit(cysokl::u32 bone, cyskalyr::Vec3 impulse) {
     if (skeleton_ == nullptr || bone >= scale_.size()) {
         return;
     }
     Hit& h = hits_[nextHit_];
     nextHit_ = (nextHit_ + 1) % kMaxActiveHits;
     h.age = 0.0f;
-    h.strength = clamp(0.5f + 0.1f * length(impulse), 0.5f, 1.0f);
+    h.strength = cyskalyr::clamp(0.5f + 0.1f * length(impulse), 0.5f, 1.0f);
     h.count = 0;
     // Breadth-first walk in a fixed buffer (no allocation).
     for (cysokl::u8& v : visit_) {
@@ -71,8 +71,8 @@ void ReflexBehaviors::onHit(cysokl::u32 bone, Vec3 impulse) {
     }
 }
 
-const ReflexOutput& ReflexBehaviors::update(float dt, const BalanceStatus& balance, Vec3 up, Vec3 leftShoulder,
-                                            Vec3 rightShoulder, Vec3 forward) {
+const ReflexOutput& ReflexBehaviors::update(float dt, const BalanceStatus& balance, cyskalyr::Vec3 up, cyskalyr::Vec3 leftShoulder,
+                                            cyskalyr::Vec3 rightShoulder, cyskalyr::Vec3 forward) {
     for (float& s : scale_) {
         s = 1.0f;
     }
@@ -89,19 +89,19 @@ const ReflexOutput& ReflexBehaviors::update(float dt, const BalanceStatus& balan
         }
         const float decay = (1.0f - r) * (1.0f - r);
         for (cysokl::u32 i = 0; i < h.count; ++i) {
-            const float drop = settings_.hitStiffnessDrop * h.strength * decay * std::pow(settings_.hopFalloff, static_cast<float>(h.hops[i]));
+            const float drop = settings_.hitStiffnessDrop * h.strength * decay * cyskalyr::pow(settings_.hopFalloff, static_cast<float>(h.hops[i]));
             scale_[h.bones[i]] = std::min(scale_[h.bones[i]], 1.0f - drop);
         }
     }
     // Catch-fall + head protection while falling.
     output_.catchFall = balance.state == BalanceState::Falling;
     output_.headProtect = output_.catchFall;
-    output_.headOffset = quatIdentity();
+    output_.headOffset = cyskalyr::Quat::identity();
     if (output_.catchFall) {
-        const Vec3 dir = lengthSq(balance.fallDirection) > 0.0f ? balance.fallDirection : normalize(projectOnPlane(forward, up));
+        const cyskalyr::Vec3 dir = cyskalyr::lengthSquared(balance.fallDirection) > 0.0f ? balance.fallDirection : cyskalyr::normalizeOr(projectOnPlane(forward, up), kNormalizeFallback, kEpsilon);
         const float groundH = dot(balance.polygon.origin, up);
-        auto target = [&](Vec3 shoulder) {
-            Vec3 t = shoulder + dir * settings_.catchReach;
+        auto target = [&](cyskalyr::Vec3 shoulder) {
+            cyskalyr::Vec3 t = shoulder + dir * settings_.catchReach;
             return projectOnPlane(t, up) + up * (groundH + settings_.catchHeight + 0.5f * (dot(shoulder, up) - groundH));
         };
         output_.leftHandTarget = target(leftShoulder);
@@ -116,9 +116,9 @@ const ReflexOutput& ReflexBehaviors::update(float dt, const BalanceStatus& balan
         scale_[bones_.neck] *= settings_.headProtectStiffness;
         scale_[bones_.head] *= settings_.headProtectStiffness;
         // Backward fall -> chin tuck (pitch toward the chest); forward fall -> turn the head aside.
-        const bool backward = dot(dir, normalize(projectOnPlane(forward, up))) < 0.0f;
-        output_.headOffset = backward ? quatFromAxisAngle({1, 0, 0}, settings_.tuckAngle)
-                                      : quatFromAxisAngle({0, 1, 0}, settings_.tuckAngle);
+        const bool backward = dot(dir, cyskalyr::normalizeOr(projectOnPlane(forward, up), kNormalizeFallback, kEpsilon)) < 0.0f;
+        output_.headOffset = backward ? cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{1, 0, 0}, settings_.tuckAngle)
+                                      : cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 1, 0}, settings_.tuckAngle);
     }
     output_.stiffnessScale = scale_.data();
     return output_;

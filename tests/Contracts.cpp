@@ -119,13 +119,13 @@ void testSharedLayouts() {
             CYK_CHECK(s.fields[k].offset > s.fields[k - 1].offset);
         }
     }
-    CYK_CHECK(sizeof(GpuMat3x4) == sizeof(Mat3x4));
-    // Mat3x4 is byte-compatible with GpuMat3x4 rows.
-    Mat3x4 m = toMat3x4(Transform{quatFromAxisAngle({0, 1, 0}, 0.3f), {1, 2, 3}, {1, 1, 1}});
+    CYK_CHECK(sizeof(GpuMat3x4) == sizeof(cyskalyr::Mat3x4));
+    // cyskalyr::Mat3x4 is byte-compatible with GpuMat3x4 rows.
+    cyskalyr::Mat3x4 m = (cyskalyr::Transform{{1, 2, 3}, cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 1, 0}, 0.3f), {1, 1, 1}}).toMat3x4();
     GpuMat3x4 g{};
     std::memcpy(&g, &m, sizeof(m));
     CYK_CHECK(g.row0.w == 1.0f && g.row1.w == 2.0f && g.row2.w == 3.0f);
-    CYK_CHECK(g.row0.x == m.m[0][0] && g.row2.z == m.m[2][2]);
+    CYK_CHECK(g.row0.x == m.at(0, 0) && g.row2.z == m.at(2, 2));
     // Tier flags fit in the 2-bit mask.
     CYK_CHECK((kDriverTierGpuVat & ~kDriverTierMask) == 0);
     CYK_CHECK((kDriverFlagLoopA & kDriverTierMask) == 0);
@@ -145,12 +145,12 @@ void testSoaLayout() {
     // Padded lanes are identity.
     bool paddedIdentity = true;
     for (cysokl::u32 i = skel.boneCount(); i < pose.stride(); ++i) {
-        const Transform t = pose.get(i);
+        const cyskalyr::Transform t = pose.get(i);
         paddedIdentity &= t.rotation.w == 1.0f && t.rotation.x == 0.0f && t.scale.y == 1.0f && t.translation.z == 0.0f;
     }
     CYK_CHECK(paddedIdentity);
     pose.setBind(skel);
-    const Transform t = pose.get(cyktest::kLCalf);
+    const cyskalyr::Transform t = pose.get(cyktest::kLCalf);
     CYK_CHECK_NEAR(t.translation.y, -0.45f, 1e-6f);
     CYK_CHECK(pose.stream(SoaStream::Ty)[cyktest::kLCalf] == t.translation.y);
 }
@@ -182,9 +182,9 @@ void testSkeletonTopology() {
     CYK_CHECK(s.parent(static_cast<cysokl::u32>(calf)) == thigh);
     CYK_CHECK(s.isAncestorOrSelf(static_cast<cysokl::u32>(thigh), static_cast<cysokl::u32>(s.findBone("l_toe"))));
     // Bind model / inverse bind consistency.
-    const Mat3x4 id = mul(s.bindModel(5), s.inverseBindModel(5));
-    CYK_CHECK_NEAR(id.m[0][0], 1.0f, 1e-5f);
-    CYK_CHECK_NEAR(id.m[1][3], 0.0f, 1e-5f);
+    const cyskalyr::Mat3x4 id = (s.bindModel(5) * s.inverseBindModel(5));
+    CYK_CHECK_NEAR(id.at(0, 0), 1.0f, 1e-5f);
+    CYK_CHECK_NEAR(id.at(1, 3), 0.0f, 1e-5f);
     // LOD: children never outlive parents; lod counts monotonic.
     const Skeleton h = cyktest::makeHumanoid();
     CYK_CHECK(h.lodBoneCount(0) == h.boneCount());
@@ -192,7 +192,7 @@ void testSkeletonTopology() {
     CYK_CHECK(h.boneMaxLod(cyktest::kLFinger) <= h.boneMaxLod(cyktest::kLHand));
     CYK_CHECK(h.boneMaxLod(cyktest::kLUpperArm) <= h.boneMaxLod(cyktest::kLClavicle));
     // Height of the reference humanoid ~1.80 m.
-    CYK_CHECK_NEAR(translationOf(h.bindModel(cyktest::kHeadEnd)).y, 1.80f, 0.02f);
+    CYK_CHECK_NEAR(h.bindModel(cyktest::kHeadEnd).translation().y, 1.80f, 0.02f);
     // Cycles are rejected.
     std::vector<BoneDesc> cyc(2);
     cyc[0].name = "a";
@@ -278,27 +278,27 @@ void testJobSystem() {
 
 void testMath() {
     CYK_SECTION("math");
-    const Quat q = quatFromAxisAngle({0, 1, 0}, kHalfPi);
-    const Vec3 v = rotate(q, {0, 0, 1});
+    const cyskalyr::Quat q = cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 1, 0}, kHalfPi);
+    const cyskalyr::Vec3 v = rotate(q, {0, 0, 1});
     CYK_CHECK_NEAR(v.x, 1.0f, 1e-6f);
     CYK_CHECK_NEAR(v.z, 0.0f, 1e-6f);
-    const Transform a{quatFromAxisAngle({1, 0, 0}, 0.4f), {1, 2, 3}, {1, 1, 1}};
-    const Transform b{quatFromAxisAngle({0, 0, 1}, -0.7f), {0.5f, -1, 0.25f}, {1, 1, 1}};
-    const Mat3x4 m = mul(toMat3x4(a), toMat3x4(b));
-    const Transform c = compose(a, b);
-    const Vec3 p{0.3f, -0.2f, 0.9f};
+    const cyskalyr::Transform a{{1, 2, 3}, cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{1, 0, 0}, 0.4f), {1, 1, 1}};
+    const cyskalyr::Transform b{{0.5f, -1, 0.25f}, cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, -0.7f), {1, 1, 1}};
+    const cyskalyr::Mat3x4 m = (a.toMat3x4() * b.toMat3x4());
+    const cyskalyr::Transform c = (a * b);
+    const cyskalyr::Vec3 p{0.3f, -0.2f, 0.9f};
     CYK_CHECK_NEAR(distance(transformPoint(m, p), transformPoint(c, p)), 0.0f, 1e-5f);
-    const Transform inv = inverse(c);
+    const cyskalyr::Transform inv = cyskalyr::inverse(c);
     CYK_CHECK_NEAR(distance(transformPoint(inv, transformPoint(c, p)), p), 0.0f, 1e-5f);
-    const DualQuat dq = toDualQuat(c.rotation, c.translation);
-    Quat r;
-    Vec3 t;
+    const cyskalyr::DualQuat dq = cyskalyr::DualQuat::fromRotationTranslation(c.rotation, c.translation);
+    cyskalyr::Quat r;
+    cyskalyr::Vec3 t;
     fromDualQuat(dq, r, t);
     CYK_CHECK_NEAR(distance(t, c.translation), 0.0f, 1e-5f);
-    CYK_CHECK_NEAR(quatAngleBetween(r, c.rotation), 0.0f, 1e-3f);
-    const Vec3 sa = quatToScaledAxis(q);
-    CYK_CHECK_NEAR(quatAngleBetween(quatFromScaledAxis(sa), q), 0.0f, 1e-3f);
-    CYK_CHECK_NEAR(toTransform(toMat3x4(c)).translation.y, c.translation.y, 1e-5f);
+    CYK_CHECK_NEAR(cyskalyr::rotationAngle(r * cyskalyr::conjugate(c.rotation)), 0.0f, 1e-3f);
+    const cyskalyr::Vec3 sa = cyskalyr::rotationVector(q);
+    CYK_CHECK_NEAR(cyskalyr::rotationAngle(cyskalyr::fromRotationVector(sa) * cyskalyr::conjugate(q)), 0.0f, 1e-3f);
+    CYK_CHECK_NEAR(cyskalyr::decompose(c.toMat3x4()).transform.translation.y, c.translation.y, 1e-5f);
 }
 
 }  // namespace

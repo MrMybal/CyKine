@@ -4,7 +4,7 @@
 
 #include <cysokl/types/Primitives.h>
 #include <atomic>
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 #include <cstdio>
 #include <cstdlib>
 #include <new>
@@ -40,7 +40,7 @@ inline void check(bool ok, const char* expr, const char* file, int line) {
 
 inline void checkNear(double a, double b, double tol, const char* expr, const char* file, int line) {
     ++gChecks;
-    if (!(std::fabs(a - b) <= tol)) {
+    if (!(cyskalyr::abs(a - b) <= tol)) {
         ++gFailures;
         std::printf("  FAILED: %s -> %.9g vs %.9g (tol %.3g) (%s:%d)\n", expr, a, b, tol, file, line);
     }

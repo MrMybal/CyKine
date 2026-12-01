@@ -2,7 +2,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/cook/MotionDbBuilder.h"
 
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 #include <vector>
 
 #include "cykine/clip/ClipSampler.h"
@@ -12,7 +12,7 @@ namespace cykine {
 namespace {
 
 /// Root reference delta from `t0` to `t0 + dt` (dt may exceed the clip length on loops).
-Transform rootDelta(const ClipSampler& sampler, const AnimClip& clip, float t0, float dt) {
+cyskalyr::Transform rootDelta(const ClipSampler& sampler, const AnimClip& clip, float t0, float dt) {
     const float d = clip.duration();
     if (clip.rootMotion() == RootMotionMode::None || d <= 0.0f) {
         return {};
@@ -28,22 +28,22 @@ Transform rootDelta(const ClipSampler& sampler, const AnimClip& clip, float t0, 
                 from = 0.0f;
             }
         }
-        return inverse(sampler.rootMotionDelta(clip, from, t0, wrapped));
+        return cyskalyr::inverse(sampler.rootMotionDelta(clip, from, t0, wrapped));
     }
-    Transform acc{};
+    cyskalyr::Transform acc{};
     float t = t0;
     float rem = dt;
     for (int guard = 0; rem > 1.0e-6f && guard < 64; ++guard) {
         const float toEnd = d - t;
         if (!clip.looping()) {
-            acc = compose(acc, sampler.rootMotionDelta(clip, t, std::fmin(d, t + rem), false));
+            acc = (acc * (sampler.rootMotionDelta(clip, t, cyskalyr::min(d, t + rem), false)));
             break;
         }
         if (rem < toEnd) {
-            acc = compose(acc, sampler.rootMotionDelta(clip, t, t + rem, false));
+            acc = (acc * (sampler.rootMotionDelta(clip, t, t + rem, false)));
             rem = 0.0f;
         } else {
-            acc = compose(acc, sampler.rootMotionDelta(clip, t, d, false));
+            acc = (acc * (sampler.rootMotionDelta(clip, t, d, false)));
             rem -= toEnd;
             t = 0.0f;
         }
@@ -54,10 +54,10 @@ Transform rootDelta(const ClipSampler& sampler, const AnimClip& clip, float t0, 
 float wrapForward(const AnimClip& clip, float t) {
     const float d = clip.duration();
     if (clip.looping()) {
-        t = std::fmod(t, d);
+        t = cyskalyr::fmod(t, d);
         return t < 0.0f ? t + d : t;
     }
-    return clamp(t, 0.0f, d);
+    return cyskalyr::clamp(t, 0.0f, d);
 }
 
 struct FeatureContext {
@@ -68,23 +68,23 @@ struct FeatureContext {
 
 void features(FeatureContext& ctx, const Skeleton& skeleton, const AnimClip& clip, float time,
               const MotionDbSettings& s, float out[kMotionFeatureDims]) {
-    auto positions = [&](float t, Vec3 p[3]) {
+    auto positions = [&](float t, cyskalyr::Vec3 p[3]) {
         ctx.sampler.sample(clip, wrapForward(clip, t), ctx.pose, true);
         localToModel(skeleton, ctx.pose, ctx.model);
         p[0] = ctx.model.position(s.leftFoot);
         p[1] = ctx.model.position(s.rightFoot);
         p[2] = ctx.model.position(s.hip);
     };
-    Vec3 now[3], fwd[3], back[3];
+    cyskalyr::Vec3 now[3], fwd[3], back[3];
     positions(time, now);
     positions(time + s.velocityDt, fwd);
     positions(time - s.velocityDt, back);
-    const Transform dF = rootDelta(ctx.sampler, clip, time, s.velocityDt);
-    const Transform dB = rootDelta(ctx.sampler, clip, time, -s.velocityDt);
-    Vec3 vel[3];
+    const cyskalyr::Transform dF = rootDelta(ctx.sampler, clip, time, s.velocityDt);
+    const cyskalyr::Transform dB = rootDelta(ctx.sampler, clip, time, -s.velocityDt);
+    cyskalyr::Vec3 vel[3];
     for (int i = 0; i < 3; ++i) {
-        const Vec3 pf = transformPoint(dF, fwd[i]);
-        const Vec3 pb = transformPoint(dB, back[i]);
+        const cyskalyr::Vec3 pf = transformPoint(dF, fwd[i]);
+        const cyskalyr::Vec3 pb = transformPoint(dB, back[i]);
         vel[i] = (pf - pb) / (2.0f * s.velocityDt);
     }
     cysokl::u32 k = 0;
@@ -101,14 +101,14 @@ void features(FeatureContext& ctx, const Skeleton& skeleton, const AnimClip& cli
     out[k++] = vel[2].x;
     out[k++] = vel[2].y;
     out[k++] = vel[2].z;
-    Transform traj[kMotionTrajectoryPoints];
+    cyskalyr::Transform traj[kMotionTrajectoryPoints];
     for (cysokl::u32 i = 0; i < kMotionTrajectoryPoints; ++i) {
         traj[i] = rootDelta(ctx.sampler, clip, time, s.trajectoryTimes[i]);
         out[k++] = traj[i].translation.x;
         out[k++] = traj[i].translation.z;
     }
     for (cysokl::u32 i = 0; i < kMotionTrajectoryPoints; ++i) {
-        const Vec3 dir = rotate(traj[i].rotation, Vec3{0, 0, 1});
+        const cyskalyr::Vec3 dir = rotate(traj[i].rotation, cyskalyr::Vec3{0, 0, 1});
         out[k++] = dir.x;
         out[k++] = dir.z;
     }

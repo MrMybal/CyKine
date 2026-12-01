@@ -28,6 +28,40 @@ const CykineSection* CykineAsset::findSection(cysokl::u32 tag, cysokl::u32 index
     return nullptr;
 }
 
+namespace {
+
+/// A bind transform as ten floats: rotation (x, y, z, w), translation, scale. Written field by
+/// field: cyskalyr::Transform is 48 bytes with 8 bytes of padding, the format stores 40.
+void writeTransform(BinaryWriter& w, const cyskalyr::Transform& t) {
+    w.f32(t.rotation.x);
+    w.f32(t.rotation.y);
+    w.f32(t.rotation.z);
+    w.f32(t.rotation.w);
+    w.f32(t.translation.x);
+    w.f32(t.translation.y);
+    w.f32(t.translation.z);
+    w.f32(t.scale.x);
+    w.f32(t.scale.y);
+    w.f32(t.scale.z);
+}
+
+cyskalyr::Transform readTransform(BinaryReader& r) {
+    cyskalyr::Transform t;
+    t.rotation.x = r.f32();
+    t.rotation.y = r.f32();
+    t.rotation.z = r.f32();
+    t.rotation.w = r.f32();
+    t.translation.x = r.f32();
+    t.translation.y = r.f32();
+    t.translation.z = r.f32();
+    t.scale.x = r.f32();
+    t.scale.y = r.f32();
+    t.scale.z = r.f32();
+    return t;
+}
+
+}  // namespace
+
 Status encodeSkeleton(const Skeleton& skeleton, std::vector<cysokl::u8>& out) {
     BinaryWriter w;
     w.u32(skeleton.boneCount());
@@ -35,7 +69,7 @@ Status encodeSkeleton(const Skeleton& skeleton, std::vector<cysokl::u8>& out) {
         w.str(skeleton.boneName(i));
         w.u16(static_cast<cysokl::u16>(skeleton.parent(i)));
         w.u8(skeleton.boneMaxLod(i));
-        w.pod(skeleton.bindLocal(i));
+        writeTransform(w, skeleton.bindLocal(i));
         w.pod(skeleton.inverseBindModel(i));
     }
     out = std::move(w.bytes());
@@ -49,13 +83,13 @@ Status decodeSkeleton(std::span<const cysokl::u8> bytes, Skeleton& out) {
         return Status::CorruptData;
     }
     std::vector<BoneDesc> bones(n);
-    std::vector<Mat3x4> invBind(n);
+    std::vector<cyskalyr::Mat3x4> invBind(n);
     for (cysokl::u32 i = 0; i < n; ++i) {
         bones[i].name = r.str();
         bones[i].parent = static_cast<cysokl::i16>(r.u16());
         bones[i].maxLod = r.u8();
-        bones[i].bindLocal = r.pod<Transform>();
-        invBind[i] = r.pod<Mat3x4>();
+        bones[i].bindLocal = readTransform(r);
+        invBind[i] = r.pod<cyskalyr::Mat3x4>();
         if (bones[i].parent >= static_cast<cysokl::i32>(i)) {
             return Status::CorruptData;  // stored skeletons are topologically sorted
         }

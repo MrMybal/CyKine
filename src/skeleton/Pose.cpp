@@ -36,17 +36,17 @@ void LocalPose::setIdentity() {
     }
 }
 
-Transform LocalPose::get(cysokl::u32 bone) const {
+cyskalyr::Transform LocalPose::get(cysokl::u32 bone) const {
     const float* d = storage_.data();
     const cysokl::u32 s = stride_;
-    Transform t;
+    cyskalyr::Transform t;
     t.rotation = {d[bone], d[s + bone], d[2 * s + bone], d[3 * s + bone]};
     t.translation = {d[4 * s + bone], d[5 * s + bone], d[6 * s + bone]};
     t.scale = {d[7 * s + bone], d[8 * s + bone], d[9 * s + bone]};
     return t;
 }
 
-void LocalPose::set(cysokl::u32 bone, const Transform& t) {
+void LocalPose::set(cysokl::u32 bone, const cyskalyr::Transform& t) {
     float* d = storage_.data();
     const cysokl::u32 s = stride_;
     d[bone] = t.rotation.x;
@@ -61,13 +61,13 @@ void LocalPose::set(cysokl::u32 bone, const Transform& t) {
     d[9 * s + bone] = t.scale.z;
 }
 
-Quat LocalPose::rotation(cysokl::u32 bone) const {
+cyskalyr::Quat LocalPose::rotation(cysokl::u32 bone) const {
     const float* d = storage_.data();
     const cysokl::u32 s = stride_;
     return {d[bone], d[s + bone], d[2 * s + bone], d[3 * s + bone]};
 }
 
-void LocalPose::setRotation(cysokl::u32 bone, Quat q) {
+void LocalPose::setRotation(cysokl::u32 bone, cyskalyr::Quat q) {
     float* d = storage_.data();
     const cysokl::u32 s = stride_;
     d[bone] = q.x;
@@ -76,13 +76,13 @@ void LocalPose::setRotation(cysokl::u32 bone, Quat q) {
     d[3 * s + bone] = q.w;
 }
 
-Vec3 LocalPose::translation(cysokl::u32 bone) const {
+cyskalyr::Vec3 LocalPose::translation(cysokl::u32 bone) const {
     const float* d = storage_.data();
     const cysokl::u32 s = stride_;
     return {d[4 * s + bone], d[5 * s + bone], d[6 * s + bone]};
 }
 
-void LocalPose::setTranslation(cysokl::u32 bone, Vec3 t) {
+void LocalPose::setTranslation(cysokl::u32 bone, cyskalyr::Vec3 t) {
     float* d = storage_.data();
     const cysokl::u32 s = stride_;
     d[4 * s + bone] = t.x;
@@ -174,42 +174,44 @@ void blendPosesWeighted(std::span<const LocalPose* const> poses, std::span<const
 
 void makeAdditive(const LocalPose& pose, const LocalPose& reference, LocalPose& out) {
     for (cysokl::u32 i = 0; i < out.boneCount(); ++i) {
-        const Transform p = pose.get(i);
-        const Transform r = reference.get(i);
-        Transform d;
-        d.rotation = normalize(conjugate(r.rotation) * p.rotation);
+        const cyskalyr::Transform p = pose.get(i);
+        const cyskalyr::Transform r = reference.get(i);
+        cyskalyr::Transform d;
+        d.rotation = cyskalyr::normalizeOr(conjugate(r.rotation) * p.rotation, cyskalyr::Quat::identity(), kEpsilon);
         d.translation = p.translation - r.translation;
-        d.scale = Vec3{p.scale.x / r.scale.x, p.scale.y / r.scale.y, p.scale.z / r.scale.z};
+        d.scale = cyskalyr::Vec3{p.scale.x / r.scale.x, p.scale.y / r.scale.y, p.scale.z / r.scale.z};
         out.set(i, d);
     }
 }
 
 void localToModel(const Skeleton& skeleton, const LocalPose& local, ModelPose& model, cysokl::u32 lod) {
     const cysokl::u32 n = skeleton.boneCount();
-    Mat3x4* m = model.data();
-    simd::activeKernels().poseToMatrices(local.data(), local.stride(), n, m);
+    cyskalyr::Mat3x4* m = model.data();
+    simd::activeKernels().poseToMatrices(local.data(), local.stride(), n, simd::matrixFloats(m));
     const auto parents = skeleton.parents();
     for (cysokl::u32 i = 0; i < n; ++i) {
         if (lod > 0 && skeleton.boneMaxLod(i) < lod) {
-            m[i] = toMat3x4(skeleton.bindLocal(i));
+            m[i] = skeleton.bindLocal(i).toMat3x4();
         }
         const cysokl::i16 p = parents[i];
         if (p >= 0) {
-            m[i] = mul(m[static_cast<cysokl::u32>(p)], m[i]);
+            m[i] = ((m[static_cast<cysokl::u32>(p)]) * m[i]);
         }
     }
 }
 
 void buildSkinPalette(const Skeleton& skeleton, const ModelPose& model, SkinPalette& palette) {
-    simd::activeKernels().multiplyMatrices(model.data(), skeleton.inverseBindModels().data(), palette.data(),
+    simd::activeKernels().multiplyMatrices(simd::matrixFloats(model.data()),
+                                           simd::matrixFloats(skeleton.inverseBindModels().data()),
+                                           simd::matrixFloats(palette.data()),
                                            skeleton.boneCount());
 }
 
 void modelToLocal(const Skeleton& skeleton, const ModelPose& model, LocalPose& local) {
     for (cysokl::u32 i = 0; i < skeleton.boneCount(); ++i) {
         const cysokl::i16 p = skeleton.parent(i);
-        const Mat3x4 rel = p < 0 ? model[i] : mul(inverseAffine(model[static_cast<cysokl::u32>(p)]), model[i]);
-        local.set(i, toTransform(rel));
+        const cyskalyr::Mat3x4 rel = p < 0 ? model[i] : ((affineInverseOrZero(model[static_cast<cysokl::u32>(p)])) * model[i]);
+        local.set(i, cyskalyr::decompose(rel).transform);
     }
 }
 

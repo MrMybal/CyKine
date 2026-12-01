@@ -50,7 +50,7 @@ public:
     const LocalPose& slotPose(cysokl::u32 slot) const { return slots_[slot].pose; }
     const ModelPose& slotModel(cysokl::u32 slot) const { return slots_[slot].model; }
     const SkinPalette& slotPalette(cysokl::u32 slot) const { return slots_[slot].palette; }
-    std::span<const DualQuat> slotDualQuats(cysokl::u32 slot) const { return slots_[slot].dq.span(); }
+    std::span<const cyskalyr::DualQuat> slotDualQuats(cysokl::u32 slot) const { return slots_[slot].dq.span(); }
     bool slotDemoting(cysokl::u32 slot) const { return slots_[slot].demoting; }
     cysokl::u32 activeRigCount() const { return activeRigs_; }
     cysokl::u32 pendingCount() const { return pendingCount_; }
@@ -67,7 +67,7 @@ private:
         LocalPose sampleB;
         ModelPose model;
         SkinPalette palette;
-        AlignedArray<DualQuat> dq;
+        AlignedArray<cyskalyr::DualQuat> dq;
         Inertializer inertializer;
         ClipSampler sampler;
         bool demoting = false;
@@ -94,7 +94,7 @@ private:
     std::vector<cysokl::u8> fresh_;
     cysokl::u32 pendingCount_ = 0;
     cysokl::u32 activeRigs_ = 0;
-    mutable AlignedArray<DualQuat> scratchDq_;
+    mutable AlignedArray<cyskalyr::DualQuat> scratchDq_;
     mutable ModelPose scratchModel_;
     LocalPose scratchPose_;
 };

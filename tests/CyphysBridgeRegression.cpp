@@ -6,7 +6,7 @@
 //  * PhysicalAnimationController running on Cyphys (finite, state machine sane).
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include <cysokl/types/Primitives.h>
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 #include <cstdio>
 #include <memory>
 #include <vector>
@@ -40,7 +40,7 @@ struct Scene {
     Skeleton skel = makeHumanoid();
     LocalPose pose;
     bridge::CyphysRigBridge rig;
-    Transform charWorld{};
+    cyskalyr::Transform charWorld{};
     explicit Scene(bool ground) {
         if (ground) {
             cyphys::BodyDesc g;
@@ -51,8 +51,8 @@ struct Scene {
         }
         (void)pose.create(skel);
         pose.setBind(skel);
-        pose.setRotation(kLUpperArm, quatFromAxisAngle({0, 0, 1}, -0.3f));
-        pose.setRotation(kRUpperArm, quatFromAxisAngle({0, 0, 1}, 0.3f));
+        pose.setRotation(kLUpperArm, cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, -0.3f));
+        pose.setRotation(kRUpperArm, cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, 0.3f));
         charWorld.translation = {0.0f, 0.02f, 0.0f};
     }
 };
@@ -71,9 +71,9 @@ void testCreation() {
     float worst = 0.0f, worstRot = 0.0f;
     for (cysokl::u32 b = 0; b < s.rig.bodyCount(); ++b) {
         const cysokl::u32 bone = s.rig.bodyBone(b);
-        const Transform expected = compose(s.charWorld, toTransform(model[bone]));
+        const cyskalyr::Transform expected = (s.charWorld * cyskalyr::decompose(model[bone]).transform);
         worst = std::max(worst, distance(bodies[b].position, expected.translation));
-        worstRot = std::max(worstRot, quatAngleBetween(bodies[b].rotation, expected.rotation));
+        worstRot = std::max(worstRot, cyskalyr::rotationAngle(bodies[b].rotation * cyskalyr::conjugate(expected.rotation)));
     }
     std::printf("  bodies vs pose: %.2g m / %.2g rad\n", worst, worstRot);
     CYK_CHECK(worst < 1.0e-4f && worstRot < 1.0e-3f);
@@ -92,11 +92,11 @@ void testKinematicAndDrives() {
         s.rig.writeDrives(drives);
         s.rig.setMotorsEnabled(pass == 0);
         // Pin the trunk: kinematic pelvis / spine / chest.
-        std::vector<Transform> targets(s.rig.bodyCount());
+        std::vector<cyskalyr::Transform> targets(s.rig.bodyCount());
         std::vector<PhysicsBodyState> bodies(s.rig.bodyCount());
         s.rig.readBodies(bodies);
         for (cysokl::u32 b = 0; b < s.rig.bodyCount(); ++b) {
-            targets[b] = Transform{bodies[b].rotation, bodies[b].position, {1, 1, 1}};
+            targets[b] = cyskalyr::Transform{bodies[b].position, bodies[b].rotation, {1, 1, 1}};
             const cysokl::u32 bone = s.rig.bodyBone(b);
             if (bone == kPelvis || bone == kSpine || bone == kChest || bone == kNeck || bone == kHead ||
                 bone == kLThigh || bone == kRThigh || bone == kLCalf || bone == kRCalf || bone == kLFoot ||
@@ -111,15 +111,15 @@ void testKinematicAndDrives() {
         s.rig.readBodies(bodies);
         float err = 0.0f;
         const cysokl::u32 arm = s.rig.bodyBone(5) == kLUpperArm ? 5u : 0u;
-        const Quat parentRot = bodies[2].rotation;  // chest
-        const Quat local = normalize(conjugate(parentRot) * bodies[arm].rotation);
-        err = quatAngleBetween(local, s.pose.rotation(kLUpperArm));
+        const cyskalyr::Quat parentRot = bodies[2].rotation;  // chest
+        const cyskalyr::Quat local = cyskalyr::normalizeOr(conjugate(parentRot) * bodies[arm].rotation, cyskalyr::Quat::identity(), kEpsilon);
+        err = cyskalyr::rotationAngle(local * cyskalyr::conjugate(s.pose.rotation(kLUpperArm)));
         (pass == 0 ? errDriven : errLimp) = err;
         // Kinematic pelvis stayed where it was asked.
         CYK_CHECK(distance(bodies[0].position, targets[0].translation) < 1.0e-3f);
         bool finite = true;
         for (const PhysicsBodyState& b : bodies) {
-            finite &= std::isfinite(b.position.x + b.position.y + b.position.z);
+            finite &= cyskalyr::isFinite(b.position.x + b.position.y + b.position.z);
         }
         CYK_CHECK(finite);
     }
@@ -169,13 +169,13 @@ void testController() {
     bool wasActive = false;
     for (int i = 0; i < 180; ++i) {
         if (i == 20) {
-            ctl.onHit(kChest, {0.0f, 0.0f, 40.0f}, Vec3{0.0f, 1.4f, 0.0f});
+            ctl.onHit(kChest, {0.0f, 0.0f, 40.0f}, cyskalyr::Vec3{0.0f, 1.4f, 0.0f});
         }
         ctl.update(kDt, s.pose, s.charWorld, displayed);
         s.rig.step(s.world, kDt, 4);
         wasActive |= ctl.transition().state() != RagdollState::Animated;
         for (const PhysicsBodyState& b : ctl.bodies()) {
-            finite &= std::isfinite(b.position.x + b.position.y + b.position.z);
+            finite &= cyskalyr::isFinite(b.position.x + b.position.y + b.position.z);
         }
     }
     std::printf("  final state %s, pelvis y = %.3f\n", toString(ctl.transition().state()), ctl.bodies()[0].position.y);

@@ -3,7 +3,7 @@
 #include "cykine/physical/RagdollTransition.h"
 
 #include <algorithm>
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 
 #include "cykine/rigging/IkSolvers.h"
 
@@ -81,33 +81,33 @@ void RagdollTransition::requestAnimated() {
 }
 
 void RagdollTransition::bodiesToLocal(std::span<const PhysicsBodyState> bodies, const LocalPose& animated,
-                                      const Transform& world, LocalPose& out) {
-    const Transform toModel = inverse(world);
+                                      const cyskalyr::Transform& world, LocalPose& out) {
+    const cyskalyr::Transform toModel = cyskalyr::inverse(world);
     const cysokl::u32 n = skeleton_->boneCount();
     for (cysokl::u32 i = 0; i < n; ++i) {
         const cysokl::i16 p = skeleton_->parent(i);
         const cysokl::i32 body = bodyOfBone_[i];
         if (body >= 0 && static_cast<cysokl::u32>(body) < bodies.size()) {
             const PhysicsBodyState& b = bodies[static_cast<cysokl::u32>(body)];
-            model_[i] = toMat3x4(compose(toModel, Transform{b.rotation, b.position, {1, 1, 1}}));
+            model_[i] = ((toModel * (cyskalyr::Transform{b.position, b.rotation, {1, 1, 1}}))).toMat3x4();
         } else {
-            const Mat3x4 l = toMat3x4(animated.get(i));
-            model_[i] = p < 0 ? l : mul(model_[static_cast<cysokl::u32>(p)], l);
+            const cyskalyr::Mat3x4 l = animated.get(i).toMat3x4();
+            model_[i] = p < 0 ? l : ((model_[static_cast<cysokl::u32>(p)]) * l);
         }
-        const Mat3x4 rel = p < 0 ? model_[i] : mul(inverseAffine(model_[static_cast<cysokl::u32>(p)]), model_[i]);
-        Transform t = toTransform(rel);
+        const cyskalyr::Mat3x4 rel = p < 0 ? model_[i] : ((affineInverseOrZero(model_[static_cast<cysokl::u32>(p)])) * model_[i]);
+        cyskalyr::Transform t = cyskalyr::decompose(rel).transform;
         t.scale = animated.get(i).scale;
         out.set(i, t);
     }
 }
 
 void RagdollTransition::beginGetUp(std::span<const PhysicsBodyState> bodies, const LocalPose& animated,
-                                   Transform& world) {
-    const Vec3 up = normalize(rotate(world.rotation, Vec3{0, 1, 0}));
+                                   cyskalyr::Transform& world) {
+    const cyskalyr::Vec3 up = cyskalyr::normalizeOr(rotate(world.rotation, cyskalyr::Vec3{0, 1, 0}), kNormalizeFallback, kEpsilon);
     const PhysicsBodyState& pelvis = bodies[static_cast<cysokl::u32>(bodyOfBone_[settings_.pelvis])];
     const PhysicsBodyState& chest = bodies[static_cast<cysokl::u32>(bodyOfBone_[settings_.chest])];
     const PhysicsBodyState& head = bodies[static_cast<cysokl::u32>(bodyOfBone_[settings_.head])];
-    const Vec3 chestFwd = rotate(chest.rotation, settings_.chestForwardLocal);
+    const cyskalyr::Vec3 chestFwd = rotate(chest.rotation, settings_.chestForwardLocal);
     side_ = dot(chestFwd, up) >= 0.0f ? GetUpSide::FaceUp : GetUpSide::FaceDown;
     const AnimClip* clip = side_ == GetUpSide::FaceUp ? faceUp_ : faceDown_;
     if (clip == nullptr) {
@@ -120,14 +120,14 @@ void RagdollTransition::beginGetUp(std::span<const PhysicsBodyState> bodies, con
     // Align the character root with the lying body: yaw from pelvis->head, position under the pelvis.
     sampler_.sample(*clip, 0.0f, clipPose_, true);
     localToModel(*skeleton_, clipPose_, model_);
-    const Vec3 clipPelvis = model_.position(settings_.pelvis);
-    const Vec3 clipHead = model_.position(settings_.head);
-    const Quat upRot = quatFromTo(Vec3{0, 1, 0}, up);
-    const Vec3 dirClip = rotate(upRot, normalize(projectOnPlane(clipHead - clipPelvis, {0, 1, 0}), {0, 0, 1}));
-    const Vec3 dirPhys = normalize(projectOnPlane(head.position - pelvis.position, up), dirClip);
-    Transform aligned;
-    aligned.rotation = normalize(quatFromTo(dirClip, dirPhys) * upRot);
-    const Vec3 clipPelvisGround = rotate(aligned.rotation, projectOnPlane(clipPelvis, {0, 1, 0}));
+    const cyskalyr::Vec3 clipPelvis = model_.position(settings_.pelvis);
+    const cyskalyr::Vec3 clipHead = model_.position(settings_.head);
+    const cyskalyr::Quat upRot = cyskalyr::Quat::fromTo(cyskalyr::Vec3{0, 1, 0}, up);
+    const cyskalyr::Vec3 dirClip = rotate(upRot, cyskalyr::normalizeOr(projectOnPlane(clipHead - clipPelvis, {0, 1, 0}), cyskalyr::Vec3{0, 0, 1}, kEpsilon));
+    const cyskalyr::Vec3 dirPhys = cyskalyr::normalizeOr(projectOnPlane(head.position - pelvis.position, up), dirClip, kEpsilon);
+    cyskalyr::Transform aligned;
+    aligned.rotation = cyskalyr::normalizeOr(cyskalyr::Quat::fromTo(dirClip, dirPhys) * upRot, cyskalyr::Quat::identity(), kEpsilon);
+    const cyskalyr::Vec3 clipPelvisGround = rotate(aligned.rotation, projectOnPlane(clipPelvis, {0, 1, 0}));
     aligned.translation = projectOnPlane(pelvis.position - clipPelvisGround, up) + up * dot(world.translation, up);
     world = aligned;
     // Seed the inertializer with the exact physical pose expressed in the new root frame.
@@ -141,7 +141,7 @@ void RagdollTransition::beginGetUp(std::span<const PhysicsBodyState> bodies, con
 }
 
 void RagdollTransition::update(float dt, std::span<const PhysicsBodyState> bodies, const LocalPose& animated,
-                               Transform& world, LocalPose& out) {
+                               cyskalyr::Transform& world, LocalPose& out) {
     getUpStarted_ = false;
     if (state_ != RagdollState::Animated && state_ != RagdollState::GettingUp) {
         bodiesToLocal(bodies, animated, world, physicsPose_);
@@ -236,7 +236,7 @@ Status PhysicalAnimationController::create(const Skeleton& skeleton, IPhysicsRig
     }
     bodies_.assign(bridge.bodyCount(), PhysicsBodyState{});
     drives_.assign(bridge.bodyCount(), JointDriveTarget{});
-    kinematic_.assign(bridge.bodyCount(), Transform{});
+    kinematic_.assign(bridge.bodyCount(), cyskalyr::Transform{});
     for (int i = 0; i < 2; ++i) {
         footBody_[i] = findBodyForBone(bridge, desc.legs[i].ankle);
     }
@@ -254,7 +254,7 @@ Status PhysicalAnimationController::create(const Skeleton& skeleton, IPhysicsRig
     return Status::Ok;
 }
 
-void PhysicalAnimationController::onHit(cysokl::u32 bone, Vec3 impulse, Vec3 worldPoint) {
+void PhysicalAnimationController::onHit(cysokl::u32 bone, cyskalyr::Vec3 impulse, cyskalyr::Vec3 worldPoint) {
     const cysokl::i32 body = findBodyForBone(*bridge_, bone);
     if (body >= 0) {
         transition_.requestActiveRagdoll();
@@ -281,21 +281,21 @@ void PhysicalAnimationController::applyModes(RagdollState state) {
     modesApplied_ = true;
 }
 
-void PhysicalAnimationController::update(float dt, const LocalPose& animated, Transform& world, LocalPose& displayed) {
+void PhysicalAnimationController::update(float dt, const LocalPose& animated, cyskalyr::Transform& world, LocalPose& displayed) {
     bridge_->readBodies(bodies_);
-    const Vec3 gravity = bridge_->gravity();
+    const cyskalyr::Vec3 gravity = bridge_->gravity();
     const float g = length(gravity);
-    const Vec3 up = g > 0.0f ? gravity * (-1.0f / g) : Vec3{0, 1, 0};
-    Vec3 comVel{};
-    const Vec3 com = computeCenterOfMass(bodies_, &comVel);
-    const Transform toModel = inverse(world);
+    const cyskalyr::Vec3 up = g > 0.0f ? gravity * (-1.0f / g) : cyskalyr::Vec3{0, 1, 0};
+    cyskalyr::Vec3 comVel{};
+    const cyskalyr::Vec3 com = computeCenterOfMass(bodies_, &comVel);
+    const cyskalyr::Transform toModel = cyskalyr::inverse(world);
 
     RagdollState state = transition_.state();
     // Balance + fall detection in active ragdoll.
     if (state == RagdollState::ActiveRagdoll && settings_.autoBalance) {
-        const Vec3 feet[2] = {bodies_[static_cast<cysokl::u32>(footBody_[0])].position,
+        const cyskalyr::Vec3 feet[2] = {bodies_[static_cast<cysokl::u32>(footBody_[0])].position,
                               bodies_[static_cast<cysokl::u32>(footBody_[1])].position};
-        const Quat rots[2] = {bodies_[static_cast<cysokl::u32>(footBody_[0])].rotation,
+        const cyskalyr::Quat rots[2] = {bodies_[static_cast<cysokl::u32>(footBody_[0])].rotation,
                               bodies_[static_cast<cysokl::u32>(footBody_[1])].rotation};
         const BalanceStatus& st = balance_.update(dt, com, comVel, gravity, feet, rots);
         const float comHeight = dot(com, up) - dot(st.polygon.origin, up);
@@ -306,7 +306,7 @@ void PhysicalAnimationController::update(float dt, const LocalPose& animated, Tr
     const ReflexOutput& reflex = reflexes_.update(dt, balance_.status(), up,
                                                   bodies_[static_cast<cysokl::u32>(shoulderBody_[0])].position,
                                                   bodies_[static_cast<cysokl::u32>(shoulderBody_[1])].position,
-                                                  rotate(world.rotation, Vec3{0, 0, 1}));
+                                                  rotate(world.rotation, cyskalyr::Vec3{0, 0, 1}));
 
     // Target pose = animation, re-rooted on the physical pelvis, + IK (steps / catch-fall) + head reflex.
     target_.copyFrom(animated);
@@ -322,34 +322,34 @@ void PhysicalAnimationController::update(float dt, const LocalPose& animated, Tr
         if (state == RagdollState::ActiveRagdoll && st.state != BalanceState::Falling) {
             // Wide recovery steps: lower the pelvis so the swing leg can reach the landing.
             if (st.steppingFoot >= 0) {
-                const Vec3 upModel = rotate(toModel.rotation, up);
+                const cyskalyr::Vec3 upModel = rotate(toModel.rotation, up);
                 const FootDesc& leg = desc_.legs[static_cast<cysokl::u32>(st.steppingFoot)];
-                const Vec3 hip = model_.position(leg.hip);
-                const Vec3 landing = transformPoint(toModel, st.stepLanding);
-                const float legLength = distance(translationOf(skeleton_->bindModel(leg.hip)), translationOf(skeleton_->bindModel(leg.knee))) +
-                                        distance(translationOf(skeleton_->bindModel(leg.knee)), translationOf(skeleton_->bindModel(leg.ankle)));
+                const cyskalyr::Vec3 hip = model_.position(leg.hip);
+                const cyskalyr::Vec3 landing = transformPoint(toModel, st.stepLanding);
+                const float legLength = distance((skeleton_->bindModel(leg.hip)).translation(), (skeleton_->bindModel(leg.knee)).translation()) +
+                                        distance((skeleton_->bindModel(leg.knee)).translation(), (skeleton_->bindModel(leg.ankle)).translation());
                 const float lateral = length(projectOnPlane(landing - hip, upModel));
                 const float reach = 0.97f * legLength;
-                const float need = std::sqrt(std::max(reach * reach - lateral * lateral, 0.09f));
-                const float drop = clamp(dot(hip - landing, upModel) - need, 0.0f, settings_.maxPelvisDrop);
+                const float need = cyskalyr::sqrt(std::max(reach * reach - lateral * lateral, 0.09f));
+                const float drop = cyskalyr::clamp(dot(hip - landing, upModel) - need, 0.0f, settings_.maxPelvisDrop);
                 if (drop > 0.0f) {
                     setModelPosition(*skeleton_, target_, model_, desc_.pelvis, model_.position(desc_.pelvis) - upModel * drop);
                 }
             }
             for (cysokl::u32 f = 0; f < 2; ++f) {
-                const Vec3 goal = static_cast<cysokl::i32>(f) == st.steppingFoot ? st.swingTarget : balance_.plantedFoot(f);
+                const cyskalyr::Vec3 goal = static_cast<cysokl::i32>(f) == st.steppingFoot ? st.swingTarget : balance_.plantedFoot(f);
                 TwoBoneIkSettings ik;
                 ik.target = transformPoint(toModel, goal);
                 const FootDesc& leg = desc_.legs[f];
-                const Vec3 knee = model_.position(leg.knee);
+                const cyskalyr::Vec3 knee = model_.position(leg.knee);
                 ik.usePole = true;
-                ik.pole = knee + rotate(toModel.rotation, rotate(world.rotation, Vec3{0, 0, 1})) * 0.5f;
+                ik.pole = knee + rotate(toModel.rotation, rotate(world.rotation, cyskalyr::Vec3{0, 0, 1})) * 0.5f;
                 (void)solveTwoBoneIk(*skeleton_, target_, model_, leg.hip, leg.knee, leg.ankle, ik);
             }
         }
         if (reflex.catchFall) {
             const cysokl::u32* arms[2] = {desc_.leftArm, desc_.rightArm};
-            const Vec3 goals[2] = {reflex.leftHandTarget, reflex.rightHandTarget};
+            const cyskalyr::Vec3 goals[2] = {reflex.leftHandTarget, reflex.rightHandTarget};
             for (cysokl::u32 a = 0; a < 2; ++a) {
                 TwoBoneIkSettings ik;
                 ik.target = transformPoint(toModel, goals[a]);
@@ -357,7 +357,7 @@ void PhysicalAnimationController::update(float dt, const LocalPose& animated, Tr
             }
         }
         if (reflex.headProtect) {
-            target_.setRotation(desc_.head, normalize(target_.rotation(desc_.head) * reflex.headOffset));
+            target_.setRotation(desc_.head, cyskalyr::normalizeOr(target_.rotation(desc_.head) * reflex.headOffset, cyskalyr::Quat::identity(), kEpsilon));
         }
     }
 
@@ -368,9 +368,9 @@ void PhysicalAnimationController::update(float dt, const LocalPose& animated, Tr
     if (previousTargetValid_ && dt > 0.0f) {
         for (cysokl::u32 b = 0; b < bridge_->bodyCount(); ++b) {
             const cysokl::u32 bone = bridge_->bodyBone(b);
-            const Quat q0 = previousTarget_.rotation(bone);
-            const Quat q1 = alignHemisphere(target_.rotation(bone), q0);
-            drives_[b].targetAngularVelocity = quatToScaledAxis(normalize(q1 * conjugate(q0))) * (1.0f / dt);
+            const cyskalyr::Quat q0 = previousTarget_.rotation(bone);
+            const cyskalyr::Quat q1 = alignHemisphere(target_.rotation(bone), q0);
+            drives_[b].targetAngularVelocity = cyskalyr::rotationVector(cyskalyr::normalizeOr(q1 * conjugate(q0), cyskalyr::Quat::identity(), kEpsilon)) * (1.0f / dt);
         }
     }
     previousTarget_.copyFrom(target_);
@@ -384,8 +384,8 @@ void PhysicalAnimationController::update(float dt, const LocalPose& animated, Tr
         // Kinematic bodies follow the displayed pose.
         localToModel(*skeleton_, displayed, model_);
         for (cysokl::u32 b = 0; b < bridge_->bodyCount(); ++b) {
-            const Transform m = toTransform(model_[bridge_->bodyBone(b)]);
-            kinematic_[b] = compose(world, Transform{m.rotation, m.translation, {1, 1, 1}});
+            const cyskalyr::Transform m = cyskalyr::decompose(model_[bridge_->bodyBone(b)]).transform;
+            kinematic_[b] = (world * (cyskalyr::Transform{m.translation, m.rotation, {1, 1, 1}}));
         }
         bridge_->setKinematicTargets(kinematic_, dt);
     }

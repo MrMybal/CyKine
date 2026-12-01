@@ -3,7 +3,7 @@
 #include "cykine/graph/AnimGraph.h"
 
 #include <algorithm>
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 
 namespace cykine {
 
@@ -254,9 +254,9 @@ Status AnimGraphInstance::create(const AnimGraphDesc& desc, const Skeleton& skel
     return Status::Ok;
 }
 
-void AnimGraphInstance::accumulateRootMotion(const Transform& delta, float weight) {
+void AnimGraphInstance::accumulateRootMotion(const cyskalyr::Transform& delta, float weight) {
     rootMotion_.translation += delta.translation * weight;
-    const Quat q = delta.rotation.w < 0.0f ? negate(delta.rotation) : delta.rotation;
+    const cyskalyr::Quat q = delta.rotation.w < 0.0f ? (-delta.rotation) : delta.rotation;
     rootRotationAcc_ = {rootRotationAcc_.x + q.x * weight, rootRotationAcc_.y + q.y * weight,
                         rootRotationAcc_.z + q.z * weight, rootRotationAcc_.w + q.w * weight};
     rootWeightAcc_ += weight;
@@ -335,14 +335,14 @@ void AnimGraphInstance::updateNode(cysokl::u32 node, float weight, float dt, boo
             s.wrapped = false;
             if (d.loop && dur > 0.0f) {
                 if (t >= dur) {
-                    t = std::fmod(t, dur);
+                    t = cyskalyr::fmod(t, dur);
                     s.wrapped = true;
                 } else if (t < 0.0f) {
-                    t = dur + std::fmod(t, dur);
+                    t = dur + cyskalyr::fmod(t, dur);
                     s.wrapped = true;
                 }
             } else {
-                t = clamp(t, 0.0f, dur);
+                t = cyskalyr::clamp(t, 0.0f, dur);
             }
             s.time = t;
             finishClip(node, clip, weight, rootMotion);
@@ -383,7 +383,7 @@ void AnimGraphInstance::updateNode(cysokl::u32 node, float weight, float dt, boo
             const float prevPhase = s.phase;
             float p = s.phase + dt * d.playRate / duration;
             s.wrapped = p >= 1.0f || p < 0.0f;
-            p = p - std::floor(p);
+            p = p - cyskalyr::floor(p);
             s.phase = p;
             s.time = p * duration;
             for (cysokl::u32 i = 0; i < s.blendCount; ++i) {
@@ -399,7 +399,7 @@ void AnimGraphInstance::updateNode(cysokl::u32 node, float weight, float dt, boo
             return;
         }
         case NodeType::Blend2: {
-            const float alpha = saturate(paramOr(d.param, d.constantWeight));
+            const float alpha = cyskalyr::saturate(paramOr(d.param, d.constantWeight));
             s.phase = alpha;
             updateNode(d.inputA, weight * (1.0f - alpha), dt, rootMotion);
             updateNode(d.inputB, weight * alpha, dt, rootMotion);
@@ -407,7 +407,7 @@ void AnimGraphInstance::updateNode(cysokl::u32 node, float weight, float dt, boo
         }
         case NodeType::Layered:
         case NodeType::Additive: {
-            s.phase = saturate(paramOr(d.param, d.constantWeight));
+            s.phase = cyskalyr::saturate(paramOr(d.param, d.constantWeight));
             updateNode(d.inputA, weight, dt, rootMotion);
             updateNode(d.inputB, s.phase > 0.0f ? weight : 0.0f, dt, false);
             return;
@@ -436,8 +436,8 @@ void AnimGraphInstance::updateNode(cysokl::u32 node, float weight, float dt, boo
 void AnimGraphInstance::update(float dt) {
     lastDt_ = dt > 0.0f ? dt : lastDt_;
     notifies_.clear();
-    rootMotion_ = Transform{};
-    rootRotationAcc_ = Quat{0, 0, 0, 0};
+    rootMotion_ = cyskalyr::Transform{};
+    rootRotationAcc_ = cyskalyr::Quat{0, 0, 0, 0};
     rootWeightAcc_ = 0.0f;
     syncedCount_ = 0;
     for (NodeState& s : nodes_) {
@@ -481,7 +481,7 @@ void AnimGraphInstance::update(float dt) {
         }
     }
     if (rootWeightAcc_ > 0.0f) {
-        rootMotion_.rotation = normalize(rootRotationAcc_);
+        rootMotion_.rotation = cyskalyr::normalizeOr(rootRotationAcc_, cyskalyr::Quat::identity(), kEpsilon);
     }
 }
 

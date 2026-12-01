@@ -2,7 +2,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/graph/Blending.h"
 
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 
 namespace cykine {
 
@@ -41,7 +41,7 @@ bool markerPhase(std::span<const SyncMarkerDesc> markers, float duration, float 
         end += duration;
     }
     segment = k;
-    fraction = clamp((t - start) / (end - start), 0.0f, 1.0f);
+    fraction = cyskalyr::clamp((t - start) / (end - start), 0.0f, 1.0f);
     return true;
 }
 
@@ -103,7 +103,7 @@ void SyncGroup::advance(float dt, float rate) {
     // Single phase accumulator (drift free).
     float p = phase_ + (dt * rate) / groupDuration_;
     const bool wrapped = p >= 1.0f || p < 0.0f;
-    p = p - std::floor(p);
+    p = p - cyskalyr::floor(p);
     phase_ = p;
     const float leaderTime = p * lead.duration;
     for (cysokl::u32 i = 0; i < count_; ++i) {

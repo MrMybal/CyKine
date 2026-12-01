@@ -9,7 +9,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include <cysokl/types/Primitives.h>
 #include <algorithm>
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -43,16 +43,16 @@ SkinnedMesh makeMesh(const Skeleton& skel) {
         }
         const cysokl::u32 P = static_cast<cysokl::u32>(parent);
         const cysokl::i16 gp = skel.parent(P);
-        const Vec3 p0 = translationOf(skel.bindModel(P));
-        const Vec3 p1 = translationOf(skel.bindModel(b));
-        const Vec3 axis = normalize(p1 - p0);
-        const Vec3 u = anyOrthogonal(axis);
-        const Vec3 v = cross(axis, u);
+        const cyskalyr::Vec3 p0 = skel.bindModel(P).translation();
+        const cyskalyr::Vec3 p1 = skel.bindModel(b).translation();
+        const cyskalyr::Vec3 axis = cyskalyr::normalizeOr(p1 - p0, kNormalizeFallback, kEpsilon);
+        const cyskalyr::Vec3 u = cyskalyr::normalizeOr(cyskalyr::anyPerpendicular(axis), cyskalyr::Vec3{1.0f, 0.0f, 0.0f}, kEpsilon);
+        const cyskalyr::Vec3 v = cross(axis, u);
         for (const float t : {0.15f, 0.5f, 0.85f}) {
             for (int k = 0; k < 8; ++k) {
                 const float a = kTwoPi * static_cast<float>(k) / 8.0f;
-                const Vec3 n = u * std::cos(a) + v * std::sin(a);
-                m.positions.push_back(lerp(p0, p1, t) + n * 0.05f);
+                const cyskalyr::Vec3 n = u * cyskalyr::cos(a) + v * cyskalyr::sin(a);
+                m.positions.push_back(cyskalyr::lerp(p0, p1, t) + n * 0.05f);
                 m.normals.push_back(n);
                 float wP = 1.0f, wC = 0.0f, wG = 0.0f;
                 if (t > 0.5f) {
@@ -81,8 +81,8 @@ struct World {
     ClipSampler sampler;
     LocalPose a, b;
     ModelPose model;
-    std::vector<DualQuat> dq;
-    std::vector<Vec3> pos, nrm;
+    std::vector<cyskalyr::DualQuat> dq;
+    std::vector<cyskalyr::Vec3> pos, nrm;
 
     void init() {
         LocomotionParams idle;
@@ -116,7 +116,7 @@ struct World {
     }
 
     /// CPU skeleton evaluation of a driver (local-space blend, FK, skinning DQs).
-    void cpuPalette(const gpu::GpuAnimDriver& d, std::vector<DualQuat>& out) {
+    void cpuPalette(const gpu::GpuAnimDriver& d, std::vector<cyskalyr::DualQuat>& out) {
         sampler.sample(clips[d.clipA], d.timeA * clips[d.clipA].duration(), a, true);
         if (d.blendAlpha > 0.0f) {
             sampler.sample(clips[d.clipB], d.timeB * clips[d.clipB].duration(), b, true);
@@ -126,34 +126,34 @@ struct World {
         out.resize(skel.boneCount());
         buildDualQuatPalette(model.span(), skel.inverseBindModels(), out);
     }
-    std::vector<Vec3> skinWith(const std::vector<DualQuat>& palette) {
-        std::vector<Vec3> p(mesh.vertexCount()), n(mesh.vertexCount());
+    std::vector<cyskalyr::Vec3> skinWith(const std::vector<cyskalyr::DualQuat>& palette) {
+        std::vector<cyskalyr::Vec3> p(mesh.vertexCount()), n(mesh.vertexCount());
         skinDualQuat(mesh, palette, p, n);
         return p;
     }
-    std::vector<Vec3> batVertices(const gpu::GpuAnimDriver& d) {
-        std::vector<DualQuat> palette(skel.boneCount());
+    std::vector<cyskalyr::Vec3> batVertices(const gpu::GpuAnimDriver& d) {
+        std::vector<cyskalyr::DualQuat> palette(skel.boneCount());
         bat.evaluatePalette(d, palette);
         return skinWith(palette);
     }
-    std::vector<Vec3> vatVertices(const gpu::GpuAnimDriver& d) {
-        std::vector<Vec3> p(mesh.vertexCount()), n(mesh.vertexCount());
+    std::vector<cyskalyr::Vec3> vatVertices(const gpu::GpuAnimDriver& d) {
+        std::vector<cyskalyr::Vec3> p(mesh.vertexCount()), n(mesh.vertexCount());
         vat.evaluateVertices(d, mesh.positions, p, n);
         return p;
     }
-    std::vector<Vec3> jointsOf(const std::vector<DualQuat>& palette) {
-        std::vector<Vec3> j(skel.boneCount());
+    std::vector<cyskalyr::Vec3> jointsOf(const std::vector<cyskalyr::DualQuat>& palette) {
+        std::vector<cyskalyr::Vec3> j(skel.boneCount());
         for (cysokl::u32 i = 0; i < skel.boneCount(); ++i) {
-            Quat r;
-            Vec3 t;
+            cyskalyr::Quat r;
+            cyskalyr::Vec3 t;
             fromDualQuat(palette[i], r, t);
-            j[i] = rotate(r, translationOf(skel.bindModel(i))) + t;
+            j[i] = rotate(r, skel.bindModel(i).translation()) + t;
         }
         return j;
     }
 };
 
-float maxDistance(const std::vector<Vec3>& x, const std::vector<Vec3>& y) {
+float maxDistance(const std::vector<cyskalyr::Vec3>& x, const std::vector<cyskalyr::Vec3>& y) {
     float m = 0.0f;
     for (cysokl::usize i = 0; i < x.size() && i < y.size(); ++i) {
         m = std::max(m, distance(x[i], y[i]));
@@ -220,7 +220,7 @@ void testBake(World& w) {
 void testCpuBatParity(World& w) {
     CYK_SECTION("parity: CPU skeleton pose == GPU BAT reference decode");
     float keyErr = 0.0f, midErr = 0.0f, fadeErr = 0.0f, keyVert = 0.0f;
-    std::vector<DualQuat> cpu, gpuPal(w.skel.boneCount());
+    std::vector<cyskalyr::DualQuat> cpu, gpuPal(w.skel.boneCount());
     for (cysokl::u32 c = 0; c < 3; ++c) {
         const gpu::GpuAtlasClip& ac = w.bat.clip(c);
         for (cysokl::u32 f = 0; f < ac.frameCount; ++f) {
@@ -290,7 +290,7 @@ void testVatBatParity(World& w) {
 
 /// What the renderer shows: GPU tiers follow the *driver* tier bits (a VAT agent
 /// crossfading is rendered by the BAT path), CPU tiers the promoter slot palette.
-std::vector<Vec3> displayed(World& w, const AnimTierManager& mgr, const OnDemandPromoter& prom, cysokl::u32 agent) {
+std::vector<cyskalyr::Vec3> displayed(World& w, const AnimTierManager& mgr, const OnDemandPromoter& prom, cysokl::u32 agent) {
     const AnimTier t = mgr.tier(agent);
     const gpu::GpuAnimDriver& d = mgr.driver(agent);
     const cysokl::u32 gpuTier = d.flags & gpu::kDriverTierMask;
@@ -299,7 +299,7 @@ std::vector<Vec3> displayed(World& w, const AnimTierManager& mgr, const OnDemand
     }
     const cysokl::i32 slot = prom.slotOf(agent);
     const auto dqs = prom.slotDualQuats(static_cast<cysokl::u32>(slot));
-    return w.skinWith(std::vector<DualQuat>(dqs.begin(), dqs.end()));
+    return w.skinWith(std::vector<cyskalyr::DualQuat>(dqs.begin(), dqs.end()));
 }
 
 void testPromotion(World& w) {
@@ -325,7 +325,7 @@ void testPromotion(World& w) {
         CYK_CHECK(mgr.addAgent(crowd) >= 0);
     }
     const cysokl::u32 agent = static_cast<cysokl::u32>(hero);
-    const Vec3 cam{0, 0, 0};
+    const cyskalyr::Vec3 cam{0, 0, 0};
     auto frame = [&]() {
         mgr.updateTiers(kDt, cam);
         prom.update(kDt);
@@ -341,7 +341,7 @@ void testPromotion(World& w) {
 
     // 1) GpuVat -> GpuBat (same frame, same driver).
     mgr.updateTiers(kDt, cam);
-    std::vector<Vec3> before = displayed(w, mgr, prom, agent);
+    std::vector<cyskalyr::Vec3> before = displayed(w, mgr, prom, agent);
     CYK_CHECK(prom.requestPromote(agent, AnimTier::GpuBat));
     prom.update(kDt);
     CYK_CHECK(mgr.tier(agent) == AnimTier::GpuBat);
@@ -355,21 +355,21 @@ void testPromotion(World& w) {
     CYK_CHECK(prom.requestPromote(agent, AnimTier::FullPhysicalRig));
     prom.update(kDt);
     CYK_CHECK(mgr.tier(agent) == AnimTier::FullPhysicalRig && prom.slotOf(agent) >= 0);
-    std::vector<Vec3> prev = displayed(w, mgr, prom, agent);
+    std::vector<cyskalyr::Vec3> prev = displayed(w, mgr, prom, agent);
     const float jumpBatCpu = maxDistance(before, prev);
     // 3) Smooth convergence toward the CPU evaluation (no pop): per-frame motion stays bounded.
     float maxStep = 0.0f, maxNatural = 0.0f;
-    std::vector<Vec3> prevBat = w.batVertices(mgr.driver(agent));
+    std::vector<cyskalyr::Vec3> prevBat = w.batVertices(mgr.driver(agent));
     for (int i = 0; i < 40; ++i) {
         frame();
-        const std::vector<Vec3> cur = displayed(w, mgr, prom, agent);
-        const std::vector<Vec3> bat = w.batVertices(mgr.driver(agent));
+        const std::vector<cyskalyr::Vec3> cur = displayed(w, mgr, prom, agent);
+        const std::vector<cyskalyr::Vec3> bat = w.batVertices(mgr.driver(agent));
         maxStep = std::max(maxStep, maxDistance(cur, prev));
         maxNatural = std::max(maxNatural, maxDistance(bat, prevBat));
         prev = cur;
         prevBat = bat;
     }
-    std::vector<DualQuat> cpu;
+    std::vector<cyskalyr::DualQuat> cpu;
     w.cpuPalette(mgr.driver(agent), cpu);
     const float converged = maxDistance(prev, w.skinWith(cpu));
     // 4) Demotion FullPhysicalRig -> GpuBat -> GpuVat.
@@ -378,7 +378,7 @@ void testPromotion(World& w) {
     for (int i = 0; i < 60 && mgr.tier(agent) != AnimTier::GpuBat; ++i) {
         mgr.updateTiers(kDt, cam);
         prom.update(kDt);
-        const std::vector<Vec3> cur = displayed(w, mgr, prom, agent);
+        const std::vector<cyskalyr::Vec3> cur = displayed(w, mgr, prom, agent);
         if (mgr.tier(agent) == AnimTier::GpuBat) {
             // Frame of the switch: the GPU now displays; compare with the converged CPU pose.
             jumpCpuBat = maxDistance(prev, cur) - maxNatural;

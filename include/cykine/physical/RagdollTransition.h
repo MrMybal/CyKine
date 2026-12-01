@@ -29,7 +29,7 @@ struct RagdollTransitionSettings {
     cysokl::u32 pelvis = 0;
     cysokl::u32 chest = 0;
     cysokl::u32 head = 0;
-    Vec3 chestForwardLocal{0, 0, 1};  // chest axis pointing out of the torso front (local)
+    cyskalyr::Vec3 chestForwardLocal{0, 0, 1};  // chest axis pointing out of the torso front (local)
     float activeBlendIn = 0.15f;      // physics weight ramp (Animated -> Active)
     float limpBlend = 0.25f;          // stiffness ramp to zero (Active -> Full ragdoll)
     float restVelocity = 0.2f;        // m/s: every body slower than this...
@@ -51,7 +51,7 @@ public:
     /// bodies: current physics states (world). animated: animation pose.
     /// characterWorld is re-aligned on the pelvis when a get-up starts. Zero allocation.
     void update(float dt, std::span<const PhysicsBodyState> bodies, const LocalPose& animated,
-                Transform& characterWorld, LocalPose& out);
+                cyskalyr::Transform& characterWorld, LocalPose& out);
 
     RagdollState state() const { return state_; }
     GetUpSide getUpSide() const { return side_; }
@@ -61,10 +61,10 @@ public:
     const LocalPose& physicsPose() const { return physicsPose_; }
     /// Physics pose (bodies) expressed in `characterWorld` space.
     void bodiesToLocal(std::span<const PhysicsBodyState> bodies, const LocalPose& animated,
-                       const Transform& characterWorld, LocalPose& out);
+                       const cyskalyr::Transform& characterWorld, LocalPose& out);
 
 private:
-    void beginGetUp(std::span<const PhysicsBodyState> bodies, const LocalPose& animated, Transform& characterWorld);
+    void beginGetUp(std::span<const PhysicsBodyState> bodies, const LocalPose& animated, cyskalyr::Transform& characterWorld);
 
     const Skeleton* skeleton_ = nullptr;
     RagdollTransitionSettings settings_{};
@@ -117,12 +117,12 @@ public:
 
     /// Applies an impulse through the bridge, triggers the localized hit
     /// reaction and switches to active ragdoll.
-    void onHit(cysokl::u32 bone, Vec3 impulse, Vec3 worldPoint);
+    void onHit(cysokl::u32 bone, cyskalyr::Vec3 impulse, cyskalyr::Vec3 worldPoint);
     void goLimp() { transition_.requestFullRagdoll(); }
     void recover() { transition_.requestAnimated(); }
 
     /// One control step (call before stepping the physics world). Zero allocation.
-    void update(float dt, const LocalPose& animated, Transform& characterWorld, LocalPose& displayed);
+    void update(float dt, const LocalPose& animated, cyskalyr::Transform& characterWorld, LocalPose& displayed);
 
     RagdollTransition& transition() { return transition_; }
     const BalanceController& balance() const { return balance_; }
@@ -147,7 +147,7 @@ private:
     RagdollTransition transition_;
     std::vector<PhysicsBodyState> bodies_;
     std::vector<JointDriveTarget> drives_;
-    std::vector<Transform> kinematic_;
+    std::vector<cyskalyr::Transform> kinematic_;
     cysokl::i32 footBody_[2] = {-1, -1};
     cysokl::i32 shoulderBody_[2] = {-1, -1};
     LocalPose target_;

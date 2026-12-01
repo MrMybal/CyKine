@@ -96,7 +96,7 @@ public:
 
     std::span<const NotifyEvent> notifies() const { return notifies_.events(); }
     /// Root motion accumulated by the last update (character space).
-    const Transform& rootMotionDelta() const { return rootMotion_; }
+    const cyskalyr::Transform& rootMotionDelta() const { return rootMotion_; }
     const StateMachineInstance& stateMachine(cysokl::u32 index) const { return machines_[index]; }
     cysokl::u32 currentState(cysokl::u32 smIndex) const { return machines_[smIndex].currentState(); }
     bool inertializing() const { return inertializer_.active() || pendingInertialization_; }
@@ -125,7 +125,7 @@ private:
     float paramOr(cysokl::u32 param, float fallback) const {
         return param < params_.size() ? params_.get(param) : fallback;
     }
-    void accumulateRootMotion(const Transform& delta, float weight);
+    void accumulateRootMotion(const cyskalyr::Transform& delta, float weight);
 
     const AnimGraphDesc* desc_ = nullptr;
     const Skeleton* skeleton_ = nullptr;
@@ -147,8 +147,8 @@ private:
     bool pendingInertialization_ = false;
     float pendingDuration_ = 0.0f;
     float lastDt_ = 1.0f / 60.0f;
-    Transform rootMotion_{};
-    Quat rootRotationAcc_{0, 0, 0, 0};
+    cyskalyr::Transform rootMotion_{};
+    cyskalyr::Quat rootRotationAcc_{0, 0, 0, 0};
     float rootWeightAcc_ = 0.0f;
 };
 

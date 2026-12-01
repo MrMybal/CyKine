@@ -36,12 +36,12 @@ public:
     float* stream(SoaStream s) { return storage_.data() + static_cast<cysokl::u32>(s) * stride_; }
     const float* stream(SoaStream s) const { return storage_.data() + static_cast<cysokl::u32>(s) * stride_; }
 
-    Transform get(cysokl::u32 bone) const;
-    void set(cysokl::u32 bone, const Transform& t);
-    Quat rotation(cysokl::u32 bone) const;
-    void setRotation(cysokl::u32 bone, Quat q);
-    Vec3 translation(cysokl::u32 bone) const;
-    void setTranslation(cysokl::u32 bone, Vec3 t);
+    cyskalyr::Transform get(cysokl::u32 bone) const;
+    void set(cysokl::u32 bone, const cyskalyr::Transform& t);
+    cyskalyr::Quat rotation(cysokl::u32 bone) const;
+    void setRotation(cysokl::u32 bone, cyskalyr::Quat q);
+    cyskalyr::Vec3 translation(cysokl::u32 bone) const;
+    void setTranslation(cysokl::u32 bone, cyskalyr::Vec3 t);
 
     void setIdentity();
     void setBind(const Skeleton& skeleton);
@@ -65,15 +65,15 @@ public:
     Status create(cysokl::u32 boneCount) { return matrices_.resize(boneCount) ? Status::Ok : Status::OutOfMemory; }
     Status create(const Skeleton& s) { return create(s.boneCount()); }
     cysokl::u32 boneCount() const { return static_cast<cysokl::u32>(matrices_.size()); }
-    Mat3x4& operator[](cysokl::u32 i) { return matrices_[i]; }
-    const Mat3x4& operator[](cysokl::u32 i) const { return matrices_[i]; }
-    Mat3x4* data() { return matrices_.data(); }
-    const Mat3x4* data() const { return matrices_.data(); }
-    std::span<const Mat3x4> span() const { return matrices_.span(); }
-    Vec3 position(cysokl::u32 i) const { return translationOf(matrices_[i]); }
+    cyskalyr::Mat3x4& operator[](cysokl::u32 i) { return matrices_[i]; }
+    const cyskalyr::Mat3x4& operator[](cysokl::u32 i) const { return matrices_[i]; }
+    cyskalyr::Mat3x4* data() { return matrices_.data(); }
+    const cyskalyr::Mat3x4* data() const { return matrices_.data(); }
+    std::span<const cyskalyr::Mat3x4> span() const { return matrices_.span(); }
+    cyskalyr::Vec3 position(cysokl::u32 i) const { return matrices_[i].translation(); }
 
 private:
-    AlignedArray<Mat3x4> matrices_;
+    AlignedArray<cyskalyr::Mat3x4> matrices_;
 };
 
 /// Skinning matrices (model * inverseBind) ready for upload as GpuMat3x4[].
@@ -82,15 +82,15 @@ public:
     Status create(cysokl::u32 boneCount) { return matrices_.resize(boneCount) ? Status::Ok : Status::OutOfMemory; }
     Status create(const Skeleton& s) { return create(s.boneCount()); }
     cysokl::u32 boneCount() const { return static_cast<cysokl::u32>(matrices_.size()); }
-    Mat3x4& operator[](cysokl::u32 i) { return matrices_[i]; }
-    const Mat3x4& operator[](cysokl::u32 i) const { return matrices_[i]; }
-    Mat3x4* data() { return matrices_.data(); }
-    const Mat3x4* data() const { return matrices_.data(); }
+    cyskalyr::Mat3x4& operator[](cysokl::u32 i) { return matrices_[i]; }
+    const cyskalyr::Mat3x4& operator[](cysokl::u32 i) const { return matrices_[i]; }
+    cyskalyr::Mat3x4* data() { return matrices_.data(); }
+    const cyskalyr::Mat3x4* data() const { return matrices_.data(); }
     /// Byte-compatible view for GPU upload.
     const gpu::GpuMat3x4* gpuData() const { return reinterpret_cast<const gpu::GpuMat3x4*>(matrices_.data()); }
 
 private:
-    AlignedArray<Mat3x4> matrices_;
+    AlignedArray<cyskalyr::Mat3x4> matrices_;
 };
 
 /// Morph target / FACS weights.

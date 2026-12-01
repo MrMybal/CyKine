@@ -41,20 +41,20 @@ inline constexpr cysokl::u32 kMaxHitBones = 48;
 struct ReflexOutput {
     const float* stiffnessScale = nullptr;  // per bone multiplier
     bool catchFall = false;
-    Vec3 leftHandTarget{};   // world
-    Vec3 rightHandTarget{};  // world
+    cyskalyr::Vec3 leftHandTarget{};   // world
+    cyskalyr::Vec3 rightHandTarget{};  // world
     bool headProtect = false;
-    Quat headOffset{};       // extra local rotation of the head target
+    cyskalyr::Quat headOffset{};       // extra local rotation of the head target
 };
 
 class ReflexBehaviors {
 public:
     Status create(const Skeleton& skeleton, const ReflexBones& bones, const ReflexSettings& settings = {});
     /// Localized hit reaction (zero allocation).
-    void onHit(cysokl::u32 bone, Vec3 impulse);
+    void onHit(cysokl::u32 bone, cyskalyr::Vec3 impulse);
     /// up: world up (-gravity). shoulders: current world positions. Zero allocation.
-    const ReflexOutput& update(float dt, const BalanceStatus& balance, Vec3 up, Vec3 leftShoulderWorld,
-                               Vec3 rightShoulderWorld, Vec3 forwardWorld);
+    const ReflexOutput& update(float dt, const BalanceStatus& balance, cyskalyr::Vec3 up, cyskalyr::Vec3 leftShoulderWorld,
+                               cyskalyr::Vec3 rightShoulderWorld, cyskalyr::Vec3 forwardWorld);
     const ReflexOutput& output() const { return output_; }
     float stiffnessScale(cysokl::u32 bone) const { return scale_[bone]; }
 

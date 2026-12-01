@@ -3,7 +3,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #pragma once
 
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 #include <cysokl/types/Primitives.h>
 #include <string>
 #include <vector>
@@ -49,7 +49,7 @@ enum HumanBone : cysokl::u32 {
 /// Y-up, +Z forward humanoid of `height` meters (1.80 m reference proportions).
 inline std::vector<BoneDesc> humanoidDescs(float height = 1.80f) {
     const float s = height / 1.80f;
-    auto bone = [&](const char* name, cysokl::i32 parent, Vec3 t, cysokl::u8 lod = 7) {
+    auto bone = [&](const char* name, cysokl::i32 parent, cyskalyr::Vec3 t, cysokl::u8 lod = 7) {
         BoneDesc d;
         d.name = name;
         d.parent = parent;
@@ -97,7 +97,7 @@ struct LocomotionParams {
     std::string name = "walk";
     float duration = 2.0f;       // one full cycle (two steps)
     float sampleRate = 30.0f;
-    Vec3 velocity{0, 0, 1.4f};   // root velocity (m/s) in character space
+    cyskalyr::Vec3 velocity{0, 0, 1.4f};   // root velocity (m/s) in character space
     float stride = 0.5f;         // thigh swing amplitude (rad)
     float bounce = 0.03f;        // pelvis vertical bob (m)
     float armSwing = 0.3f;
@@ -112,15 +112,15 @@ inline RawAnimClip makeLocomotionClip(const Skeleton& skeleton, const Locomotion
     RawAnimClip c;
     c.name = p.name;
     c.sampleRate = p.sampleRate;
-    c.frameCount = static_cast<cysokl::u32>(std::lround(p.duration * p.sampleRate)) + 1;
+    c.frameCount = static_cast<cysokl::u32>(cyskalyr::roundToInt(p.duration * p.sampleRate)) + 1;
     c.loop = true;
     c.rootMotion = RootMotionMode::TranslationAndYaw;
     c.rootBone = kRoot;
     c.tracks.resize(skeleton.boneCount());
     const float w = kTwoPi / p.duration;
-    auto rotX = [](float a) { return quatFromAxisAngle({1, 0, 0}, a); };
-    auto rotY = [](float a) { return quatFromAxisAngle({0, 1, 0}, a); };
-    auto rotZ = [](float a) { return quatFromAxisAngle({0, 0, 1}, a); };
+    auto rotX = [](float a) { return cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{1, 0, 0}, a); };
+    auto rotY = [](float a) { return cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 1, 0}, a); };
+    auto rotZ = [](float a) { return cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, a); };
     cysokl::u32 seed = 12345u;
     auto noise = [&]() {
         seed = seed * 1664525u + 1013904223u;
@@ -135,27 +135,27 @@ inline RawAnimClip makeLocomotionClip(const Skeleton& skeleton, const Locomotion
         tr[kRoot].translations.push_back(p.velocity * t);
         tr[kRoot].rotations.push_back(rotY(yaw));
         // Pelvis bob and sway.
-        tr[kPelvis].translations.push_back({0.0f, 1.0f + p.bounce * std::sin(2.0f * ph), 0.0f});
-        tr[kPelvis].rotations.push_back(rotY(0.08f * std::sin(ph)) * rotZ(0.03f * std::sin(ph)));
-        tr[kSpine].rotations.push_back(rotY(-0.06f * std::sin(ph)) * rotX(0.05f + noise()));
-        tr[kChest].rotations.push_back(rotY(-0.05f * std::sin(ph)));
-        tr[kHead].rotations.push_back(rotX(0.04f * std::sin(2.0f * ph) + noise()));
+        tr[kPelvis].translations.push_back({0.0f, 1.0f + p.bounce * cyskalyr::sin(2.0f * ph), 0.0f});
+        tr[kPelvis].rotations.push_back(rotY(0.08f * cyskalyr::sin(ph)) * rotZ(0.03f * cyskalyr::sin(ph)));
+        tr[kSpine].rotations.push_back(rotY(-0.06f * cyskalyr::sin(ph)) * rotX(0.05f + noise()));
+        tr[kChest].rotations.push_back(rotY(-0.05f * cyskalyr::sin(ph)));
+        tr[kHead].rotations.push_back(rotX(0.04f * cyskalyr::sin(2.0f * ph) + noise()));
         // Legs (opposite phases).
-        const float l = std::sin(ph), r = std::sin(ph + kPi);
+        const float l = cyskalyr::sin(ph), r = cyskalyr::sin(ph + kPi);
         tr[kLThigh].rotations.push_back(rotX(-p.stride * l));
         tr[kRThigh].rotations.push_back(rotX(-p.stride * r));
-        tr[kLCalf].rotations.push_back(rotX(0.6f * p.stride * (1.0f - std::cos(ph)) + noise()));
-        tr[kRCalf].rotations.push_back(rotX(0.6f * p.stride * (1.0f - std::cos(ph + kPi)) + noise()));
+        tr[kLCalf].rotations.push_back(rotX(0.6f * p.stride * (1.0f - cyskalyr::cos(ph)) + noise()));
+        tr[kRCalf].rotations.push_back(rotX(0.6f * p.stride * (1.0f - cyskalyr::cos(ph + kPi)) + noise()));
         tr[kLFoot].rotations.push_back(rotX(0.25f * p.stride * l));
         tr[kRFoot].rotations.push_back(rotX(0.25f * p.stride * r));
         // Arms counter-swing.
         tr[kLUpperArm].rotations.push_back(rotZ(-1.2f) * rotX(p.armSwing * r));
         tr[kRUpperArm].rotations.push_back(rotZ(1.2f) * rotX(p.armSwing * l));
-        tr[kLForeArm].rotations.push_back(rotY(0.3f + 0.15f * std::sin(ph + 0.5f)));
-        tr[kRForeArm].rotations.push_back(rotY(-0.3f - 0.15f * std::sin(ph + 0.5f)));
+        tr[kLForeArm].rotations.push_back(rotY(0.3f + 0.15f * cyskalyr::sin(ph + 0.5f)));
+        tr[kRForeArm].rotations.push_back(rotY(-0.3f - 0.15f * cyskalyr::sin(ph + 0.5f)));
         if (p.animateScale) {
-            const float sq = 1.0f + 0.05f * std::sin(2.0f * ph);
-            tr[kChest].scales.push_back({1.0f / std::sqrt(sq), sq, 1.0f / std::sqrt(sq)});
+            const float sq = 1.0f + 0.05f * cyskalyr::sin(2.0f * ph);
+            tr[kChest].scales.push_back({1.0f / cyskalyr::sqrt(sq), sq, 1.0f / cyskalyr::sqrt(sq)});
         }
     }
     // Constant (non-bind) pose on the hands, bind elsewhere.
@@ -174,8 +174,8 @@ inline RawAnimClip makeLocomotionClip(const Skeleton& skeleton, const Locomotion
         constant.values = {0.25f};
         for (cysokl::u32 f = 0; f < c.frameCount; ++f) {
             const float t = static_cast<float>(f) / p.sampleRate;
-            jaw.values.push_back(0.5f + 0.5f * std::sin(w * t));
-            blink.values.push_back(std::fabs(std::sin(3.0f * w * t)));
+            jaw.values.push_back(0.5f + 0.5f * cyskalyr::sin(w * t));
+            blink.values.push_back(cyskalyr::abs(cyskalyr::sin(3.0f * w * t)));
         }
         c.curves = {jaw, blink, constant};
     }
@@ -189,14 +189,14 @@ inline RawAnimClip makeLocomotionClip(const Skeleton& skeleton, const Locomotion
 }
 
 /// Raw key-frame interpolation (reference for compressed sampling tests).
-inline Transform sampleRawInterpolated(const Skeleton& skeleton, const RawAnimClip& raw, cysokl::u32 bone, float time) {
+inline cyskalyr::Transform sampleRawInterpolated(const Skeleton& skeleton, const RawAnimClip& raw, cysokl::u32 bone, float time) {
     float f = time * raw.sampleRate;
     cysokl::u32 k = static_cast<cysokl::u32>(f);
     if (k > raw.frameCount - 2) {
         k = raw.frameCount - 2;
     }
-    const float a = clamp(f - static_cast<float>(k), 0.0f, 1.0f);
-    return lerpTransform(raw.sampleBone(skeleton, bone, k), raw.sampleBone(skeleton, bone, k + 1), a);
+    const float a = cyskalyr::clamp(f - static_cast<float>(k), 0.0f, 1.0f);
+    return cyskalyr::lerp(raw.sampleBone(skeleton, bone, k), raw.sampleBone(skeleton, bone, k + 1), a);
 }
 
 /// Simple deterministic RNG.
@@ -209,8 +209,8 @@ struct Rng {
         return static_cast<float>(state >> 8) / 16777216.0f;
     }
     float range(float a, float b) { return a + (b - a) * next01(); }
-    Quat quat() {
-        return normalize(Quat{range(-1, 1), range(-1, 1), range(-1, 1), range(-1, 1)});
+    cyskalyr::Quat quat() {
+        return cyskalyr::normalizeOr(cyskalyr::Quat{range(-1, 1), range(-1, 1), range(-1, 1), range(-1, 1)}, cyskalyr::Quat::identity(), kEpsilon);
     }
 };
 

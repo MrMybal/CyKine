@@ -2,7 +2,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/tiers/BatAtlas.h"
 
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 #include <cstring>
 
 #include "cykine/cook/BinaryCodec.h"
@@ -10,7 +10,7 @@
 namespace cykine {
 
 void normalizeDualQuat(DualQuat8& q) {
-    const float len = std::sqrt(q.r[0] * q.r[0] + q.r[1] * q.r[1] + q.r[2] * q.r[2] + q.r[3] * q.r[3]);
+    const float len = cyskalyr::sqrt(q.r[0] * q.r[0] + q.r[1] * q.r[1] + q.r[2] * q.r[2] + q.r[3] * q.r[3]);
     const float inv = len > 0.0f ? 1.0f / len : 0.0f;
     for (int k = 0; k < 4; ++k) {
         q.r[k] *= inv;
@@ -22,14 +22,14 @@ void normalizeDualQuat(DualQuat8& q) {
     }
 }
 
-DualQuat toDualQuat(const DualQuat8& q) {
-    DualQuat r;
+cyskalyr::DualQuat toDualQuat(const DualQuat8& q) {
+    cyskalyr::DualQuat r;
     r.real = {q.r[0], q.r[1], q.r[2], q.r[3]};
     r.dual = {q.d[0], q.d[1], q.d[2], q.d[3]};
     return r;
 }
 
-DualQuat8 toDualQuat8(const DualQuat& q) {
+DualQuat8 toDualQuat8(const cyskalyr::DualQuat& q) {
     return DualQuat8{{q.real.x, q.real.y, q.real.z, q.real.w}, {q.dual.x, q.dual.y, q.dual.z, q.dual.w}};
 }
 
@@ -66,17 +66,17 @@ Status BatAtlas::assign(cysokl::u32 boneCount, float dualScale, std::vector<gpu:
 DualQuat8 BatAtlas::record(cysokl::u32 globalFrame, cysokl::u32 bone) const {
     const cysokl::usize base = desc_.poseDataByteOffset / 4u + (static_cast<cysokl::usize>(globalFrame) * desc_.boneCount + bone) * 4u;
     const cysokl::u32* w = buffer_.data() + base;
-    const Vec2 rxy = gpupack::unpackSnorm16x2(w[0]);
-    const Vec2 rzw = gpupack::unpackSnorm16x2(w[1]);
-    const Vec2 dxy = gpupack::unpackSnorm16x2(w[2]);
-    const Vec2 dzw = gpupack::unpackSnorm16x2(w[3]);
+    const cyskalyr::Vec2 rxy = cyskalyr::unpackSnorm16x2(w[0]);
+    const cyskalyr::Vec2 rzw = cyskalyr::unpackSnorm16x2(w[1]);
+    const cyskalyr::Vec2 dxy = cyskalyr::unpackSnorm16x2(w[2]);
+    const cyskalyr::Vec2 dzw = cyskalyr::unpackSnorm16x2(w[3]);
     const float s = desc_.dualScale;
     return DualQuat8{{rxy.x, rxy.y, rzw.x, rzw.y}, {dxy.x * s, dxy.y * s, dzw.x * s, dzw.y * s}};
 }
 
 DualQuat8 BatAtlas::sampleClip(cysokl::u32 clipIndex, float t, cysokl::u32 bone) const {
     const gpu::GpuAtlasClip& c = clips_[clipIndex < desc_.clipCount ? clipIndex : 0];
-    t = clamp(t, 0.0f, 1.0f);
+    t = cyskalyr::clamp(t, 0.0f, 1.0f);
     const float pos = t * static_cast<float>(c.frameCount - 1);
     cysokl::u32 f0 = static_cast<cysokl::u32>(pos);
     f0 = f0 > c.frameCount - 2 ? c.frameCount - 2 : f0;
@@ -109,20 +109,20 @@ DualQuat8 BatAtlas::evaluateBone(const gpu::GpuAnimDriver& driver, cysokl::u32 b
     return q;
 }
 
-void BatAtlas::evaluatePalette(const gpu::GpuAnimDriver& driver, std::span<DualQuat> out) const {
+void BatAtlas::evaluatePalette(const gpu::GpuAnimDriver& driver, std::span<cyskalyr::DualQuat> out) const {
     const cysokl::u32 n = out.size() < desc_.boneCount ? static_cast<cysokl::u32>(out.size()) : desc_.boneCount;
     for (cysokl::u32 b = 0; b < n; ++b) {
         out[b] = toDualQuat(evaluateBone(driver, b));
     }
 }
 
-void BatAtlas::evaluatePaletteMatrices(const gpu::GpuAnimDriver& driver, std::span<Mat3x4> out) const {
+void BatAtlas::evaluatePaletteMatrices(const gpu::GpuAnimDriver& driver, std::span<cyskalyr::Mat3x4> out) const {
     const cysokl::u32 n = out.size() < desc_.boneCount ? static_cast<cysokl::u32>(out.size()) : desc_.boneCount;
     for (cysokl::u32 b = 0; b < n; ++b) {
-        Quat r;
-        Vec3 t;
+        cyskalyr::Quat r;
+        cyskalyr::Vec3 t;
         fromDualQuat(toDualQuat(evaluateBone(driver, b)), r, t);
-        out[b] = toMat3x4(Transform{r, t, {1, 1, 1}});
+        out[b] = (cyskalyr::Transform{t, r, {1, 1, 1}}).toMat3x4();
     }
 }
 

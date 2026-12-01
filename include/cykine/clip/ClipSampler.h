@@ -14,7 +14,7 @@ namespace cykine {
 float wrapClipTime(const AnimClip& clip, float timeSeconds);
 
 /// Root reference frame (XZ translation + optional yaw) of a root transform.
-Transform rootMotionReference(const Transform& root, RootMotionMode mode);
+cyskalyr::Transform rootMotionReference(const cyskalyr::Transform& root, RootMotionMode mode);
 
 class ClipSampler {
 public:
@@ -32,11 +32,11 @@ public:
     void sampleCurves(const AnimClip& clip, float timeSeconds, float* out, cysokl::u32 count) const;
 
     /// Root bone transform (with root motion) at a time clamped to [0, duration] (no wrap).
-    Transform sampleRoot(const AnimClip& clip, float timeSeconds) const;
+    cyskalyr::Transform sampleRoot(const AnimClip& clip, float timeSeconds) const;
 
     /// Root motion delta between two times, expressed in the reference frame at
     /// `fromTime`. When `wrapped` the playback looped once from `fromTime` to `toTime`.
-    Transform rootMotionDelta(const AnimClip& clip, float fromTime, float toTime, bool wrapped) const;
+    cyskalyr::Transform rootMotionDelta(const AnimClip& clip, float fromTime, float toTime, bool wrapped) const;
 
     const Skeleton* skeleton() const { return skeleton_; }
 

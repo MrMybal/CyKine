@@ -4,7 +4,7 @@
 //  * With CYKINE_ENABLE_CYPHYS=ON: a full active ragdoll on Cyphys::Runtime
 //    through CyKine::CyphysBridge + PhysicalAnimationController.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 #include <cstdio>
 #include <memory>
 #include <vector>
@@ -32,12 +32,12 @@ void standaloneBalance() {
     bs.stepDuration = 0.2f;
     BalanceController balance;
     (void)balance.create(bs);
-    Vec3 feet[2] = {{0.1f, 0.05f, 0.0f}, {-0.1f, 0.05f, 0.0f}};
-    const Quat rots[2] = {quatIdentity(), quatIdentity()};
-    Vec3 com{0.0f, 0.95f, 0.0f};
-    Vec3 vel{0.55f, 0.0f, 0.0f};  // lateral push
+    cyskalyr::Vec3 feet[2] = {{0.1f, 0.05f, 0.0f}, {-0.1f, 0.05f, 0.0f}};
+    const cyskalyr::Quat rots[2] = {cyskalyr::Quat::identity(), cyskalyr::Quat::identity()};
+    cyskalyr::Vec3 com{0.0f, 0.95f, 0.0f};
+    cyskalyr::Vec3 vel{0.55f, 0.0f, 0.0f};  // lateral push
     const float dt = 1.0f / 120.0f;
-    const float w0 = std::sqrt(9.81f / 0.9f);
+    const float w0 = cyskalyr::sqrt(9.81f / 0.9f);
     BalanceState last = BalanceState::Balanced;
     for (int i = 0; i < 240; ++i) {
         const BalanceStatus& st = balance.update(dt, com, vel, {0, -9.81f, 0}, feet, rots);
@@ -45,11 +45,11 @@ void standaloneBalance() {
             feet[st.steppingFoot] = st.swingTarget;  // ideal tracking of the swing foot
         }
         // LIPM: the center of pressure is the capture point clamped to the support polygon.
-        const Vec2 cp = st.polygon.project(st.capturePoint);
-        const Vec3 cop = st.polygon.unproject(st.polygon.closestPoint(cp));
-        const Vec3 acc = (Vec3{com.x, 0, com.z} - Vec3{cop.x, 0, cop.z}) * (w0 * w0);
+        const cyskalyr::Vec2 cp = st.polygon.project(st.capturePoint);
+        const cyskalyr::Vec3 cop = st.polygon.unproject(st.polygon.closestPoint(cp));
+        const cyskalyr::Vec3 acc = (cyskalyr::Vec3{com.x, 0, com.z} - cyskalyr::Vec3{cop.x, 0, cop.z}) * (w0 * w0);
         vel += acc * dt;
-        com += Vec3{vel.x, 0, vel.z} * dt;
+        com += cyskalyr::Vec3{vel.x, 0, vel.z} * dt;
         if (st.state != last || i % 40 == 0) {
             std::printf("  t=%.3fs state=%d margin=%+.3f m cp.x=%.3f com.x=%.3f v=%.3f steps=%u\n",
                         static_cast<float>(i) * dt, static_cast<int>(st.state), st.margin, st.capturePoint.x, com.x,
@@ -94,7 +94,7 @@ void cyphysRagdoll() {
                                            {kLCalf, 4, 0.05f},   {kLFoot, 1.2f, 0.04f}, {kRThigh, 8.5f, 0.07f},
                                            {kRCalf, 4, 0.05f},   {kRFoot, 1.2f, 0.04f}};
     bridge::CyphysRigBridge rig;
-    Transform charWorld{};
+    cyskalyr::Transform charWorld{};
     if (failed(rig.create(world, joints, skel, bones, charWorld, pose))) {
         std::printf("  bridge creation failed\n");
         return;
@@ -120,7 +120,7 @@ void cyphysRagdoll() {
     const float dt = 1.0f / 60.0f;
     for (int i = 0; i < 240; ++i) {
         if (i == 30) {
-            ctl.onHit(kChest, {0, 0, 40.0f}, Vec3{0, 1.4f, 0});
+            ctl.onHit(kChest, {0, 0, 40.0f}, cyskalyr::Vec3{0, 1.4f, 0});
         }
         ctl.update(dt, pose, charWorld, displayed);
         rig.step(world, dt, 4);

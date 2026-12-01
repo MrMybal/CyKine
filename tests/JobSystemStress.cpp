@@ -165,7 +165,7 @@ void testRigEvaluation() {
         }
         for (cysokl::u32 i = 0; i < rigCount; ++i) {
             same &= std::memcmp(serial[i].palette.data(), parallel[i].palette.data(),
-                                sizeof(Mat3x4) * skeleton.boneCount()) == 0;
+                                sizeof(cyskalyr::Mat3x4) * skeleton.boneCount()) == 0;
         }
     }
     CYK_CHECK(same);

@@ -38,7 +38,7 @@ struct AgentDesc {
     float speed = 1.0f;
     bool loop = true;
     cysokl::u32 atlasId = 0;
-    Vec3 position{};
+    cyskalyr::Vec3 position{};
     AnimTier tier = AnimTier::GpuVat;
     float startTime = 0.0f;  // normalized
     cysokl::u32 customData = 0;
@@ -57,7 +57,7 @@ public:
     /// Plays `clip`, crossfading from the current clip over `fadeSeconds` (GPU blendAlpha).
     void play(cysokl::u32 agent, cysokl::u32 clip, float fadeSeconds, bool loop = true);
     void setSpeed(cysokl::u32 agent, float speed);
-    void setPosition(cysokl::u32 agent, Vec3 position);
+    void setPosition(cysokl::u32 agent, cyskalyr::Vec3 position);
     /// Raw tier assignment (used by OnDemandPromoter).
     void setTier(cysokl::u32 agent, AnimTier tier);
     AnimTier tier(cysokl::u32 agent) const { return static_cast<AnimTier>(tier_[agent]); }
@@ -66,9 +66,9 @@ public:
 
     /// Advances every timer / crossfade (SIMD), writes the drivers and evaluates the
     /// desired tiers of one round-robin slice of agents. Zero allocation.
-    void updateTiers(float dt, Vec3 camera);
+    void updateTiers(float dt, cyskalyr::Vec3 camera);
     /// Evaluates the desired tier of every agent immediately (teleports, tests).
-    void refreshDesiredTiers(Vec3 camera);
+    void refreshDesiredTiers(cyskalyr::Vec3 camera);
 
     std::span<const gpu::GpuAnimDriver> drivers() const { return {drivers_.data(), capacity_}; }
     const gpu::GpuAnimDriver& driver(cysokl::u32 agent) const { return drivers_[agent]; }

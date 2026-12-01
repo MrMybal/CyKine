@@ -51,8 +51,8 @@ Status Skeleton::build(std::span<const BoneDesc> bones, Skeleton& out, std::vect
         s.parents_[k] = b.parent < 0 ? kNoParent : static_cast<cysokl::i16>(sortedOf[static_cast<cysokl::usize>(b.parent)]);
         s.names_[k] = b.name;
         s.ids_[k] = BoneId(std::string_view(b.name));
-        Transform t = b.bindLocal;
-        t.rotation = normalize(t.rotation);
+        cyskalyr::Transform t = b.bindLocal;
+        t.rotation = cyskalyr::normalizeOr(t.rotation, cyskalyr::Quat::identity(), kEpsilon);
         s.bindLocal_[k] = t;
         cysokl::u8 lod = b.maxLod < kMaxLodLevels ? b.maxLod : static_cast<cysokl::u8>(kMaxLodLevels - 1);
         if (s.parents_[k] >= 0) {
@@ -87,18 +87,18 @@ void Skeleton::computeDerived() {
     depth_.assign(n, 0);
     extent_.assign(n, 0.0f);
     for (cysokl::u32 i = 0; i < n; ++i) {
-        const Mat3x4 local = toMat3x4(bindLocal_[i]);
+        const cyskalyr::Mat3x4 local = bindLocal_[i].toMat3x4();
         const cysokl::i16 p = parents_[i];
-        bindModel_[i] = p < 0 ? local : mul(bindModel_[static_cast<cysokl::u32>(p)], local);
-        inverseBind_[i] = inverseAffine(bindModel_[i]);
+        bindModel_[i] = p < 0 ? local : ((bindModel_[static_cast<cysokl::u32>(p)]) * local);
+        inverseBind_[i] = affineInverseOrZero(bindModel_[i]);
         depth_[i] = p < 0 ? 0 : depth_[static_cast<cysokl::u32>(p)] + 1;
     }
     // Descendant extent: walk every bone up to the root (O(n * depth)).
     for (cysokl::u32 i = 0; i < n; ++i) {
-        const Vec3 pos = translationOf(bindModel_[i]);
+        const cyskalyr::Vec3 pos = bindModel_[i].translation();
         cysokl::i32 a = parents_[i];
         while (a >= 0) {
-            const float d = distance(pos, translationOf(bindModel_[static_cast<cysokl::u32>(a)]));
+            const float d = distance(pos, (bindModel_[static_cast<cysokl::u32>(a)]).translation());
             extent_[static_cast<cysokl::u32>(a)] = std::max(extent_[static_cast<cysokl::u32>(a)], d);
             a = parents_[static_cast<cysokl::u32>(a)];
         }
@@ -133,7 +133,7 @@ bool Skeleton::isAncestorOrSelf(cysokl::u32 ancestor, cysokl::u32 bone) const {
     return false;
 }
 
-Status Skeleton::setInverseBindModels(std::span<const Mat3x4> inverseBind) {
+Status Skeleton::setInverseBindModels(std::span<const cyskalyr::Mat3x4> inverseBind) {
     if (inverseBind.size() != boneCount()) {
         return Status::InvalidArgument;
     }

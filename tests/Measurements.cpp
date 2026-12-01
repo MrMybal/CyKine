@@ -179,7 +179,7 @@ int main(int argc, char** argv) {
                                             (static_cast<double>(bat.desc().totalFrames) * bat.boneCount()));
     res.add("100 clips x 1 s @30 Hz x 40 bones BAT estimate (MB)", 100.0 * 31.0 * 40.0 * 16.0 / (1024.0 * 1024.0));
     {
-        std::vector<DualQuat> palette(skel.boneCount());
+        std::vector<cyskalyr::DualQuat> palette(skel.boneCount());
         const cysokl::u32 agents = quick ? 500 : 5000;
         const auto t0 = Clock::now();
         for (cysokl::u32 a = 0; a < agents; ++a) {

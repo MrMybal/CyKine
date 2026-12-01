@@ -3,7 +3,7 @@
 #include "cykine/physical/PhysicalProfile.h"
 
 #include <cctype>
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 #include <string>
 
 namespace cykine {
@@ -109,8 +109,8 @@ void PhysicalProfile::blend(const PhysicalProfile& a, const PhysicalProfile& b, 
     for (cysokl::usize i = 0; i < n; ++i) {
         const BoneDrive& x = a.drives_[i];
         const BoneDrive& y = b.drives_[i];
-        out.drives_[i] = {lerp(x.stiffness, y.stiffness, t), lerp(x.damping, y.damping, t),
-                          lerp(x.maxTorque, y.maxTorque, t), lerp(x.physicsWeight, y.physicsWeight, t)};
+        out.drives_[i] = {cyskalyr::lerp(x.stiffness, y.stiffness, t), cyskalyr::lerp(x.damping, y.damping, t),
+                          cyskalyr::lerp(x.maxTorque, y.maxTorque, t), cyskalyr::lerp(x.physicsWeight, y.physicsWeight, t)};
     }
 }
 
@@ -122,7 +122,7 @@ void PhysicalProfile::buildDrives(const IPhysicsRigBridge& bridge, const LocalPo
         const BoneDrive& d = drives_[bone];
         const float s = (scale != nullptr ? scale[bone] : 1.0f) * globalStiffness;
         JointDriveTarget& t = out[b];
-        Quat q = target.rotation(bone);
+        cyskalyr::Quat q = target.rotation(bone);
         const cysokl::i32 parentBody = bridge.bodyParent(b);
         if (parentBody >= 0 && !parents_.empty()) {
             const cysokl::i32 stop = static_cast<cysokl::i32>(bridge.bodyBone(static_cast<cysokl::u32>(parentBody)));
@@ -130,11 +130,11 @@ void PhysicalProfile::buildDrives(const IPhysicsRigBridge& bridge, const LocalPo
                 q = target.rotation(static_cast<cysokl::u32>(a)) * q;
             }
         }
-        t.targetLocalRotation = normalize(q);
+        t.targetLocalRotation = cyskalyr::normalizeOr(q, cyskalyr::Quat::identity(), kEpsilon);
         t.targetAngularVelocity = {};
         t.stiffness = d.stiffness * s;
         // Critical-damping-like scaling keeps the joint response stable when stiffness drops.
-        t.damping = d.damping * std::sqrt(s > 0.0f ? s : 0.0f) + (s <= 0.0f ? d.damping : 0.0f);
+        t.damping = d.damping * cyskalyr::sqrt(s > 0.0f ? s : 0.0f) + (s <= 0.0f ? d.damping : 0.0f);
         t.maxTorque = d.maxTorque * (s > 1.0f ? s : 1.0f);
         t.physicsWeight = d.physicsWeight * globalWeight;
     }

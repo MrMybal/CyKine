@@ -2,7 +2,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/locomotion/MotionDatabase.h"
 
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 
 #include "cykine/cook/BinaryCodec.h"
 
@@ -28,7 +28,7 @@ cysokl::u32 MotionDatabase::findEntry(cysokl::u32 clip, float time) const {
     cysokl::u32 best = first;
     float bestDt = 1.0e30f;
     for (cysokl::u32 i = first; i < first + clipCount_[clip]; ++i) {
-        const float dt = std::fabs(entries_[i].time - time);
+        const float dt = cyskalyr::abs(entries_[i].time - time);
         if (dt < bestDt) {
             bestDt = dt;
             best = i;
@@ -59,7 +59,7 @@ Status MotionDatabase::assign(float sampleRate, const float trajectoryTimes[3], 
         const double m = sum[d] / n;
         mean[d] = static_cast<float>(m);
         const double var = sq[d] / n - m * m;
-        stdv[d] = static_cast<float>(std::sqrt(var > 0.0 ? var : 0.0));
+        stdv[d] = static_cast<float>(cyskalyr::sqrt(var > 0.0 ? var : 0.0));
     }
     for (const MotionFeatureGroupRange& g : kMotionFeatureGroups) {
         float s = 0.0f;

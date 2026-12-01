@@ -55,8 +55,8 @@ private:
     const Skeleton* target_ = nullptr;
     RetargetSettings settings_;
     std::vector<cysokl::i32> sourceOf_;    // per target bone: source bone or -1
-    std::vector<Quat> bindOffset_;     // inverse(srcBindModelRot) * tgtBindModelRot
-    std::vector<Quat> targetModelRot_;
+    std::vector<cyskalyr::Quat> bindOffset_;     // conjugate(srcBindModelRot) * tgtBindModelRot
+    std::vector<cyskalyr::Quat> targetModelRot_;
     std::vector<cysokl::i32> limbSourceEnd_;
     ModelPose sourceModel_;
     ModelPose targetModel_;

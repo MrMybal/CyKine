@@ -10,15 +10,15 @@
 namespace cykine::bridge {
 namespace {
 
-inline cyphys::WorldTransform toWorldTransform(const Transform& t) {
+inline cyphys::WorldTransform toWorldTransform(const cyskalyr::Transform& t) {
     cyphys::WorldTransform w;
     w.position = toCyphysPos(t.translation);
-    w.rotation = toCyphys(normalize(t.rotation));
+    w.rotation = toCyphys(cyskalyr::normalizeOr(t.rotation, cyskalyr::Quat::identity(), kEpsilon));
     return w;
 }
 
-inline Transform fromWorldTransform(const cyphys::WorldTransform& w) {
-    return Transform{normalize(fromCyphys(w.rotation)), fromCyphys(w.position), {1, 1, 1}};
+inline cyskalyr::Transform fromWorldTransform(const cyphys::WorldTransform& w) {
+    return cyskalyr::Transform{fromCyphys(w.position), cyskalyr::normalizeOr(fromCyphys(w.rotation), cyskalyr::Quat::identity(), kEpsilon), {1, 1, 1}};
 }
 
 }  // namespace
@@ -42,22 +42,22 @@ void CyphysRigBridge::destroy() {
     joints_ = nullptr;
 }
 
-Transform CyphysRigBridge::boneFrame(const Body& b) const {
-    const Transform body = fromWorldTransform(world_->getBodyTransform(b.id));
-    return compose(body, inverse(b.offset));
+cyskalyr::Transform CyphysRigBridge::boneFrame(const Body& b) const {
+    const cyskalyr::Transform body = fromWorldTransform(world_->getBodyTransform(b.id));
+    return (body * cyskalyr::inverse(b.offset));
 }
 
-void CyphysRigBridge::placeBody(Body& b, const Transform& boneWorld, Vec3 linear, Vec3 angular) {
-    const Transform t = compose(boneWorld, b.offset);
+void CyphysRigBridge::placeBody(Body& b, const cyskalyr::Transform& boneWorld, cyskalyr::Vec3 linear, cyskalyr::Vec3 angular) {
+    const cyskalyr::Transform t = (boneWorld * b.offset);
     world_->setBodyTransform(b.id, toWorldTransform(t));
     // Linear velocity of the capsule center from the bone-origin velocity.
-    const Vec3 r = t.translation - boneWorld.translation;
+    const cyskalyr::Vec3 r = t.translation - boneWorld.translation;
     world_->setBodyLinearVelocity(b.id, toCyphys(linear + cross(angular, r)));
     world_->setBodyAngularVelocity(b.id, toCyphys(angular));
 }
 
 Status CyphysRigBridge::create(cyphys::PhysicsWorld& world, cyphys::JointManager& joints, const Skeleton& skeleton,
-                               std::span<const CyphysRigBone> bones, const Transform& characterWorld,
+                               std::span<const CyphysRigBone> bones, const cyskalyr::Transform& characterWorld,
                                const LocalPose& pose, const CyphysRigSettings& settings) {
     destroy();
     if (bones.empty()) {
@@ -90,7 +90,7 @@ Status CyphysRigBridge::create(cyphys::PhysicsWorld& world, cyphys::JointManager
             }
         }
         // Segment toward the first child (bind space) defines the capsule axis (+Y).
-        Vec3 segment{0, 0.1f, 0};
+        cyskalyr::Vec3 segment{0, 0.1f, 0};
         for (cysokl::u32 c = bone + 1; c < skeleton.boneCount(); ++c) {
             if (skeleton.parent(c) == static_cast<cysokl::i16>(bone)) {
                 segment = skeleton.bindLocal(c).translation;
@@ -99,11 +99,11 @@ Status CyphysRigBridge::create(cyphys::PhysicsWorld& world, cyphys::JointManager
         }
         const float len = std::max(length(segment), 0.02f);
         b.offset.translation = segment * 0.5f;
-        b.offset.rotation = quatFromTo({0, 1, 0}, normalize(segment, {0, 1, 0}));
-        const Transform boneWorld = compose(characterWorld, toTransform(model[bone]));
+        b.offset.rotation = cyskalyr::Quat::fromTo(cyskalyr::Vec3{0, 1, 0}, cyskalyr::normalizeOr(segment, cyskalyr::Vec3{0, 1, 0}, kEpsilon));
+        const cyskalyr::Transform boneWorld = (characterWorld * cyskalyr::decompose(model[bone]).transform);
         cyphys::BodyDesc desc;
         desc.motionType = cyphys::MotionType::Dynamic;
-        desc.transform = toWorldTransform(compose(boneWorld, b.offset));
+        desc.transform = toWorldTransform((boneWorld * b.offset));
         const float radius = std::max(bones[i].radius, 0.01f);
         desc.shape = std::make_shared<cyphys::CapsuleShape>(radius, std::max(0.5f * len - radius, 0.0f));
         desc.massOverride = b.mass;
@@ -117,19 +117,19 @@ Status CyphysRigBridge::create(cyphys::PhysicsWorld& world, cyphys::JointManager
         b.drive.targetLocalRotation = pose.rotation(bone);
         if (b.parent >= 0) {
             const Body& p = bodies_[static_cast<cysokl::u32>(b.parent)];
-            const Transform parentBody = fromWorldTransform(world.getBodyTransform(p.id));
-            const Transform childBody = fromWorldTransform(desc.transform);
-            Transform jointWorld;
+            const cyskalyr::Transform parentBody = fromWorldTransform(world.getBodyTransform(p.id));
+            const cyskalyr::Transform childBody = fromWorldTransform(desc.transform);
+            cyskalyr::Transform jointWorld;
             jointWorld.translation = boneWorld.translation;
-            jointWorld.rotation = quatFromTo({1, 0, 0}, normalize(rotate(boneWorld.rotation, segment), {1, 0, 0}));
-            const Transform fa = compose(inverse(parentBody), jointWorld);
-            const Transform fb = compose(inverse(childBody), jointWorld);
+            jointWorld.rotation = cyskalyr::Quat::fromTo(cyskalyr::Vec3{1, 0, 0}, cyskalyr::normalizeOr(rotate(boneWorld.rotation, segment), cyskalyr::Vec3{1, 0, 0}, kEpsilon));
+            const cyskalyr::Transform fa = (cyskalyr::inverse(parentBody) * jointWorld);
+            const cyskalyr::Transform fb = (cyskalyr::inverse(childBody) * jointWorld);
             cyphys::JointDesc jd;
             jd.type = cyphys::JointType::ConeTwist;
             jd.bodyA = p.id;
             jd.bodyB = b.id;
-            jd.localFrameA = cyphys::Transform{toCyphys(fa.translation), toCyphys(normalize(fa.rotation))};
-            jd.localFrameB = cyphys::Transform{toCyphys(fb.translation), toCyphys(normalize(fb.rotation))};
+            jd.localFrameA = cyphys::Transform{toCyphys(fa.translation), toCyphys(cyskalyr::normalizeOr(fa.rotation, cyskalyr::Quat::identity(), kEpsilon))};
+            jd.localFrameB = cyphys::Transform{toCyphys(fb.translation), toCyphys(cyskalyr::normalizeOr(fb.rotation, cyskalyr::Quat::identity(), kEpsilon))};
             jd.collideConnected = settings.collideConnected;
             jd.stiffnessHertz = settings.jointStiffnessHertz;
             jd.swingLimitY = settings.swingLimit;
@@ -149,16 +149,16 @@ Status CyphysRigBridge::create(cyphys::PhysicsWorld& world, cyphys::JointManager
         const float transverse = b.mass * (3.0f * r * r + len * len) / 12.0f;
         b.invInertiaAxial = 1.0f / std::max(axial, 1.0e-6f);
         // Swing is constrained about the joint: use the subtree inertia about the joint origin.
-        const Vec3 joint = translationOf(skeleton.bindModel(b.bone));
+        const cyskalyr::Vec3 joint = skeleton.bindModel(b.bone).translation();
         float swing = transverse;
         for (const Body& o : bodies_) {
             if (&o == &b || !skeleton.isAncestorOrSelf(b.bone, o.bone)) {
                 continue;
             }
-            const Vec3 center = transformPoint(skeleton.bindModel(o.bone), o.offset.translation);
-            swing += o.mass * lengthSq(center - joint);
+            const cyskalyr::Vec3 center = transformPoint(skeleton.bindModel(o.bone), o.offset.translation);
+            swing += o.mass * cyskalyr::lengthSquared(center - joint);
         }
-        swing += b.mass * lengthSq(b.offset.translation);
+        swing += b.mass * cyskalyr::lengthSquared(b.offset.translation);
         b.invInertiaTransverse = 1.0f / std::max(swing, 1.0e-6f);
     }
     motors_ = true;
@@ -169,10 +169,10 @@ void CyphysRigBridge::readBodies(std::span<PhysicsBodyState> out) const {
     const cysokl::usize n = out.size() < bodies_.size() ? out.size() : bodies_.size();
     for (cysokl::usize i = 0; i < n; ++i) {
         const Body& b = bodies_[i];
-        const Transform body = fromWorldTransform(world_->getBodyTransform(b.id));
-        const Transform bone = compose(body, inverse(b.offset));
-        const Vec3 w = fromCyphys(world_->getBodyAngularVelocity(b.id));
-        const Vec3 v = fromCyphys(world_->getBodyLinearVelocity(b.id));
+        const cyskalyr::Transform body = fromWorldTransform(world_->getBodyTransform(b.id));
+        const cyskalyr::Transform bone = (body * cyskalyr::inverse(b.offset));
+        const cyskalyr::Vec3 w = fromCyphys(world_->getBodyAngularVelocity(b.id));
+        const cyskalyr::Vec3 v = fromCyphys(world_->getBodyLinearVelocity(b.id));
         PhysicsBodyState& s = out[i];
         s.position = bone.translation;
         s.rotation = bone.rotation;
@@ -182,7 +182,7 @@ void CyphysRigBridge::readBodies(std::span<PhysicsBodyState> out) const {
     }
 }
 
-void CyphysRigBridge::setKinematicTargets(std::span<const Transform> worldTransforms, float dt) {
+void CyphysRigBridge::setKinematicTargets(std::span<const cyskalyr::Transform> worldTransforms, float dt) {
     const cysokl::usize n = worldTransforms.size() < bodies_.size() ? worldTransforms.size() : bodies_.size();
     const float inv = dt > 0.0f ? 1.0f / dt : 0.0f;
     for (cysokl::usize i = 0; i < n; ++i) {
@@ -190,10 +190,10 @@ void CyphysRigBridge::setKinematicTargets(std::span<const Transform> worldTransf
         if (b.mode != PhysicsBodyMode::Kinematic) {
             continue;
         }
-        const Transform previous = boneFrame(b);
-        const Transform& target = worldTransforms[i];
-        const Vec3 linear = (target.translation - previous.translation) * inv;
-        const Vec3 angular = quatToScaledAxis(normalize(target.rotation * conjugate(alignHemisphere(previous.rotation, target.rotation)))) * inv;
+        const cyskalyr::Transform previous = boneFrame(b);
+        const cyskalyr::Transform& target = worldTransforms[i];
+        const cyskalyr::Vec3 linear = (target.translation - previous.translation) * inv;
+        const cyskalyr::Vec3 angular = cyskalyr::rotationVector(cyskalyr::normalizeOr(target.rotation * conjugate(alignHemisphere(previous.rotation, target.rotation)), cyskalyr::Quat::identity(), kEpsilon)) * inv;
         placeBody(b, target, linear, angular);
     }
 }
@@ -216,19 +216,19 @@ void CyphysRigBridge::setBodyMode(cysokl::u32 body, PhysicsBodyMode mode) {
                               b.mass);
 }
 
-void CyphysRigBridge::applyImpulse(cysokl::u32 body, Vec3 impulse, Vec3 worldPoint) {
+void CyphysRigBridge::applyImpulse(cysokl::u32 body, cyskalyr::Vec3 impulse, cyskalyr::Vec3 worldPoint) {
     world_->applyImpulseAtPoint(bodies_[body].id, toCyphys(impulse), toCyphysPos(worldPoint));
 }
 
 void CyphysRigBridge::teleport(std::span<const PhysicsBodyState> states) {
     const cysokl::usize n = states.size() < bodies_.size() ? states.size() : bodies_.size();
     for (cysokl::usize i = 0; i < n; ++i) {
-        placeBody(bodies_[i], Transform{states[i].rotation, states[i].position, {1, 1, 1}}, states[i].linearVelocity,
+        placeBody(bodies_[i], cyskalyr::Transform{states[i].position, states[i].rotation, {1, 1, 1}}, states[i].linearVelocity,
                   states[i].angularVelocity);
     }
 }
 
-Vec3 CyphysRigBridge::gravity() const { return fromCyphys(world_->gravity()); }
+cyskalyr::Vec3 CyphysRigBridge::gravity() const { return fromCyphys(world_->gravity()); }
 
 void CyphysRigBridge::applyDrives(float dt) {
     (void)dt;
@@ -240,25 +240,25 @@ void CyphysRigBridge::applyDrives(float dt) {
             continue;
         }
         const Body& p = bodies_[static_cast<cysokl::u32>(b.parent)];
-        const Quat parentRot = boneFrame(p).rotation;
-        const Quat childRot = boneFrame(b).rotation;
-        const Quat local = normalize(conjugate(parentRot) * childRot);
-        const Vec3 wc = fromCyphys(world_->getBodyAngularVelocity(b.id));
-        const Vec3 wp = fromCyphys(world_->getBodyAngularVelocity(p.id));
-        const Vec3 wRel = rotate(conjugate(parentRot), wc - wp);
+        const cyskalyr::Quat parentRot = boneFrame(p).rotation;
+        const cyskalyr::Quat childRot = boneFrame(b).rotation;
+        const cyskalyr::Quat local = cyskalyr::normalizeOr(conjugate(parentRot) * childRot, cyskalyr::Quat::identity(), kEpsilon);
+        const cyskalyr::Vec3 wc = fromCyphys(world_->getBodyAngularVelocity(b.id));
+        const cyskalyr::Vec3 wp = fromCyphys(world_->getBodyAngularVelocity(p.id));
+        const cyskalyr::Vec3 wRel = rotate(conjugate(parentRot), wc - wp);
         // Stable PD: raw PD torque, then each component (child capsule long axis / transverse)
         // is scaled by 1 / (1 + (d h + k h^2) * invI) so that a torque held constant over h
         // never overshoots, whatever the stiffness / inertia ratio.
         const float h = dt > 0.0f ? dt : 1.0f / 60.0f;
         const JointDriveTarget& drive = b.drive;
-        const Vec3 tauRaw = rotate(parentRot, computePdTorque(local, wRel, drive)) * drive.physicsWeight;
-        const Vec3 axis = normalize(rotate(childRot, rotate(b.offset.rotation, Vec3{0, 1, 0})));
+        const cyskalyr::Vec3 tauRaw = rotate(parentRot, computePdTorque(local, wRel, drive)) * drive.physicsWeight;
+        const cyskalyr::Vec3 axis = cyskalyr::normalizeOr(rotate(childRot, rotate(b.offset.rotation, cyskalyr::Vec3{0, 1, 0})), cyskalyr::Quat::identity(), kEpsilon);
         const float parentInv = p.mode == PhysicsBodyMode::Dynamic ? p.invInertiaAxial : 0.0f;
         const float k = drive.stiffness * h * h + drive.damping * h;
         const float gAxial = 1.0f / (1.0f + k * (b.invInertiaAxial + parentInv));
         const float gTrans = 1.0f / (1.0f + k * (b.invInertiaTransverse + parentInv));
-        const Vec3 tauAxial = axis * dot(tauRaw, axis);
-        const Vec3 tau = tauAxial * gAxial + (tauRaw - tauAxial) * gTrans;
+        const cyskalyr::Vec3 tauAxial = axis * dot(tauRaw, axis);
+        const cyskalyr::Vec3 tau = tauAxial * gAxial + (tauRaw - tauAxial) * gTrans;
         world_->applyTorque(b.id, toCyphys(tau));
         if (p.mode == PhysicsBodyMode::Dynamic) {
             world_->applyTorque(p.id, toCyphys(-tau));
@@ -275,9 +275,9 @@ void CyphysRigBridge::step(cyphys::PhysicsWorld& world, float dt, cysokl::u32 su
     }
 }
 
-bool CyphysTerrainRaycaster::raycast(Vec3 origin, Vec3 direction, float maxDistance, RaycastHit& hit) const {
+bool CyphysTerrainRaycaster::raycast(cyskalyr::Vec3 origin, cyskalyr::Vec3 direction, float maxDistance, RaycastHit& hit) const {
     cyphys::RaycastHit h;
-    if (!world_->queries().raycast(toCyphysPos(origin), toCyphys(normalize(direction)), maxDistance, filter_, h)) {
+    if (!world_->queries().raycast(toCyphysPos(origin), toCyphys(cyskalyr::normalizeOr(direction, cyskalyr::Quat::identity(), kEpsilon)), maxDistance, filter_, h)) {
         return false;
     }
     hit.position = fromCyphys(h.position);

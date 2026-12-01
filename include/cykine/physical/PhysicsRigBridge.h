@@ -15,10 +15,10 @@
 namespace cykine {
 
 struct PhysicsBodyState {
-    Vec3 position{};
-    Quat rotation{};
-    Vec3 linearVelocity{};
-    Vec3 angularVelocity{};
+    cyskalyr::Vec3 position{};
+    cyskalyr::Quat rotation{};
+    cyskalyr::Vec3 linearVelocity{};
+    cyskalyr::Vec3 angularVelocity{};
     float mass = 1.0f;
 };
 
@@ -29,8 +29,8 @@ enum class PhysicsBodyMode : cysokl::u8 {
 
 /// Per-joint motor target (joint = body relative to its parent body).
 struct JointDriveTarget {
-    Quat targetLocalRotation{};  // parent-relative target (the animated / IK pose)
-    Vec3 targetAngularVelocity{};
+    cyskalyr::Quat targetLocalRotation{};  // parent-relative target (the animated / IK pose)
+    cyskalyr::Vec3 targetAngularVelocity{};
     float stiffness = 0.0f;      // N.m / rad
     float damping = 0.0f;        // N.m.s / rad
     float maxTorque = 0.0f;      // N.m
@@ -49,21 +49,21 @@ public:
 
     virtual void readBodies(std::span<PhysicsBodyState> out) const = 0;
     /// Kinematic targets (world transforms, one per body).
-    virtual void setKinematicTargets(std::span<const Transform> worldTransforms, float dt) = 0;
+    virtual void setKinematicTargets(std::span<const cyskalyr::Transform> worldTransforms, float dt) = 0;
     virtual void writeDrives(std::span<const JointDriveTarget> drives) = 0;
     virtual void setBodyMode(cysokl::u32 body, PhysicsBodyMode mode) = 0;
     virtual void setMotorsEnabled(bool enabled) = 0;
-    virtual void applyImpulse(cysokl::u32 body, Vec3 impulse, Vec3 worldPoint) = 0;
+    virtual void applyImpulse(cysokl::u32 body, cyskalyr::Vec3 impulse, cyskalyr::Vec3 worldPoint) = 0;
     /// Places bodies (positions, rotations and velocities) instantly.
     virtual void teleport(std::span<const PhysicsBodyState> states) = 0;
-    virtual Vec3 gravity() const = 0;
+    virtual cyskalyr::Vec3 gravity() const = 0;
 };
 
 /// Reference PD controller (for bridges applying torques manually):
 /// tau = k * log(target * current^-1) - d * (omega - omegaTarget), clamped to maxTorque.
-inline Vec3 computePdTorque(Quat current, Vec3 angularVelocity, const JointDriveTarget& drive) {
-    const Quat err = normalize(drive.targetLocalRotation * conjugate(alignHemisphere(current, drive.targetLocalRotation)));
-    const Vec3 tau = quatToScaledAxis(err) * drive.stiffness - (angularVelocity - drive.targetAngularVelocity) * drive.damping;
+inline cyskalyr::Vec3 computePdTorque(cyskalyr::Quat current, cyskalyr::Vec3 angularVelocity, const JointDriveTarget& drive) {
+    const cyskalyr::Quat err = cyskalyr::normalizeOr(drive.targetLocalRotation * conjugate(alignHemisphere(current, drive.targetLocalRotation)), cyskalyr::Quat::identity(), kEpsilon);
+    const cyskalyr::Vec3 tau = cyskalyr::rotationVector(err) * drive.stiffness - (angularVelocity - drive.targetAngularVelocity) * drive.damping;
     const float m = length(tau);
     return (drive.maxTorque > 0.0f && m > drive.maxTorque) ? tau * (drive.maxTorque / m) : tau;
 }

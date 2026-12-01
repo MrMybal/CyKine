@@ -6,9 +6,8 @@
 // use SVE predicated loops; the remaining kernels reuse the NEON table. Same
 // canonical IEEE operation order as the scalar reference.
 #include <arm_sve.h>
-#include <cmath>
 
-#include "simd/SimdKernels.h"
+#include "simd/KernelAbi.h"
 
 namespace cykine::simd {
 namespace {
@@ -41,7 +40,7 @@ void blendLanes(const float* a, const float* b, float* out, uint32_t stride, uin
     svst1_f32(pg, out + stride + i, svdiv_f32_x(pg, ry, len));
     svst1_f32(pg, out + 2 * stride + i, svdiv_f32_x(pg, rz, len));
     svst1_f32(pg, out + 3 * stride + i, svdiv_f32_x(pg, rw, len));
-    for (uint32_t k = 4; k < kSoaStreamCount; ++k) {
+    for (uint32_t k = 4; k < kPoseStreamCount; ++k) {
         const svfloat32_t va = svld1_f32(pg, a + k * stride + i);
         const svfloat32_t vb = svld1_f32(pg, b + k * stride + i);
         svst1_f32(pg, out + k * stride + i, svadd_f32_x(pg, va, svmul_f32_x(pg, svsub_f32_x(pg, vb, va), w)));
@@ -90,7 +89,7 @@ void advanceNormalizedTimesSve(float* times, const float* rates, const float* lo
 
 SimdKernels makeSve() {
     SimdKernels k = neonKernels();
-    k.level = SimdLevel::Sve;
+    k.level = KernelLevel::Sve;
     k.blendPose = &blendPoseSve;
     k.blendPoseMasked = &blendPoseMaskedSve;
     k.weightedSquaredDistances = &weightedSquaredDistancesSve;

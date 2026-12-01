@@ -49,9 +49,9 @@ struct SyncMarkerDesc {
 /// Per-bone samples. Each array is either empty (bind pose), of size 1
 /// (constant) or of size `frameCount`.
 struct RawBoneTrack {
-    std::vector<Quat> rotations;
-    std::vector<Vec3> translations;
-    std::vector<Vec3> scales;
+    std::vector<cyskalyr::Quat> rotations;
+    std::vector<cyskalyr::Vec3> translations;
+    std::vector<cyskalyr::Vec3> scales;
 };
 
 struct RawCurveTrack {
@@ -74,7 +74,7 @@ struct RawAnimClip {
 
     float duration() const { return frameCount > 1 ? static_cast<float>(frameCount - 1) / sampleRate : 0.0f; }
     /// Raw sample at a key frame (fills bind values for empty tracks).
-    Transform sampleBone(const Skeleton& skeleton, cysokl::u32 bone, cysokl::u32 frame) const;
+    cyskalyr::Transform sampleBone(const Skeleton& skeleton, cysokl::u32 bone, cysokl::u32 frame) const;
     /// Uncompressed footprint (10 floats per bone per frame + curves).
     cysokl::usize rawSizeBytes() const;
 };
@@ -160,7 +160,7 @@ public:
 
     /// Decodes a key frame for every bone into `out` (no allocation).
     void decodeFrame(const Skeleton& skeleton, cysokl::u32 frame, LocalPose& out) const;
-    Transform decodeBone(const Skeleton& skeleton, cysokl::u32 bone, cysokl::u32 frame) const;
+    cyskalyr::Transform decodeBone(const Skeleton& skeleton, cysokl::u32 bone, cysokl::u32 frame) const;
     float decodeCurve(cysokl::u32 curve, cysokl::u32 frame) const;
 
 private:

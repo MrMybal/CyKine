@@ -1,9 +1,8 @@
 // CyKine — SSE2 kernels (4 lanes).
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
-#include <cmath>
 #include <emmintrin.h>
 
-#include "simd/SimdKernels.h"
+#include "simd/KernelAbi.h"
 
 namespace cykine::simd {
 namespace {
@@ -32,24 +31,24 @@ struct Ops {
 
 #include "simd/KernelBody.inl"
 
-void multiplySse2(const Mat3x4* a, const Mat3x4* b, Mat3x4* out, uint32_t count) {
+void multiplySse2(const float* a, const float* b, float* out, uint32_t count) {
     const __m128 e3 = _mm_set_ps(1.0f, 0.0f, 0.0f, 0.0f);
     for (uint32_t i = 0; i < count; ++i) {
-        const __m128 b0 = _mm_load_ps(b[i].m[0]);
-        const __m128 b1 = _mm_load_ps(b[i].m[1]);
-        const __m128 b2 = _mm_load_ps(b[i].m[2]);
+        const __m128 b0 = _mm_load_ps(b + i * kMatrixFloats + 0);
+        const __m128 b1 = _mm_load_ps(b + i * kMatrixFloats + 4);
+        const __m128 b2 = _mm_load_ps(b + i * kMatrixFloats + 8);
         for (int r = 0; r < 3; ++r) {
-            const float* ar = a[i].m[r];
+            const float* ar = a + i * kMatrixFloats + r * 4;
             __m128 v = _mm_mul_ps(_mm_set1_ps(ar[0]), b0);
             v = _mm_add_ps(v, _mm_mul_ps(_mm_set1_ps(ar[1]), b1));
             v = _mm_add_ps(v, _mm_mul_ps(_mm_set1_ps(ar[2]), b2));
             v = _mm_add_ps(v, _mm_mul_ps(_mm_set1_ps(ar[3]), e3));
-            _mm_store_ps(out[i].m[r], v);
+            _mm_store_ps(out + i * kMatrixFloats + r * 4, v);
         }
     }
 }
 
-const SimdKernels kSse2 = makeKernels<Ops>(SimdLevel::Sse2, &multiplySse2);
+const SimdKernels kSse2 = makeKernels<Ops>(KernelLevel::Sse2, &multiplySse2);
 
 }  // namespace
 

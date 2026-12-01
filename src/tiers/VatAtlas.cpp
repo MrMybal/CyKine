@@ -40,47 +40,47 @@ Status VatAtlas::assign(cysokl::u32 vertexCount, float positionScale, std::vecto
     return Status::Ok;
 }
 
-void VatAtlas::record(cysokl::u32 globalFrame, cysokl::u32 vertex, Vec3& delta, Vec3& normal) const {
+void VatAtlas::record(cysokl::u32 globalFrame, cysokl::u32 vertex, cyskalyr::Vec3& delta, cyskalyr::Vec3& normal) const {
     const cysokl::usize base = desc_.frameDataByteOffset / 4u + (static_cast<cysokl::usize>(globalFrame) * desc_.vertexCount + vertex) * 2u;
     const cysokl::u32 w0 = buffer_[base];
     const cysokl::u32 w1 = buffer_[base + 1];
-    const Vec2 xy = gpupack::unpackSnorm16x2(w0);
-    const float z = gpupack::unpackSnorm16(w1);
+    const cyskalyr::Vec2 xy = cyskalyr::unpackSnorm16x2(w0);
+    const float z = cyskalyr::unpackSnorm16(static_cast<cysokl::i16>(static_cast<cysokl::u16>(w1)));
     const float s = desc_.positionScale;
-    delta = Vec3{xy.x * s, xy.y * s, z * s};
-    normal = gpupack::octDecode({gpupack::unpackSnorm8(w1 >> 16), gpupack::unpackSnorm8(w1 >> 24)});
+    delta = cyskalyr::Vec3{xy.x * s, xy.y * s, z * s};
+    normal = cyskalyr::octDecode({cyskalyr::unpackSnorm8(static_cast<cysokl::i8>(static_cast<cysokl::u8>(w1 >> 16))), cyskalyr::unpackSnorm8(static_cast<cysokl::i8>(static_cast<cysokl::u8>(w1 >> 24)))});
 }
 
-void VatAtlas::sampleClip(cysokl::u32 clipIndex, float t, cysokl::u32 vertex, Vec3& delta, Vec3& normal) const {
+void VatAtlas::sampleClip(cysokl::u32 clipIndex, float t, cysokl::u32 vertex, cyskalyr::Vec3& delta, cyskalyr::Vec3& normal) const {
     const gpu::GpuAtlasClip& c = clips_[clipIndex < desc_.clipCount ? clipIndex : 0];
-    t = clamp(t, 0.0f, 1.0f);
+    t = cyskalyr::clamp(t, 0.0f, 1.0f);
     const float pos = t * static_cast<float>(c.frameCount - 1);
     cysokl::u32 f0 = static_cast<cysokl::u32>(pos);
     f0 = f0 > c.frameCount - 2 ? c.frameCount - 2 : f0;
     const float a = pos - static_cast<float>(f0);
-    Vec3 d0, n0, d1, n1;
+    cyskalyr::Vec3 d0, n0, d1, n1;
     record(c.frameOffset + f0, vertex, d0, n0);
     record(c.frameOffset + f0 + 1, vertex, d1, n1);
     delta = d0 + (d1 - d0) * a;
     normal = n0 + (n1 - n0) * a;
 }
 
-void VatAtlas::evaluateVertex(const gpu::GpuAnimDriver& driver, cysokl::u32 vertex, Vec3& delta, Vec3& normal) const {
+void VatAtlas::evaluateVertex(const gpu::GpuAnimDriver& driver, cysokl::u32 vertex, cyskalyr::Vec3& delta, cyskalyr::Vec3& normal) const {
     sampleClip(driver.clipA, driver.timeA, vertex, delta, normal);
     if (driver.blendAlpha > 0.0f) {
-        Vec3 db, nb;
+        cyskalyr::Vec3 db, nb;
         sampleClip(driver.clipB, driver.timeB, vertex, db, nb);
         delta = delta + (db - delta) * driver.blendAlpha;
         normal = normal + (nb - normal) * driver.blendAlpha;
     }
-    normal = normalize(normal, {0, 1, 0});
+    normal = cyskalyr::normalizeOr(normal, cyskalyr::Vec3{0, 1, 0}, kEpsilon);
 }
 
-void VatAtlas::evaluateVertices(const gpu::GpuAnimDriver& driver, std::span<const Vec3> rest,
-                                std::span<Vec3> outPositions, std::span<Vec3> outNormals) const {
+void VatAtlas::evaluateVertices(const gpu::GpuAnimDriver& driver, std::span<const cyskalyr::Vec3> rest,
+                                std::span<cyskalyr::Vec3> outPositions, std::span<cyskalyr::Vec3> outNormals) const {
     const cysokl::usize n = std::min<cysokl::usize>(std::min<cysokl::usize>(rest.size(), outPositions.size()), desc_.vertexCount);
     for (cysokl::usize v = 0; v < n; ++v) {
-        Vec3 d, nrm;
+        cyskalyr::Vec3 d, nrm;
         evaluateVertex(driver, static_cast<cysokl::u32>(v), d, nrm);
         outPositions[v] = rest[v] + d;
         if (v < outNormals.size()) {

@@ -84,10 +84,10 @@ cysokl::i32 OnDemandPromoter::slotOf(cysokl::u32 agent) const {
 void OnDemandPromoter::decodeBatPose(const gpu::GpuAnimDriver& driver, LocalPose& out, ModelPose& model) const {
     bat_->evaluatePalette(driver, scratchDq_.span());
     for (cysokl::u32 b = 0; b < skeleton_->boneCount(); ++b) {
-        Quat r;
-        Vec3 t;
+        cyskalyr::Quat r;
+        cyskalyr::Vec3 t;
         fromDualQuat(scratchDq_[b], r, t);
-        model[b] = mul(toMat3x4(Transform{r, t, {1, 1, 1}}), skeleton_->bindModel(b));
+        model[b] = (((cyskalyr::Transform{t, r, {1, 1, 1}}).toMat3x4()) * (skeleton_->bindModel(b)));
     }
     modelToLocal(*skeleton_, model, out);
 }

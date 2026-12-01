@@ -27,17 +27,17 @@ class SecondaryMotion {
 public:
     Status create(const Skeleton& skeleton, std::span<const SecondaryChainDesc> chains, float subStep = 1.0f / 120.0f);
     /// Snaps the particles to the animated pose (teleports, first frame).
-    void reset(const ModelPose& model, const Transform& characterWorld);
-    void update(float dt, const Transform& characterWorld, LocalPose& local, ModelPose& model,
-                Vec3 gravity = {0.0f, -9.81f, 0.0f}, Vec3 wind = {});
+    void reset(const ModelPose& model, const cyskalyr::Transform& characterWorld);
+    void update(float dt, const cyskalyr::Transform& characterWorld, LocalPose& local, ModelPose& model,
+                cyskalyr::Vec3 gravity = {0.0f, -9.81f, 0.0f}, cyskalyr::Vec3 wind = {});
 
     /// Max angle between simulated and animated directions after the last update.
     float lastMaxDeviation() const { return lastDeviation_; }
 
 private:
     struct Particle {
-        Vec3 position{};
-        Vec3 previous{};
+        cyskalyr::Vec3 position{};
+        cyskalyr::Vec3 previous{};
     };
     struct Chain {
         cysokl::u32 first = 0;
@@ -53,7 +53,7 @@ private:
     std::vector<cysokl::u32> bones_;
     std::vector<float> lengths_;
     std::vector<Particle> particles_;
-    std::vector<Vec3> animated_;
+    std::vector<cyskalyr::Vec3> animated_;
     float subStep_ = 1.0f / 120.0f;
     float accumulator_ = 0.0f;
     bool initialized_ = false;

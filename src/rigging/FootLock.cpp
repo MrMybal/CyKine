@@ -3,7 +3,7 @@
 #include "cykine/rigging/FootLock.h"
 
 #include <algorithm>
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 
 #include "cykine/rigging/IkSolvers.h"
 
@@ -32,31 +32,31 @@ Status FootLock::create(const Skeleton& skeleton, std::span<const FootDesc> feet
     return Status::Ok;
 }
 
-void FootLock::update(float dt, const Transform& world, const ITerrainRaycastProvider* terrain, LocalPose& local,
+void FootLock::update(float dt, const cyskalyr::Transform& world, const ITerrainRaycastProvider* terrain, LocalPose& local,
                       ModelPose& model) {
-    const Vec3 up = normalize(rotate(world.rotation, Vec3{0, 1, 0}));
-    const Transform toModel = inverse(world);
+    const cyskalyr::Vec3 up = cyskalyr::normalizeOr(rotate(world.rotation, cyskalyr::Vec3{0, 1, 0}), kNormalizeFallback, kEpsilon);
+    const cyskalyr::Transform toModel = cyskalyr::inverse(world);
     float minDelta = 0.0f;
-    Vec3 animatedWorld[kMaxFootLockFeet];
+    cyskalyr::Vec3 animatedWorld[kMaxFootLockFeet];
     for (cysokl::u32 i = 0; i < footCount_; ++i) {
         FootState& st = states_[i];
         const FootDesc& f = feet_[i];
-        const Vec3 animated = transformPoint(world, model.position(f.ankle));
+        const cyskalyr::Vec3 animated = transformPoint(world, model.position(f.ankle));
         animatedWorld[i] = animated;
         const float speed = (initialized_ && dt > 0.0f) ? distance(animated, st.previousAnimated) / dt : 0.0f;
         st.previousAnimated = animated;
         // Ground projection along -up. A planted foot is snapped onto the surface; a swing foot
         // keeps its animated clearance and only follows the terrain height relative to the
         // ground plane under the character root (the animation assumes flat ground there).
-        Vec3 target = animated;
-        Vec3 snapped = animated;
+        cyskalyr::Vec3 target = animated;
+        cyskalyr::Vec3 snapped = animated;
         st.grounded = false;
         if (terrain != nullptr) {
             RaycastHit hit;
-            const Vec3 origin = animated + up * settings_.raycastHeight;
+            const cyskalyr::Vec3 origin = animated + up * settings_.raycastHeight;
             if (terrain->raycast(origin, -up, settings_.raycastHeight + settings_.raycastDepth, hit)) {
                 st.grounded = true;
-                st.surfaceNormal = normalize(hit.normal, up);
+                st.surfaceNormal = cyskalyr::normalizeOr(hit.normal, up, kEpsilon);
                 snapped = hit.position + st.surfaceNormal * f.ankleHeight;
                 target = animated + up * dot(hit.position - world.translation, up);
             }
@@ -82,9 +82,9 @@ void FootLock::update(float dt, const Transform& world, const ITerrainRaycastPro
 
     // Pelvis: lower by the deepest foot so the lowest target stays reachable.
     const float desiredOffset = std::max(minDelta, -settings_.pelvisMaxDrop);
-    pelvisOffset_ += (desiredOffset - pelvisOffset_) * saturate(settings_.pelvisResponse);
-    if (std::fabs(pelvisOffset_) > 1.0e-6f) {
-        const Vec3 upModel = rotate(toModel.rotation, up);
+    pelvisOffset_ += (desiredOffset - pelvisOffset_) * cyskalyr::saturate(settings_.pelvisResponse);
+    if (cyskalyr::abs(pelvisOffset_) > 1.0e-6f) {
+        const cyskalyr::Vec3 upModel = rotate(toModel.rotation, up);
         setModelPosition(*skeleton_, local, model, pelvis_, model.position(pelvis_) + upModel * pelvisOffset_);
     }
 
@@ -92,25 +92,25 @@ void FootLock::update(float dt, const Transform& world, const ITerrainRaycastPro
     for (cysokl::u32 i = 0; i < footCount_; ++i) {
         const FootState& st = states_[i];
         const FootDesc& f = feet_[i];
-        const Quat footRotBefore = modelRotation(model, f.ankle);
+        const cyskalyr::Quat footRotBefore = modelRotation(model, f.ankle);
         TwoBoneIkSettings ik;
         ik.target = transformPoint(toModel, st.targetWorld);
         // Keep the knee in its animated bending plane (pole in front of the knee).
-        const Vec3 hip = model.position(f.hip);
-        const Vec3 knee = model.position(f.knee);
-        const Vec3 ankle = model.position(f.ankle);
-        const Vec3 axis = normalize(ankle - hip);
-        const Vec3 bend = projectOnPlane(knee - hip, axis);
-        if (lengthSq(bend) > 1.0e-8f) {
+        const cyskalyr::Vec3 hip = model.position(f.hip);
+        const cyskalyr::Vec3 knee = model.position(f.knee);
+        const cyskalyr::Vec3 ankle = model.position(f.ankle);
+        const cyskalyr::Vec3 axis = cyskalyr::normalizeOr(ankle - hip, kNormalizeFallback, kEpsilon);
+        const cyskalyr::Vec3 bend = projectOnPlane(knee - hip, axis);
+        if (cyskalyr::lengthSquared(bend) > 1.0e-8f) {
             ik.usePole = true;
-            ik.pole = knee + normalize(bend) * 0.5f;
+            ik.pole = knee + cyskalyr::normalizeOr(bend, kNormalizeFallback, kEpsilon) * 0.5f;
         }
         (void)solveTwoBoneIk(*skeleton_, local, model, f.hip, f.knee, f.ankle, ik);
         // Foot orientation: keep the animated rotation, tilted onto the surface normal.
         if (st.grounded && settings_.alignToNormal > 0.0f) {
-            const Vec3 nModel = rotate(toModel.rotation, st.surfaceNormal);
-            const Vec3 upModel = rotate(toModel.rotation, up);
-            const Quat tilt = slerp(quatIdentity(), quatFromTo(upModel, nModel), settings_.alignToNormal);
+            const cyskalyr::Vec3 nModel = rotate(toModel.rotation, st.surfaceNormal);
+            const cyskalyr::Vec3 upModel = rotate(toModel.rotation, up);
+            const cyskalyr::Quat tilt = slerp(cyskalyr::Quat::identity(), cyskalyr::Quat::fromTo(upModel, nModel), settings_.alignToNormal);
             setModelRotation(*skeleton_, local, model, f.ankle, tilt * footRotBefore);
         } else {
             setModelRotation(*skeleton_, local, model, f.ankle, footRotBefore);

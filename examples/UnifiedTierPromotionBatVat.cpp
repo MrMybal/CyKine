@@ -55,7 +55,7 @@ int main() {
     const float dt = 1.0f / 60.0f;
     const cysokl::u32 victim = 5050;
     for (int frame = 0; frame <= 300; ++frame) {
-        const Vec3 camera{100.0f, 1.7f, static_cast<float>(frame) * 0.5f};
+        const cyskalyr::Vec3 camera{100.0f, 1.7f, static_cast<float>(frame) * 0.5f};
         tiers.updateTiers(dt, camera);
         if (frame == 120) {
             // A bullet hits a far crowd agent: promote it right now (it may be in a crossfade).

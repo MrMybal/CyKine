@@ -31,10 +31,10 @@ Status Inertializer::create(cysokl::u32 boneCount) {
 }
 
 void Inertializer::computeOffsets(const LocalPose& from, const LocalPose& to, cysokl::u32 bone, float out[6]) const {
-    const Vec3 dt = from.translation(bone) - to.translation(bone);
-    const Quat qf = from.rotation(bone);
-    const Quat qt = to.rotation(bone);
-    const Vec3 dr = quatToScaledAxis(normalize(qf * conjugate(qt)));
+    const cyskalyr::Vec3 dt = from.translation(bone) - to.translation(bone);
+    const cyskalyr::Quat qf = from.rotation(bone);
+    const cyskalyr::Quat qt = to.rotation(bone);
+    const cyskalyr::Vec3 dr = cyskalyr::rotationVector(cyskalyr::normalizeOr(qf * conjugate(qt), cyskalyr::Quat::identity(), kEpsilon));
     out[0] = dt.x;
     out[1] = dt.y;
     out[2] = dt.z;
@@ -78,25 +78,25 @@ void Inertializer::start(const LocalPose& prevOutput, const LocalPose& prevPrevO
     // first output equals the source continued at its own velocity (C0 + C1 by construction).
     const float invDt = dt > kEpsilon ? 1.0f / dt : 0.0f;
     for (cysokl::u32 b = 0; b < boneCount_; ++b) {
-        const Vec3 tPrev = prevOutput.translation(b);
-        const Vec3 tPrevPrev = prevPrevOutput.translation(b);
-        const Quat qPrev = prevOutput.rotation(b);
-        const Quat qPrevPrev = alignHemisphere(prevPrevOutput.rotation(b), qPrev);
-        const Vec3 tTarget = target.translation(b);
-        const Quat qTarget = alignHemisphere(target.rotation(b), qPrev);
+        const cyskalyr::Vec3 tPrev = prevOutput.translation(b);
+        const cyskalyr::Vec3 tPrevPrev = prevPrevOutput.translation(b);
+        const cyskalyr::Quat qPrev = prevOutput.rotation(b);
+        const cyskalyr::Quat qPrevPrev = alignHemisphere(prevPrevOutput.rotation(b), qPrev);
+        const cyskalyr::Vec3 tTarget = target.translation(b);
+        const cyskalyr::Quat qTarget = alignHemisphere(target.rotation(b), qPrev);
         // Source extrapolation (one frame at constant velocity).
-        const Vec3 tExtrap = tPrev + (tPrev - tPrevPrev);
-        const Quat qExtrap = normalize((qPrev * conjugate(qPrevPrev)) * qPrev);
+        const cyskalyr::Vec3 tExtrap = tPrev + (tPrev - tPrevPrev);
+        const cyskalyr::Quat qExtrap = cyskalyr::normalizeOr((qPrev * conjugate(qPrevPrev)) * qPrev, cyskalyr::Quat::identity(), kEpsilon);
         // Offsets at n and n-1 (target at n-1 when available, else target at n).
-        const Vec3 tTargetPrev = targetPrev != nullptr ? targetPrev->translation(b) : tTarget;
-        const Quat qTargetPrev = targetPrev != nullptr ? alignHemisphere(targetPrev->rotation(b), qTarget) : qTarget;
-        const Vec3 x0t = tExtrap - tTarget;
-        const Vec3 xPrevT = tPrev - tTargetPrev;
-        const Quat offNow = normalize(qExtrap * conjugate(qTarget));
-        const Quat offPrev = normalize(qPrev * conjugate(qTargetPrev));
-        const Vec3 x0r = quatToScaledAxis(offNow);
-        const Vec3 v0r = quatToScaledAxis(normalize(offNow * conjugate(offPrev))) * invDt;
-        const Vec3 v0t = (x0t - xPrevT) * invDt;
+        const cyskalyr::Vec3 tTargetPrev = targetPrev != nullptr ? targetPrev->translation(b) : tTarget;
+        const cyskalyr::Quat qTargetPrev = targetPrev != nullptr ? alignHemisphere(targetPrev->rotation(b), qTarget) : qTarget;
+        const cyskalyr::Vec3 x0t = tExtrap - tTarget;
+        const cyskalyr::Vec3 xPrevT = tPrev - tTargetPrev;
+        const cyskalyr::Quat offNow = cyskalyr::normalizeOr(qExtrap * conjugate(qTarget), cyskalyr::Quat::identity(), kEpsilon);
+        const cyskalyr::Quat offPrev = cyskalyr::normalizeOr(qPrev * conjugate(qTargetPrev), cyskalyr::Quat::identity(), kEpsilon);
+        const cyskalyr::Vec3 x0r = cyskalyr::rotationVector(offNow);
+        const cyskalyr::Vec3 v0r = cyskalyr::rotationVector(cyskalyr::normalizeOr(offNow * conjugate(offPrev), cyskalyr::Quat::identity(), kEpsilon)) * invDt;
+        const cyskalyr::Vec3 v0t = (x0t - xPrevT) * invDt;
         const float x0[6] = {x0t.x, x0t.y, x0t.z, x0r.x, x0r.y, x0r.z};
         const float v0[6] = {v0t.x, v0t.y, v0t.z, v0r.x, v0r.y, v0r.z};
         for (cysokl::u32 c = 0; c < kChannels; ++c) {
@@ -134,11 +134,11 @@ void Inertializer::apply(const LocalPose& target, float dt, LocalPose& out) {
     const float t = elapsed_;
     for (cysokl::u32 b = 0; b < boneCount_; ++b) {
         const float* k = coeffs_.data() + static_cast<cysokl::usize>(b) * kChannels * kCoeffs;
-        const Vec3 xt{evalChannel(k, t), evalChannel(k + kCoeffs, t), evalChannel(k + 2 * kCoeffs, t)};
-        const Vec3 xr{evalChannel(k + 3 * kCoeffs, t), evalChannel(k + 4 * kCoeffs, t), evalChannel(k + 5 * kCoeffs, t)};
-        Transform x = target.get(b);
+        const cyskalyr::Vec3 xt{evalChannel(k, t), evalChannel(k + kCoeffs, t), evalChannel(k + 2 * kCoeffs, t)};
+        const cyskalyr::Vec3 xr{evalChannel(k + 3 * kCoeffs, t), evalChannel(k + 4 * kCoeffs, t), evalChannel(k + 5 * kCoeffs, t)};
+        cyskalyr::Transform x = target.get(b);
         x.translation = x.translation + xt;
-        x.rotation = normalize(quatFromScaledAxis(xr) * x.rotation);
+        x.rotation = cyskalyr::normalizeOr(cyskalyr::fromRotationVector(xr) * x.rotation, cyskalyr::Quat::identity(), kEpsilon);
         out.set(b, x);
     }
     elapsed_ += dt;

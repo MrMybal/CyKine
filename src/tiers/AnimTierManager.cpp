@@ -2,7 +2,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/tiers/AnimTierManager.h"
 
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 
 #include "simd/SimdKernels.h"
 
@@ -79,7 +79,7 @@ cysokl::i32 AnimTierManager::addAgent(const AgentDesc& d) {
     const cysokl::u32 a = freeList_[--freeCount_];
     active_[a] = 1;
     clipA_[a] = clipB_[a] = d.clip;
-    timeA_[a] = timeB_[a] = clamp(d.startTime, 0.0f, 1.0f);
+    timeA_[a] = timeB_[a] = cyskalyr::clamp(d.startTime, 0.0f, 1.0f);
     speed_[a] = d.speed;
     rateA_[a] = rateB_[a] = rateFor(d.clip, d.speed);
     loopA_[a] = loopB_[a] = d.loop ? 1.0f : 0.0f;
@@ -149,7 +149,7 @@ void AnimTierManager::setSpeed(cysokl::u32 a, float speed) {
     rateB_[a] = rateFor(clipB_[a], speed);
 }
 
-void AnimTierManager::setPosition(cysokl::u32 a, Vec3 p) {
+void AnimTierManager::setPosition(cysokl::u32 a, cyskalyr::Vec3 p) {
     posX_[a] = p.x;
     posY_[a] = p.y;
     posZ_[a] = p.z;
@@ -185,7 +185,7 @@ void AnimTierManager::writeDriver(cysokl::u32 a) {
     d.flags = flags;
 }
 
-void AnimTierManager::updateTiers(float dt, Vec3 cam) {
+void AnimTierManager::updateTiers(float dt, cyskalyr::Vec3 cam) {
     // 1. Every timer / crossfade weight in three SIMD passes.
     const simd::SimdKernels& k = simd::activeKernels();
     k.advanceNormalizedTimes(timeA_.data(), rateA_.data(), loopA_.data(), stride_, dt);
@@ -238,7 +238,7 @@ void AnimTierManager::updateTiers(float dt, Vec3 cam) {
             continue;
         }
         const float dx = posX_[a] - cam.x, dy = posY_[a] - cam.y, dz = posZ_[a] - cam.z;
-        const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+        const float dist = cyskalyr::sqrt(dx * dx + dy * dy + dz * dz);
         const cysokl::u8 cur = desired_[a];
         const cysokl::u8 raw = bandOf(dist);
         if (raw != cur) {
@@ -248,7 +248,7 @@ void AnimTierManager::updateTiers(float dt, Vec3 cam) {
     }
 }
 
-void AnimTierManager::refreshDesiredTiers(Vec3 cam) {
+void AnimTierManager::refreshDesiredTiers(cyskalyr::Vec3 cam) {
     const cysokl::u32 saved = settings_.tierUpdateSlices;
     settings_.tierUpdateSlices = 1;
     const cysokl::u32 cursor = sliceCursor_;

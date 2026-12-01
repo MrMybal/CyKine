@@ -3,7 +3,7 @@
 #include "cykine/cook/BatVatBaker.h"
 
 #include <algorithm>
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 #include <vector>
 
 #include "cykine/clip/ClipSampler.h"
@@ -16,8 +16,8 @@ namespace {
 struct ClipBake {
     cysokl::u32 frames = 0;
     float rate = 0.0f;
-    std::vector<DualQuat> dqs;  // frames * bones, real.w >= 0
-    std::vector<Vec3> joints;   // frames * bones (reference joint positions)
+    std::vector<cyskalyr::DualQuat> dqs;  // frames * bones, real.w >= 0
+    std::vector<cyskalyr::Vec3> joints;   // frames * bones (reference joint positions)
 };
 
 void bakeClip(const Skeleton& skeleton, const AnimClip& clip, float rate, ClipSampler& sampler, LocalPose& pose,
@@ -25,7 +25,7 @@ void bakeClip(const Skeleton& skeleton, const AnimClip& clip, float rate, ClipSa
     const cysokl::u32 n = skeleton.boneCount();
     const float d = clip.duration();
     out.rate = rate;
-    out.frames = std::max<cysokl::u32>(2u, static_cast<cysokl::u32>(std::lround(d * rate)) + 1u);
+    out.frames = std::max<cysokl::u32>(2u, static_cast<cysokl::u32>(cyskalyr::roundToInt(d * rate)) + 1u);
     out.dqs.clear();
     out.joints.clear();
     for (cysokl::u32 f = 0; f < out.frames; ++f) {
@@ -33,11 +33,11 @@ void bakeClip(const Skeleton& skeleton, const AnimClip& clip, float rate, ClipSa
         sampler.sample(clip, t, pose, true);
         localToModel(skeleton, pose, model);
         for (cysokl::u32 b = 0; b < n; ++b) {
-            const Mat3x4 skin = mul(model[b], skeleton.inverseBindModel(b));
-            DualQuat q = toDualQuat(quatFromMat3x4(skin), translationOf(skin));
+            const cyskalyr::Mat3x4 skin = (model[b] * skeleton.inverseBindModel(b));
+            cyskalyr::DualQuat q = cyskalyr::DualQuat::fromRotationTranslation(cyskalyr::decompose(skin).transform.rotation, skin.translation());
             if (q.real.w < 0.0f) {
-                q.real = negate(q.real);
-                q.dual = negate(q.dual);
+                q.real = (-q.real);
+                q.dual = (-q.dual);
             }
             out.dqs.push_back(q);
             out.joints.push_back(model.position(b));
@@ -47,11 +47,11 @@ void bakeClip(const Skeleton& skeleton, const AnimClip& clip, float rate, ClipSa
 
 /// Max distance, at mid-frames, between DQ interpolation (BAT) and point interpolation (VAT).
 float interpolationDivergence(const Skeleton& skeleton, const ClipBake& c, const SkinnedMesh* mesh,
-                              std::span<const Vec3> virtualPoints, std::span<const cysokl::u32> virtualBones) {
+                              std::span<const cyskalyr::Vec3> virtualPoints, std::span<const cysokl::u32> virtualBones) {
     const cysokl::u32 n = skeleton.boneCount();
     float worst = 0.0f;
-    std::vector<DualQuat> p0(n), p1(n), pm(n);
-    std::vector<Vec3> v0, v1, vm, nrm;
+    std::vector<cyskalyr::DualQuat> p0(n), p1(n), pm(n);
+    std::vector<cyskalyr::Vec3> v0, v1, vm, nrm;
     if (mesh != nullptr) {
         v0.resize(mesh->vertexCount());
         v1.resize(mesh->vertexCount());
@@ -83,14 +83,14 @@ float interpolationDivergence(const Skeleton& skeleton, const ClipBake& c, const
         } else {
             for (cysokl::usize k = 0; k < virtualPoints.size(); ++k) {
                 const cysokl::u32 b = virtualBones[k];
-                Quat r;
-                Vec3 t;
+                cyskalyr::Quat r;
+                cyskalyr::Vec3 t;
                 fromDualQuat(p0[b], r, t);
-                const Vec3 a0 = rotate(r, virtualPoints[k]) + t;
+                const cyskalyr::Vec3 a0 = rotate(r, virtualPoints[k]) + t;
                 fromDualQuat(p1[b], r, t);
-                const Vec3 a1 = rotate(r, virtualPoints[k]) + t;
+                const cyskalyr::Vec3 a1 = rotate(r, virtualPoints[k]) + t;
                 fromDualQuat(pm[b], r, t);
-                const Vec3 am = rotate(r, virtualPoints[k]) + t;
+                const cyskalyr::Vec3 am = rotate(r, virtualPoints[k]) + t;
                 worst = std::max(worst, distance(am, (a0 + a1) * 0.5f));
             }
         }
@@ -117,19 +117,19 @@ Status bakeBatAtlas(const Skeleton& skeleton, std::span<const AnimClip* const> c
         return s;
     }
     // Virtual vertices (bind space) when no mesh is given: one point per bone at its descendant extent.
-    std::vector<Vec3> virtualPoints;
+    std::vector<cyskalyr::Vec3> virtualPoints;
     std::vector<cysokl::u32> virtualBones;
     for (cysokl::u32 b = 0; b < n; ++b) {
-        const Vec3 origin = translationOf(skeleton.bindModel(b));
+        const cyskalyr::Vec3 origin = skeleton.bindModel(b).translation();
         const float reach = std::max(skeleton.descendantExtent(b), 0.1f);
-        for (const Vec3 axis : {Vec3{reach, 0, 0}, Vec3{0, reach, 0}, Vec3{0, 0, reach}}) {
+        for (const cyskalyr::Vec3 axis : {cyskalyr::Vec3{reach, 0, 0}, cyskalyr::Vec3{0, reach, 0}, cyskalyr::Vec3{0, 0, reach}}) {
             virtualPoints.push_back(origin + axis);
             virtualBones.push_back(b);
         }
     }
     std::vector<gpu::GpuAtlasClip> table;
-    std::vector<DualQuat> dqs;
-    std::vector<Vec3> joints;
+    std::vector<cyskalyr::DualQuat> dqs;
+    std::vector<cyskalyr::Vec3> joints;
     cysokl::u32 offset = 0;
     float worstInterp = 0.0f, maxRate = 0.0f;
     ClipBake bake;
@@ -140,7 +140,7 @@ Status bakeBatAtlas(const Skeleton& skeleton, std::span<const AnimClip* const> c
         // Rates are integer multiples of the clip key rate: every CPU key is a baked frame, so the
         // BAT interpolation never cuts the corners of the piecewise-linear CPU curves.
         const float keyRate = clip->sampleRate();
-        cysokl::u32 multiple = std::max<cysokl::u32>(1u, static_cast<cysokl::u32>(std::ceil(settings.sampleRate / keyRate - 1.0e-4f)));
+        cysokl::u32 multiple = std::max<cysokl::u32>(1u, static_cast<cysokl::u32>(cyskalyr::ceil(settings.sampleRate / keyRate - 1.0e-4f)));
         float rate = keyRate * static_cast<float>(multiple);
         float divergence = 0.0f;
         for (;;) {
@@ -151,8 +151,8 @@ Status bakeBatAtlas(const Skeleton& skeleton, std::span<const AnimClip* const> c
                 break;
             }
             // Divergence ~ 1 / rate^2: jump close to the target multiple, then refine.
-            const float factor = std::sqrt(divergence / settings.interpolationTolerance);
-            const cysokl::u32 next = static_cast<cysokl::u32>(std::ceil(static_cast<float>(multiple) * factor));
+            const float factor = cyskalyr::sqrt(divergence / settings.interpolationTolerance);
+            const cysokl::u32 next = static_cast<cysokl::u32>(cyskalyr::ceil(static_cast<float>(multiple) * factor));
             multiple = std::max(multiple + 1, std::min(next, static_cast<cysokl::u32>(settings.maxSampleRate / keyRate)));
             rate = keyRate * static_cast<float>(multiple);
         }
@@ -164,16 +164,16 @@ Status bakeBatAtlas(const Skeleton& skeleton, std::span<const AnimClip* const> c
         offset += bake.frames;
     }
     float dualScale = 1.0e-6f;
-    for (const DualQuat& q : dqs) {
-        dualScale = std::max({dualScale, std::fabs(q.dual.x), std::fabs(q.dual.y), std::fabs(q.dual.z), std::fabs(q.dual.w)});
+    for (const cyskalyr::DualQuat& q : dqs) {
+        dualScale = std::max({dualScale, cyskalyr::abs(q.dual.x), cyskalyr::abs(q.dual.y), cyskalyr::abs(q.dual.z), cyskalyr::abs(q.dual.w)});
     }
     std::vector<cysokl::u32> records;
     records.reserve(dqs.size() * 4);
-    for (const DualQuat& q : dqs) {
-        records.push_back(gpupack::packSnorm16x2(q.real.x, q.real.y));
-        records.push_back(gpupack::packSnorm16x2(q.real.z, q.real.w));
-        records.push_back(gpupack::packSnorm16x2(q.dual.x / dualScale, q.dual.y / dualScale));
-        records.push_back(gpupack::packSnorm16x2(q.dual.z / dualScale, q.dual.w / dualScale));
+    for (const cyskalyr::DualQuat& q : dqs) {
+        records.push_back(cyskalyr::packSnorm16x2(cyskalyr::Vec2{q.real.x, q.real.y}));
+        records.push_back(cyskalyr::packSnorm16x2(cyskalyr::Vec2{q.real.z, q.real.w}));
+        records.push_back(cyskalyr::packSnorm16x2(cyskalyr::Vec2{q.dual.x / dualScale, q.dual.y / dualScale}));
+        records.push_back(cyskalyr::packSnorm16x2(cyskalyr::Vec2{q.dual.z / dualScale, q.dual.w / dualScale}));
     }
     s = out.assign(n, dualScale, std::move(table), std::move(records));
     if (failed(s)) {
@@ -187,13 +187,13 @@ Status bakeBatAtlas(const Skeleton& skeleton, std::span<const AnimClip* const> c
         float worst = 0.0f;
         for (cysokl::u32 f = 0; f < out.desc().totalFrames; ++f) {
             for (cysokl::u32 b = 0; b < n; ++b) {
-                Quat r;
-                Vec3 t;
+                cyskalyr::Quat r;
+                cyskalyr::Vec3 t;
                 DualQuat8 nq = out.record(f, b);
                 normalizeDualQuat(nq);
                 fromDualQuat(toDualQuat(nq), r, t);
-                const Mat3x4 skin = toMat3x4(Transform{r, t, {1, 1, 1}});
-                const Vec3 joint = transformPoint(skin, translationOf(skeleton.bindModel(b)));
+                const cyskalyr::Mat3x4 skin = (cyskalyr::Transform{t, r, {1, 1, 1}}).toMat3x4();
+                const cyskalyr::Vec3 joint = transformPoint(skin, skeleton.bindModel(b).translation());
                 worst = std::max(worst, distance(joint, joints[static_cast<cysokl::usize>(f) * n + b]));
             }
         }
@@ -209,10 +209,10 @@ Status bakeVatAtlas(const SkinnedMesh& mesh, const BatAtlas& bat, VatAtlas& out,
     }
     const cysokl::u32 vc = mesh.vertexCount();
     const cysokl::u32 total = bat.desc().totalFrames;
-    std::vector<DualQuat> palette(bat.boneCount());
-    std::vector<Vec3> pos(vc), nrm(vc);
-    std::vector<Vec3> deltas(static_cast<cysokl::usize>(total) * vc);
-    std::vector<Vec3> normals(static_cast<cysokl::usize>(total) * vc);
+    std::vector<cyskalyr::DualQuat> palette(bat.boneCount());
+    std::vector<cyskalyr::Vec3> pos(vc), nrm(vc);
+    std::vector<cyskalyr::Vec3> deltas(static_cast<cysokl::usize>(total) * vc);
+    std::vector<cyskalyr::Vec3> normals(static_cast<cysokl::usize>(total) * vc);
     for (cysokl::u32 f = 0; f < total; ++f) {
         for (cysokl::u32 b = 0; b < bat.boneCount(); ++b) {
             DualQuat8 q = bat.record(f, b);
@@ -222,25 +222,25 @@ Status bakeVatAtlas(const SkinnedMesh& mesh, const BatAtlas& bat, VatAtlas& out,
         skinDualQuat(mesh, palette, pos, nrm);
         for (cysokl::u32 v = 0; v < vc; ++v) {
             deltas[static_cast<cysokl::usize>(f) * vc + v] = pos[v] - mesh.positions[v];
-            normals[static_cast<cysokl::usize>(f) * vc + v] = normalize(nrm[v], {0, 1, 0});
+            normals[static_cast<cysokl::usize>(f) * vc + v] = cyskalyr::normalizeOr(nrm[v], cyskalyr::Vec3{0, 1, 0}, kEpsilon);
         }
     }
     float scale = 1.0e-6f;
-    for (const Vec3& d : deltas) {
-        scale = std::max({scale, std::fabs(d.x), std::fabs(d.y), std::fabs(d.z)});
+    for (const cyskalyr::Vec3& d : deltas) {
+        scale = std::max({scale, cyskalyr::abs(d.x), cyskalyr::abs(d.y), cyskalyr::abs(d.z)});
     }
     std::vector<cysokl::u32> records;
     records.reserve(deltas.size() * 2);
     float worst = 0.0f;
     for (cysokl::usize i = 0; i < deltas.size(); ++i) {
-        const Vec3 d = deltas[i] / scale;
-        const Vec2 oct = gpupack::octEncode(normals[i]);
-        records.push_back(gpupack::packSnorm16x2(d.x, d.y));
-        records.push_back((gpupack::packSnorm16x2(d.z, 0.0f) & 0xFFFFu) | (gpupack::packSnorm8(oct.x) << 16) |
-                          (gpupack::packSnorm8(oct.y) << 24));
-        const Vec3 q{gpupack::unpackSnorm16(records[records.size() - 2]) * scale,
-                     gpupack::unpackSnorm16(records[records.size() - 2] >> 16) * scale,
-                     gpupack::unpackSnorm16(records.back()) * scale};
+        const cyskalyr::Vec3 d = deltas[i] / scale;
+        const cyskalyr::Vec2 oct = cyskalyr::octEncode(normals[i]);
+        records.push_back(cyskalyr::packSnorm16x2(cyskalyr::Vec2{d.x, d.y}));
+        records.push_back((cyskalyr::packSnorm16x2(cyskalyr::Vec2{d.z, 0.0f}) & 0xFFFFu) | (static_cast<cysokl::u32>(static_cast<cysokl::u8>(cyskalyr::packSnorm8(oct.x))) << 16) |
+                          (static_cast<cysokl::u32>(static_cast<cysokl::u8>(cyskalyr::packSnorm8(oct.y))) << 24));
+        const cyskalyr::Vec3 q{cyskalyr::unpackSnorm16(static_cast<cysokl::i16>(static_cast<cysokl::u16>(records[records.size() - 2]))) * scale,
+                     cyskalyr::unpackSnorm16(static_cast<cysokl::i16>(static_cast<cysokl::u16>(records[records.size() - 2] >> 16))) * scale,
+                     cyskalyr::unpackSnorm16(static_cast<cysokl::i16>(static_cast<cysokl::u16>(records.back()))) * scale};
         worst = std::max(worst, distance(q, deltas[i]));
     }
     std::vector<gpu::GpuAtlasClip> clips(bat.clipCount());

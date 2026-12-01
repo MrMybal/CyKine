@@ -17,25 +17,25 @@ namespace cykine {
 inline constexpr cysokl::u32 kMaxSupportPoints = 16;
 
 struct SupportPolygon {
-    Vec2 points[kMaxSupportPoints];  // CCW convex hull in the (e1, e2) ground basis
+    cyskalyr::Vec2 points[kMaxSupportPoints]{};  // CCW convex hull in the (e1, e2) ground basis
     cysokl::u32 count = 0;
-    Vec3 origin{};  // plane origin (world)
-    Vec3 e1{1, 0, 0};
-    Vec3 e2{0, 0, 1};
-    Vec2 project(Vec3 p) const { return {dot(p - origin, e1), dot(p - origin, e2)}; }
-    Vec3 unproject(Vec2 q) const { return origin + e1 * q.x + e2 * q.y; }
+    cyskalyr::Vec3 origin{};  // plane origin (world)
+    cyskalyr::Vec3 e1{1, 0, 0};
+    cyskalyr::Vec3 e2{0, 0, 1};
+    cyskalyr::Vec2 project(cyskalyr::Vec3 p) const { return {dot(p - origin, e1), dot(p - origin, e2)}; }
+    cyskalyr::Vec3 unproject(cyskalyr::Vec2 q) const { return origin + e1 * q.x + e2 * q.y; }
     /// Signed distance (> 0 inside) from a 2D point to the polygon.
-    float signedDistance(Vec2 p) const;
-    Vec2 closestPoint(Vec2 p) const;
+    float signedDistance(cyskalyr::Vec2 p) const;
+    cyskalyr::Vec2 closestPoint(cyskalyr::Vec2 p) const;
 };
 
 /// Builds the support polygon from foot soles (rectangles) projected on the plane ⊥ up.
-void buildSupportPolygon(std::span<const Vec3> footPositions, std::span<const Quat> footRotations,
+void buildSupportPolygon(std::span<const cyskalyr::Vec3> footPositions, std::span<const cyskalyr::Quat> footRotations,
                          std::span<const cysokl::u8> planted, float footLength, float footWidth, float heelOffset,
-                         Vec3 up, SupportPolygon& out);
+                         cyskalyr::Vec3 up, SupportPolygon& out);
 
 /// Mass-weighted center of mass (and velocity) of physics bodies.
-Vec3 computeCenterOfMass(std::span<const PhysicsBodyState> bodies, Vec3* velocity = nullptr);
+cyskalyr::Vec3 computeCenterOfMass(std::span<const PhysicsBodyState> bodies, cyskalyr::Vec3* velocity = nullptr);
 
 enum class BalanceState : cysokl::u8 { Balanced = 0, Stumbling = 1, Falling = 2 };
 
@@ -57,16 +57,16 @@ struct BalanceSettings {
 
 struct BalanceStatus {
     BalanceState state = BalanceState::Balanced;
-    Vec3 com{};
-    Vec3 comVelocity{};
-    Vec3 capturePoint{};       // on the support plane (world)
+    cyskalyr::Vec3 com{};
+    cyskalyr::Vec3 comVelocity{};
+    cyskalyr::Vec3 capturePoint{};       // on the support plane (world)
     float margin = 0.0f;       // signed capture point distance to the polygon (> 0 inside)
     cysokl::i32 steppingFoot = -1; // 0 / 1 while stumbling
-    Vec3 swingTarget{};        // current swing foot position (world), arc included
-    Vec3 stepLanding{};        // predicted landing position (world)
+    cyskalyr::Vec3 swingTarget{};        // current swing foot position (world), arc included
+    cyskalyr::Vec3 stepLanding{};        // predicted landing position (world)
     float stepProgress = 0.0f;
     cysokl::u32 stepsTaken = 0;
-    Vec3 fallDirection{};      // unit, on the support plane
+    cyskalyr::Vec3 fallDirection{};      // unit, on the support plane
     SupportPolygon polygon{};
 };
 
@@ -77,20 +77,20 @@ public:
 
     /// feet: world ankle positions / rotations of the 2 feet. `terrain` (optional)
     /// projects landings on the ground. Zero allocation.
-    const BalanceStatus& update(float dt, Vec3 com, Vec3 comVelocity, Vec3 gravity, std::span<const Vec3> feet,
-                                std::span<const Quat> footRotations, const ITerrainRaycastProvider* terrain = nullptr);
+    const BalanceStatus& update(float dt, cyskalyr::Vec3 com, cyskalyr::Vec3 comVelocity, cyskalyr::Vec3 gravity, std::span<const cyskalyr::Vec3> feet,
+                                std::span<const cyskalyr::Quat> footRotations, const ITerrainRaycastProvider* terrain = nullptr);
     const BalanceStatus& status() const { return status_; }
     /// Planted foot positions (the swing foot reports its landing once done).
-    Vec3 plantedFoot(cysokl::u32 i) const { return planted_[i]; }
+    cyskalyr::Vec3 plantedFoot(cysokl::u32 i) const { return planted_[i]; }
 
 private:
-    Vec3 predictLanding(Vec3 cp, Vec2 cop, float omega0, float remaining, Vec3 up, Vec3 stanceFoot,
+    cyskalyr::Vec3 predictLanding(cyskalyr::Vec3 cp, cyskalyr::Vec2 cop, float omega0, float remaining, cyskalyr::Vec3 up, cyskalyr::Vec3 stanceFoot,
                         float groundHeight, const ITerrainRaycastProvider* terrain) const;
 
     BalanceSettings settings_{};
     BalanceStatus status_{};
-    Vec3 planted_[2]{};
-    Vec3 stepStart_{};
+    cyskalyr::Vec3 planted_[2]{};
+    cyskalyr::Vec3 stepStart_{};
     float landingWait_ = 0.0f;
     bool initialized_ = false;
 };

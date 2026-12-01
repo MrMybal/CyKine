@@ -5,7 +5,7 @@
 // from a GLB container.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include <cysokl/types/Primitives.h>
-#include <cmath>
+#include <cyskalyr/core/Math.h>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -73,7 +73,7 @@ Asset makeAsset(bool embedded) {
         putFloats(b, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -static_cast<float>(j), 0, 1});
     }
     putFloats(b, {0.0f, 0.5f, 1.0f});  // 192: times
-    const float s05 = std::sin(0.25f), c05 = std::cos(0.25f), s1 = std::sin(0.5f), c1 = std::cos(0.5f);
+    const float s05 = cyskalyr::sin(0.25f), c05 = cyskalyr::cos(0.25f), s1 = cyskalyr::sin(0.5f), c1 = cyskalyr::cos(0.5f);
     putFloats(b, {0, 0, 0, 1, 0, 0, s05, c05, 0, 0, s1, c1});           // 204: mid rotations (Z)
     putFloats(b, {0, 0, 0, 0, 0, 0.5f, 0, 0, 1.0f});                       // 252: root translations (STEP)
     putFloats(b, {0.1f, 0.5f, 0.0f, 0.1f, 1.5f, 0.0f, 0.1f, 2.0f, 0.0f});  // 288: positions
@@ -142,9 +142,9 @@ void checkResult(const GltfImportResult& r, const char* label) {
     const cysokl::i32 root = s.findBone("root"), mid = s.findBone("mid"), tip = s.findBone("tip");
     CYK_CHECK(root >= 0 && mid >= 0 && tip >= 0);
     CYK_CHECK(s.parent(static_cast<cysokl::u32>(mid)) == root && s.parent(static_cast<cysokl::u32>(tip)) == mid);
-    CYK_CHECK_NEAR(translationOf(s.bindModel(static_cast<cysokl::u32>(tip))).y, 2.0f, 1e-6f);
-    const Mat3x4 id = mul(s.bindModel(static_cast<cysokl::u32>(mid)), s.inverseBindModel(static_cast<cysokl::u32>(mid)));
-    CYK_CHECK_NEAR(id.m[1][3], 0.0f, 1e-6f);
+    CYK_CHECK_NEAR((s.bindModel(static_cast<cysokl::u32>(tip))).translation().y, 2.0f, 1e-6f);
+    const cyskalyr::Mat3x4 id = ((s.bindModel(static_cast<cysokl::u32>(mid))) * (s.inverseBindModel(static_cast<cysokl::u32>(mid))));
+    CYK_CHECK_NEAR(id.at(1, 3), 0.0f, 1e-6f);
     CYK_CHECK(r.clips.size() == 1);
     const RawAnimClip& c = r.clips[0];
     CYK_CHECK(c.name == "wave");
@@ -152,8 +152,8 @@ void checkResult(const GltfImportResult& r, const char* label) {
     CYK_CHECK_NEAR(c.duration(), 1.0f, 1e-5f);
     const RawBoneTrack& tm = c.tracks[static_cast<cysokl::u32>(mid)];
     CYK_CHECK(tm.rotations.size() == 31);
-    CYK_CHECK_NEAR(quatAngleBetween(tm.rotations[15], quatFromAxisAngle({0, 0, 1}, 0.5f)), 0.0f, 1e-4f);
-    CYK_CHECK_NEAR(quatAngleBetween(tm.rotations[6], quatFromAxisAngle({0, 0, 1}, 0.2f)), 0.0f, 1e-4f);
+    CYK_CHECK_NEAR(cyskalyr::rotationAngle(tm.rotations[15] * cyskalyr::conjugate(cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, 0.5f))), 0.0f, 1e-4f);
+    CYK_CHECK_NEAR(cyskalyr::rotationAngle(tm.rotations[6] * cyskalyr::conjugate(cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, 0.2f))), 0.0f, 1e-4f);
     const RawBoneTrack& tr = c.tracks[static_cast<cysokl::u32>(root)];
     CYK_CHECK(tr.translations.size() == 31);
     CYK_CHECK_NEAR(tr.translations[12].z, 0.0f, 1e-6f);  // STEP: t = 0.4 -> key 0
@@ -182,12 +182,12 @@ void testPipeline(const GltfImportResult& r) {
               model.create(r.skeleton) == Status::Ok);
     sampler.sample(clip, 1.0f, pose);
     localToModel(r.skeleton, pose, model);
-    std::vector<DualQuat> dq(3);
+    std::vector<cyskalyr::DualQuat> dq(3);
     buildDualQuatPalette(model.span(), r.skeleton.inverseBindModels(), dq);
-    std::vector<Vec3> p(3), n(3);
+    std::vector<cyskalyr::Vec3> p(3), n(3);
     skinDualQuat(r.mesh, dq, p, n);
     // v1 = (0.1, 1.5, 0) rotated by 1 rad around Z about the mid joint (0, 1, 0), root moved by z = 1.
-    const Vec3 expected = Vec3{0, 1, 1.0f} + rotate(quatFromAxisAngle({0, 0, 1}, 1.0f), Vec3{0.1f, 0.5f, 0.0f});
+    const cyskalyr::Vec3 expected = cyskalyr::Vec3{0, 1, 1.0f} + rotate(cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, 1.0f), cyskalyr::Vec3{0.1f, 0.5f, 0.0f});
     CYK_CHECK_NEAR(distance(p[1], expected), 0.0f, 1e-3f);
     float curve = 0.0f;
     sampler.sampleCurves(clip, 0.25f, &curve, 1);

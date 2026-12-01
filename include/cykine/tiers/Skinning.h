@@ -15,8 +15,8 @@
 namespace cykine {
 
 struct SkinnedMesh {
-    std::vector<Vec3> positions;  // bind (rest) pose, model space
-    std::vector<Vec3> normals;
+    std::vector<cyskalyr::Vec3> positions;  // bind (rest) pose, model space
+    std::vector<cyskalyr::Vec3> normals;
     std::vector<std::array<cysokl::u16, 4>> joints;
     std::vector<std::array<float, 4>> weights;  // normalized (sum = 1)
 
@@ -27,13 +27,13 @@ struct SkinnedMesh {
 };
 
 /// Dual quaternion linear blending (DLB) skinning. Zero allocation.
-void skinDualQuat(const SkinnedMesh& mesh, std::span<const DualQuat> palette, std::span<Vec3> outPositions,
-                  std::span<Vec3> outNormals);
-/// Linear blend skinning with Mat3x4 palette. Zero allocation.
-void skinLinear(const SkinnedMesh& mesh, std::span<const Mat3x4> palette, std::span<Vec3> outPositions,
-                std::span<Vec3> outNormals);
+void skinDualQuat(const SkinnedMesh& mesh, std::span<const cyskalyr::DualQuat> palette, std::span<cyskalyr::Vec3> outPositions,
+                  std::span<cyskalyr::Vec3> outNormals);
+/// Linear blend skinning with cyskalyr::Mat3x4 palette. Zero allocation.
+void skinLinear(const SkinnedMesh& mesh, std::span<const cyskalyr::Mat3x4> palette, std::span<cyskalyr::Vec3> outPositions,
+                std::span<cyskalyr::Vec3> outNormals);
 
 /// Skinning dual quaternions from a model pose (model * inverseBind).
-void buildDualQuatPalette(std::span<const Mat3x4> model, std::span<const Mat3x4> inverseBind, std::span<DualQuat> out);
+void buildDualQuatPalette(std::span<const cyskalyr::Mat3x4> model, std::span<const cyskalyr::Mat3x4> inverseBind, std::span<cyskalyr::DualQuat> out);
 
 }  // namespace cykine
