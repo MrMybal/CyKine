@@ -16,8 +16,10 @@ lui, **CySokl 0.2**), retrouvée par `find_dependency` ; le consommateur ajoute 
 `CMAKE_PREFIX_PATH`, dans la même variante (statique ou partagée) pour tout le processus. En plus :
 Threads sous POSIX, `Cyphys` si le pont est construit.
 
-`cykine::libraryFloatEnvironmentIsStrict()` vaut faux si CyKine a été compilé avec contraction FMA
-ou fast-math.
+Palier SIMD : celui de Cyngine, `cysokl::activeCpuBackend()`, commun à CySokl, CySkalyr et CyKine.
+On le borne avec `CYSOKL_MAX_CPU_BACKEND` ou `cykine::setSimdLevel()` ; la variable `CYKINE_SIMD`
+n'existe plus. `cykine::libraryFloatEnvironmentIsStrict()` vaut faux si CyKine a été compilé avec
+contraction FMA ou fast-math.
 
 ---
 

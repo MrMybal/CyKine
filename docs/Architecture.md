@@ -45,8 +45,8 @@ le parallélisme par `IJobSystem`.
   `operator new` et comptent aussi `alignedAllocate()` (`cyktest::AllocationProbe`).
 * **SoA + SIMD** : `LocalPose` = 10 flux float (`rx ry rz rw tx ty tz sx sy sz`) paddés à 16 voies.
   Les kernels (`src/simd/KernelBody.inl`) sont instanciés par ISA (`Scalar`, `Sse2`, `Avx2`,
-  `Avx512`, `Neon`, `Sve`) avec des flags par fichier ; le dispatch est runtime (`Cpu.h`,
-  variable `CYKINE_SIMD`). Même séquence d'opérations IEEE partout ⇒ **parité bit à bit**
+  `Avx512`, `Neon`, `Sve`) avec des flags par fichier ; le dispatch suit le palier de Cyngine
+  (`cysokl::activeCpuBackend`, borné par `CYSOKL_MAX_CPU_BACKEND` ou `setSimdLevel`). Même séquence d'opérations IEEE partout ⇒ **parité bit à bit**
   vérifiée (pas de `-march=native`, pas de `-ffast-math`, `/fp:strict`, `-ffp-contract=off`).
 * **Squelette topologique** : parents avant enfants ⇒ FK linéaire, masques de LOD hiérarchiques.
 * **Déterminisme** : pas fixe, pas d'aléatoire, résultats identiques entre ISA.

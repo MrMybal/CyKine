@@ -29,7 +29,7 @@ Tous les tests sont compilés en `/W4 /WX` (MSVC) ou `-Wall -Wextra -Wpedantic -
 | Linux x64 (Ubuntu 24.04) : `portable-tests`, `portable-tests-shared`, GCC 13.3 et Clang 18.1 | 10/10 dans les quatre cas |
 | Linux : `portable-tsan`, Clang 18.1, ThreadSanitizer sur CyKine, CySkalyr et CySokl | 10/10, aucun rapport |
 | Android arm64 (Meta Quest 3, NDK 27.2, API 28) : `android-arm64`, `android-arm64-shared` | 10 tests × 2 variantes × paliers NEON et scalaire : tous passent |
-| `scripts/verify_simd.py` (CYKINE_SIMD = scalar … sve) | PASS |
+| `scripts/verify_simd.py` (CYSOKL_MAX_CPU_BACKEND = scalar … sve) | PASS |
 | `cmake --install` dans `build/install-check` + `tests/consumer` | OK |
 
 Le pont `windows-x64-cyphys` n'est pas construit à cette étape (phase 3).
@@ -41,7 +41,7 @@ Non vérifié : macOS, Windows ARM64, exécution des noyaux SVE (le Quest 3 n'a 
 python scripts/build.py [--preset windows-x64-tests] [--with-cyphys auto] [--install-prefix build/install]
 python scripts/validate.py         # statique + partagé + scalar + Debug + ASan (+ --with-cyphys) + install-check + consommateur + sweep SIMD
 python scripts/build_deps.py --variant windows-debug|windows-asan|linux-tsan   # CySkalyr / CySokl depuis leur commit
-python scripts/verify_simd.py      # CYKINE_SIMD=scalar|sse2|avx2|avx512|neon|sve sur les tests SIMD
+python scripts/verify_simd.py      # CYSOKL_MAX_CPU_BACKEND=scalar|sse2|sse42|avx2|avx512|neon|sve sur les tests SIMD
 python scripts/build_android.py    # NDK arm64-v8a (preset android-arm64)
 ```
 

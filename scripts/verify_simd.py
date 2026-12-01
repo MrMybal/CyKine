@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Runs the SIMD-sensitive regression tests once per dispatch level.
 
-Every level supported by the CPU is forced through the CYKINE_SIMD environment
-variable (scalar / sse2 / avx2 / avx512 / neon / sve). Unsupported levels are
-ignored by the runtime (it falls back to the best level), so the sweep is safe
-on any machine. The tests themselves also compare every ISA with the scalar
-reference bit for bit.
+Every Cyngine tier is forced through the CYSOKL_MAX_CPU_BACKEND environment
+variable (scalar / sse2 / sse42 / avx2 / avx512 / neon / sve), which clamps the
+tier of CySokl, CySkalyr and CyKine at once. A tier of another architecture
+leaves the best one in place, so the sweep is safe on any machine. The tests
+themselves also compare every ISA with the scalar reference bit for bit.
 """
 
 import argparse
@@ -15,11 +15,12 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LEVELS = ["scalar", "sse2", "avx2", "avx512", "neon", "sve"]
+LEVELS = ["scalar", "sse2", "sse42", "avx2", "avx512", "neon", "sve"]
 TESTS = [
     "cykine_compression_simd_regression",
     "cykine_graph_motionmatch_regression",
     "cykine_unified_tier_batvat_regression",
+    "cykine_cyngine_base_link",  # prints the tier each library actually runs
 ]
 
 
@@ -32,7 +33,7 @@ def main() -> int:
     exe_dir = bdir / args.config if os.name == "nt" else bdir
     failures = 0
     for level in LEVELS:
-        env = dict(os.environ, CYKINE_SIMD=level)
+        env = dict(os.environ, CYSOKL_MAX_CPU_BACKEND=level)
         for t in TESTS:
             exe = exe_dir / (t + (".exe" if os.name == "nt" else ""))
             if not exe.exists():

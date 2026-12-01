@@ -11,7 +11,7 @@
   4. optional Cyphys bridge preset (--with-cyphys)
   5. cmake --install into a SEPARATE prefix (--install-prefix, default build/install-check; the
      published prefix build/install is never touched here) and build tests/consumer against it
-  6. SIMD dispatch sweep (scripts/verify_simd.py)
+  6. tier sweep (scripts/verify_simd.py, CYSOKL_MAX_CPU_BACKEND)
 """
 
 import argparse
