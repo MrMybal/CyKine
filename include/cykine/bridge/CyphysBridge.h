@@ -1,0 +1,129 @@
+// CyKine — Optional bridge to Cyphys::Runtime (target CyKine::CyphysBridge,
+// CYKINE_ENABLE_CYPHYS=ON). Implements IPhysicsRigBridge on Cyphys rigid bodies
+// + ConeTwist joints, and ITerrainRaycastProvider on Cyphys scene queries.
+// Copyright (c) 2026 MrMybal CyberAlien — MIT License.
+//
+// Joint motors: Cyphys angular drives have creation-time gains, so the bridge
+// applies the CyKine PD torques itself (computePdTorque) before each
+// PhysicsWorld::step(); stiffness / damping / max torque can change every frame
+// (localized hit reactions, limp blends, catch-fall...).
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <vector>
+
+#include <cyphys/collision/SceneQueries.h>
+#include <cyphys/constraints/Joints.h>
+#include <cyphys/world/PhysicsWorld.h>
+
+#include "cykine/core/Status.h"
+#include "cykine/physical/PhysicsRigBridge.h"
+#include "cykine/rigging/FootLock.h"
+#include "cykine/skeleton/Pose.h"
+#include "cykine/skeleton/Skeleton.h"
+
+namespace cykine::bridge {
+
+inline cyphys::Vec3 toCyphys(Vec3 v) { return {v.x, v.y, v.z}; }
+inline cyphys::Quat toCyphys(Quat q) { return {q.x, q.y, q.z, q.w}; }
+inline cyphys::WorldPos toCyphysPos(Vec3 v) {
+    return {static_cast<double>(v.x), static_cast<double>(v.y), static_cast<double>(v.z)};
+}
+inline Vec3 fromCyphys(const cyphys::Vec3& v) { return {v.x, v.y, v.z}; }
+inline Vec3 fromCyphys(const cyphys::Vec3d& v) {
+    return {static_cast<float>(v.x), static_cast<float>(v.y), static_cast<float>(v.z)};
+}
+inline Quat fromCyphys(const cyphys::Quat& q) { return {q.x, q.y, q.z, q.w}; }
+
+struct CyphysRigBone {
+    uint32_t bone = 0;     // skeleton bone simulated by this body
+    float mass = 2.0f;     // kg
+    float radius = 0.06f;  // capsule radius (meters)
+};
+
+struct CyphysRigSettings {
+    float swingLimit = 1.4f;   // ConeTwist swing limits (radians)
+    float twistLimit = 0.8f;   // twist limits (radians)
+    float linearDamping = 0.05f;
+    float angularDamping = 0.3f;
+    float jointStiffnessHertz = 60.0f;
+    bool collideConnected = false;
+    cyphys::CollisionChannel channel = cyphys::CollisionChannel::Pawn;
+};
+
+class CyphysRigBridge final : public IPhysicsRigBridge {
+public:
+    CyphysRigBridge() = default;
+    ~CyphysRigBridge() override;
+    CyphysRigBridge(const CyphysRigBridge&) = delete;
+    CyphysRigBridge& operator=(const CyphysRigBridge&) = delete;
+
+    /// One capsule body per listed bone (parents before children), ConeTwist joints
+    /// at child bone origins. Bodies start at `pose` placed by `characterWorld`.
+    Status create(cyphys::PhysicsWorld& world, cyphys::JointManager& joints, const Skeleton& skeleton,
+                  std::span<const CyphysRigBone> bones, const Transform& characterWorld, const LocalPose& pose,
+                  const CyphysRigSettings& settings = {});
+    void destroy();
+
+    /// Stable PD joint torques from the last drives, held constant during the next
+    /// PhysicsWorld::step(dt) (Cyphys integrates the accumulated torque over all its
+    /// substeps). The gains are scaled by 1 / (1 + (d*dt + k*dt^2) / I) with I the
+    /// subtree inertia of the joint, so stiff motors on light bodies stay stable. Zero allocation.
+    void applyDrives(float dt);
+    /// Convenience: `subSteps` x { applyDrives(dt / n); world.step(dt / n); } (higher PD rate).
+    void step(cyphys::PhysicsWorld& world, float dt, uint32_t subSteps = 4);
+
+    cyphys::BodyId body(uint32_t i) const { return bodies_[i].id; }
+    cyphys::ConstraintId joint(uint32_t i) const { return bodies_[i].joint; }
+
+    // IPhysicsRigBridge
+    uint32_t bodyCount() const override { return static_cast<uint32_t>(bodies_.size()); }
+    uint32_t bodyBone(uint32_t body) const override { return bodies_[body].bone; }
+    int32_t bodyParent(uint32_t body) const override { return bodies_[body].parent; }
+    void readBodies(std::span<PhysicsBodyState> out) const override;
+    void setKinematicTargets(std::span<const Transform> worldTransforms, float dt) override;
+    void writeDrives(std::span<const JointDriveTarget> drives) override;
+    void setBodyMode(uint32_t body, PhysicsBodyMode mode) override;
+    void setMotorsEnabled(bool enabled) override { motors_ = enabled; }
+    void applyImpulse(uint32_t body, Vec3 impulse, Vec3 worldPoint) override;
+    void teleport(std::span<const PhysicsBodyState> states) override;
+    Vec3 gravity() const override;
+
+private:
+    struct Body {
+        uint32_t bone = 0;
+        int32_t parent = -1;
+        float mass = 1.0f;
+        Transform offset{};  // bone frame -> capsule frame
+        cyphys::BodyId id{};
+        cyphys::ConstraintId joint{};
+        PhysicsBodyMode mode = PhysicsBodyMode::Dynamic;
+        float invInertiaAxial = 1.0f;       // capsule inverse inertia about its long axis
+        float invInertiaTransverse = 1.0f;  // inverse subtree inertia about the joint (swing)
+        JointDriveTarget drive{};
+    };
+
+    Transform boneFrame(const Body& b) const;
+    void placeBody(Body& b, const Transform& boneWorld, Vec3 linear, Vec3 angular);
+
+    cyphys::PhysicsWorld* world_ = nullptr;
+    cyphys::JointManager* joints_ = nullptr;
+    std::vector<Body> bodies_;
+    bool motors_ = true;
+};
+
+/// Terrain raycasts (foot locking, balance landings) on the Cyphys scene.
+class CyphysTerrainRaycaster final : public ITerrainRaycastProvider {
+public:
+    explicit CyphysTerrainRaycaster(const cyphys::PhysicsWorld& world, cyphys::QueryFilter filter = {})
+        : world_(&world), filter_(filter) {}
+    void setIgnoredBody(cyphys::BodyId id) { filter_.ignoreBody = id; }
+    bool raycast(Vec3 origin, Vec3 direction, float maxDistance, RaycastHit& hit) const override;
+
+private:
+    const cyphys::PhysicsWorld* world_;
+    cyphys::QueryFilter filter_;
+};
+
+}  // namespace cykine::bridge

@@ -1,0 +1,234 @@
+// CyKine — Jalon 5 regression: glTF 2.0 / GLB import (CyKine::Gltf, cgltf vendored).
+// A small asset is generated in memory (3-joint chain, inverse bind matrices,
+// LINEAR rotation + STEP translation + morph weight animation, skinned mesh and a
+// morph target) and imported from memory (.gltf with data URI), from a file and
+// from a GLB container.
+// Copyright (c) 2026 MrMybal CyberAlien — MIT License.
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "TestCommon.h"
+#include "cykine/CyKine.h"
+#include "cykine/cook/ClipCompressor.h"
+#include "cykine/io/GltfAnimImporter.h"
+#include "cykine/tiers/Skinning.h"
+
+using namespace cykine;
+
+namespace {
+
+std::string base64(const std::vector<uint8_t>& in) {
+    static const char* tbl = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    size_t i = 0;
+    for (; i + 2 < in.size(); i += 3) {
+        const uint32_t v = (static_cast<uint32_t>(in[i]) << 16) | (static_cast<uint32_t>(in[i + 1]) << 8) | in[i + 2];
+        out += tbl[(v >> 18) & 63];
+        out += tbl[(v >> 12) & 63];
+        out += tbl[(v >> 6) & 63];
+        out += tbl[v & 63];
+    }
+    if (i < in.size()) {
+        uint32_t v = static_cast<uint32_t>(in[i]) << 16;
+        if (i + 1 < in.size()) {
+            v |= static_cast<uint32_t>(in[i + 1]) << 8;
+        }
+        out += tbl[(v >> 18) & 63];
+        out += tbl[(v >> 12) & 63];
+        out += i + 1 < in.size() ? tbl[(v >> 6) & 63] : '=';
+        out += '=';
+    }
+    return out;
+}
+
+struct Asset {
+    std::vector<uint8_t> bin;
+    std::string json;
+};
+
+void putFloats(std::vector<uint8_t>& b, std::initializer_list<float> v) {
+    for (const float f : v) {
+        uint8_t raw[4];
+        std::memcpy(raw, &f, 4);
+        b.insert(b.end(), raw, raw + 4);
+    }
+}
+
+void putU16(std::vector<uint8_t>& b, std::initializer_list<uint16_t> v) {
+    for (const uint16_t x : v) {
+        b.push_back(static_cast<uint8_t>(x & 0xFF));
+        b.push_back(static_cast<uint8_t>(x >> 8));
+    }
+}
+
+Asset makeAsset(bool embedded) {
+    Asset a;
+    auto& b = a.bin;
+    // 0: inverse bind matrices (column-major), joints at y = 0, 1, 2.
+    for (int j = 0; j < 3; ++j) {
+        putFloats(b, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -static_cast<float>(j), 0, 1});
+    }
+    putFloats(b, {0.0f, 0.5f, 1.0f});  // 192: times
+    const float s05 = std::sin(0.25f), c05 = std::cos(0.25f), s1 = std::sin(0.5f), c1 = std::cos(0.5f);
+    putFloats(b, {0, 0, 0, 1, 0, 0, s05, c05, 0, 0, s1, c1});           // 204: mid rotations (Z)
+    putFloats(b, {0, 0, 0, 0, 0, 0.5f, 0, 0, 1.0f});                       // 252: root translations (STEP)
+    putFloats(b, {0.1f, 0.5f, 0.0f, 0.1f, 1.5f, 0.0f, 0.1f, 2.0f, 0.0f});  // 288: positions
+    putU16(b, {0, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, 0});                       // 324: joints
+    putFloats(b, {1, 0, 0, 0, 1, 0, 0, 0, 0.5f, 0.5f, 0, 0});              // 348: weights
+    putFloats(b, {0, 0, 0, 0, 0, 0.1f, 0, 0, 0});                          // 396: morph deltas
+    putFloats(b, {0.0f, 0.5f, 1.0f});                                      // 432: morph weights
+    const std::string uri = embedded ? ",\"uri\":\"data:application/octet-stream;base64," + base64(b) + "\"" : "";
+    a.json = std::string("{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0,3]}],") +
+             "\"nodes\":[{\"name\":\"root\",\"children\":[1]},{\"name\":\"mid\",\"translation\":[0,1,0],\"children\":[2]}," +
+             "{\"name\":\"tip\",\"translation\":[0,1,0]},{\"name\":\"body\",\"mesh\":0,\"skin\":0}]," +
+             "\"skins\":[{\"joints\":[0,1,2],\"inverseBindMatrices\":0,\"skeleton\":0}]," +
+             "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":4,\"JOINTS_0\":5,\"WEIGHTS_0\":6}," +
+             "\"targets\":[{\"POSITION\":7}]}],\"weights\":[0],\"extras\":{\"targetNames\":[\"smile\"]}}]," +
+             "\"animations\":[{\"name\":\"wave\",\"samplers\":[{\"input\":1,\"output\":2,\"interpolation\":\"LINEAR\"}," +
+             "{\"input\":1,\"output\":3,\"interpolation\":\"STEP\"},{\"input\":1,\"output\":8,\"interpolation\":\"LINEAR\"}]," +
+             "\"channels\":[{\"sampler\":0,\"target\":{\"node\":1,\"path\":\"rotation\"}}," +
+             "{\"sampler\":1,\"target\":{\"node\":0,\"path\":\"translation\"}}," +
+             "{\"sampler\":2,\"target\":{\"node\":3,\"path\":\"weights\"}}]}]," +
+             "\"buffers\":[{\"byteLength\":" + std::to_string(b.size()) + uri + "}]," +
+             "\"bufferViews\":[{\"buffer\":0,\"byteLength\":" + std::to_string(b.size()) + "}]," +
+             "\"accessors\":[" +
+             "{\"bufferView\":0,\"byteOffset\":0,\"componentType\":5126,\"count\":3,\"type\":\"MAT4\"}," +
+             "{\"bufferView\":0,\"byteOffset\":192,\"componentType\":5126,\"count\":3,\"type\":\"SCALAR\",\"min\":[0],\"max\":[1]}," +
+             "{\"bufferView\":0,\"byteOffset\":204,\"componentType\":5126,\"count\":3,\"type\":\"VEC4\"}," +
+             "{\"bufferView\":0,\"byteOffset\":252,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}," +
+             "{\"bufferView\":0,\"byteOffset\":288,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\",\"min\":[0.1,0.5,0],\"max\":[0.1,2,0]}," +
+             "{\"bufferView\":0,\"byteOffset\":324,\"componentType\":5123,\"count\":3,\"type\":\"VEC4\"}," +
+             "{\"bufferView\":0,\"byteOffset\":348,\"componentType\":5126,\"count\":3,\"type\":\"VEC4\"}," +
+             "{\"bufferView\":0,\"byteOffset\":396,\"componentType\":5126,\"count\":3,\"type\":\"VEC3\"}," +
+             "{\"bufferView\":0,\"byteOffset\":432,\"componentType\":5126,\"count\":3,\"type\":\"SCALAR\"}]}";
+    return a;
+}
+
+std::vector<uint8_t> makeGlb(const Asset& a) {
+    std::string json = a.json;
+    while (json.size() % 4 != 0) {
+        json += ' ';
+    }
+    std::vector<uint8_t> bin = a.bin;
+    while (bin.size() % 4 != 0) {
+        bin.push_back(0);
+    }
+    std::vector<uint8_t> out;
+    auto u32 = [&](uint32_t v) {
+        for (int i = 0; i < 4; ++i) {
+            out.push_back(static_cast<uint8_t>((v >> (8 * i)) & 0xFF));
+        }
+    };
+    u32(0x46546C67u);  // "glTF"
+    u32(2u);
+    u32(static_cast<uint32_t>(12 + 8 + json.size() + 8 + bin.size()));
+    u32(static_cast<uint32_t>(json.size()));
+    u32(0x4E4F534Au);  // JSON
+    out.insert(out.end(), json.begin(), json.end());
+    u32(static_cast<uint32_t>(bin.size()));
+    u32(0x004E4942u);  // BIN
+    out.insert(out.end(), bin.begin(), bin.end());
+    return out;
+}
+
+void checkResult(const GltfImportResult& r, const char* label) {
+    std::printf("- %s\n", label);
+    const Skeleton& s = r.skeleton;
+    CYK_CHECK(s.boneCount() == 3);
+    const int32_t root = s.findBone("root"), mid = s.findBone("mid"), tip = s.findBone("tip");
+    CYK_CHECK(root >= 0 && mid >= 0 && tip >= 0);
+    CYK_CHECK(s.parent(static_cast<uint32_t>(mid)) == root && s.parent(static_cast<uint32_t>(tip)) == mid);
+    CYK_CHECK_NEAR(translationOf(s.bindModel(static_cast<uint32_t>(tip))).y, 2.0f, 1e-6f);
+    const Mat3x4 id = mul(s.bindModel(static_cast<uint32_t>(mid)), s.inverseBindModel(static_cast<uint32_t>(mid)));
+    CYK_CHECK_NEAR(id.m[1][3], 0.0f, 1e-6f);
+    CYK_CHECK(r.clips.size() == 1);
+    const RawAnimClip& c = r.clips[0];
+    CYK_CHECK(c.name == "wave");
+    CYK_CHECK(c.frameCount == 31);
+    CYK_CHECK_NEAR(c.duration(), 1.0f, 1e-5f);
+    const RawBoneTrack& tm = c.tracks[static_cast<uint32_t>(mid)];
+    CYK_CHECK(tm.rotations.size() == 31);
+    CYK_CHECK_NEAR(quatAngleBetween(tm.rotations[15], quatFromAxisAngle({0, 0, 1}, 0.5f)), 0.0f, 1e-4f);
+    CYK_CHECK_NEAR(quatAngleBetween(tm.rotations[6], quatFromAxisAngle({0, 0, 1}, 0.2f)), 0.0f, 1e-4f);
+    const RawBoneTrack& tr = c.tracks[static_cast<uint32_t>(root)];
+    CYK_CHECK(tr.translations.size() == 31);
+    CYK_CHECK_NEAR(tr.translations[12].z, 0.0f, 1e-6f);  // STEP: t = 0.4 -> key 0
+    CYK_CHECK_NEAR(tr.translations[18].z, 0.5f, 1e-6f);  // t = 0.6 -> key 1
+    CYK_CHECK(c.tracks[static_cast<uint32_t>(tip)].rotations.empty());
+    CYK_CHECK(c.curves.size() == 1 && c.curves[0].name == "smile");
+    CYK_CHECK_NEAR(c.curves[0].values[15], 0.5f, 1e-6f);
+    CYK_CHECK(r.mesh.vertexCount() == 3);
+    CYK_CHECK(r.mesh.validate(3) == Status::Ok);
+    CYK_CHECK(r.mesh.joints[2][0] == static_cast<uint16_t>(mid) && r.mesh.joints[2][1] == static_cast<uint16_t>(tip));
+    CYK_CHECK_NEAR(r.mesh.weights[2][1], 0.5f, 1e-6f);
+    CYK_CHECK(r.morphTargets.count() == 1 && r.morphTargetNames[0] == "smile");
+    CYK_CHECK(r.morphTargets.target(0).vertices.size() == 1 && r.morphTargets.target(0).vertices[0] == 1);
+    CYK_CHECK_NEAR(r.morphTargets.target(0).positionDeltas[0].z, 0.1f, 1e-6f);
+}
+
+void testPipeline(const GltfImportResult& r) {
+    CYK_SECTION("imported clip -> compression -> sampling -> skinning");
+    AnimClip clip;
+    CompressionSettings cs;
+    CYK_CHECK(compressClip(r.skeleton, r.clips[0], cs, clip) == Status::Ok);
+    ClipSampler sampler;
+    LocalPose pose;
+    ModelPose model;
+    CYK_CHECK(sampler.create(r.skeleton) == Status::Ok && pose.create(r.skeleton) == Status::Ok &&
+              model.create(r.skeleton) == Status::Ok);
+    sampler.sample(clip, 1.0f, pose);
+    localToModel(r.skeleton, pose, model);
+    std::vector<DualQuat> dq(3);
+    buildDualQuatPalette(model.span(), r.skeleton.inverseBindModels(), dq);
+    std::vector<Vec3> p(3), n(3);
+    skinDualQuat(r.mesh, dq, p, n);
+    // v1 = (0.1, 1.5, 0) rotated by 1 rad around Z about the mid joint (0, 1, 0), root moved by z = 1.
+    const Vec3 expected = Vec3{0, 1, 1.0f} + rotate(quatFromAxisAngle({0, 0, 1}, 1.0f), Vec3{0.1f, 0.5f, 0.0f});
+    CYK_CHECK_NEAR(distance(p[1], expected), 0.0f, 1e-3f);
+    float curve = 0.0f;
+    sampler.sampleCurves(clip, 0.25f, &curve, 1);
+    CYK_CHECK_NEAR(curve, 0.25f, 1e-3f);
+}
+
+}  // namespace
+
+int main() {
+    GltfImportSettings settings;
+    settings.loopClips = false;  // the test samples exactly at the clip end
+    const Asset embedded = makeAsset(true);
+    GltfImportResult fromMemory;
+    const std::vector<uint8_t> jsonBytes(embedded.json.begin(), embedded.json.end());
+    CYK_CHECK(importGltfMemory(jsonBytes, settings, fromMemory) == Status::Ok);
+    checkResult(fromMemory, ".gltf (data URI) from memory");
+    testPipeline(fromMemory);
+
+    // File with an external .bin.
+    const Asset external = makeAsset(false);
+    std::string json = external.json;
+    const std::string marker = "\"byteLength\":" + std::to_string(external.bin.size()) + "}]";
+    json.replace(json.find(marker), marker.size(),
+                 "\"byteLength\":" + std::to_string(external.bin.size()) + ",\"uri\":\"cykine_gltf_test.bin\"}]");
+    std::FILE* f = std::fopen("cykine_gltf_test.gltf", "wb");
+    std::fwrite(json.data(), 1, json.size(), f);
+    std::fclose(f);
+    f = std::fopen("cykine_gltf_test.bin", "wb");
+    std::fwrite(external.bin.data(), 1, external.bin.size(), f);
+    std::fclose(f);
+    GltfImportResult fromFile;
+    CYK_CHECK(importGltfFile("cykine_gltf_test.gltf", settings, fromFile) == Status::Ok);
+    checkResult(fromFile, ".gltf + external .bin from file");
+    std::remove("cykine_gltf_test.gltf");
+    std::remove("cykine_gltf_test.bin");
+
+    GltfImportResult fromGlb;
+    CYK_CHECK(importGltfMemory(makeGlb(external), settings, fromGlb) == Status::Ok);
+    checkResult(fromGlb, "GLB container from memory");
+
+    GltfImportResult bad;
+    const std::vector<uint8_t> garbage = {1, 2, 3, 4};
+    CYK_CHECK(importGltfMemory(garbage, settings, bad) != Status::Ok);
+    return cyktest::finish("cykine_gltf_import_regression");
+}

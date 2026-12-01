@@ -1,0 +1,283 @@
+// CyKine — `.cykine` container encoding / decoding.
+// Copyright (c) 2026 MrMybal CyberAlien — MIT License.
+#include "cykine/cook/BinaryCodec.h"
+
+#include <cstdio>
+
+#include "cykine/core/Hash.h"
+#include "cykine/core/Version.h"
+
+namespace cykine {
+namespace {
+
+constexpr uint32_t kMagic = makeTag('C', 'Y', 'K', 'N');
+constexpr size_t kHeaderSize = 4 + 2 + 2 + 4 + 4 + 8;
+
+}  // namespace
+
+const CykineSection* CykineAsset::findSection(uint32_t tag, uint32_t index) const {
+    uint32_t seen = 0;
+    for (const CykineSection& s : sections) {
+        if (s.tag == tag) {
+            if (seen == index) {
+                return &s;
+            }
+            ++seen;
+        }
+    }
+    return nullptr;
+}
+
+Status encodeSkeleton(const Skeleton& skeleton, std::vector<uint8_t>& out) {
+    BinaryWriter w;
+    w.u32(skeleton.boneCount());
+    for (uint32_t i = 0; i < skeleton.boneCount(); ++i) {
+        w.str(skeleton.boneName(i));
+        w.u16(static_cast<uint16_t>(skeleton.parent(i)));
+        w.u8(skeleton.boneMaxLod(i));
+        w.pod(skeleton.bindLocal(i));
+        w.pod(skeleton.inverseBindModel(i));
+    }
+    out = std::move(w.bytes());
+    return Status::Ok;
+}
+
+Status decodeSkeleton(std::span<const uint8_t> bytes, Skeleton& out) {
+    BinaryReader r(bytes);
+    const uint32_t n = r.u32();
+    if (!r.ok() || n == 0 || n > kMaxBones) {
+        return Status::CorruptData;
+    }
+    std::vector<BoneDesc> bones(n);
+    std::vector<Mat3x4> invBind(n);
+    for (uint32_t i = 0; i < n; ++i) {
+        bones[i].name = r.str();
+        bones[i].parent = static_cast<int16_t>(r.u16());
+        bones[i].maxLod = r.u8();
+        bones[i].bindLocal = r.pod<Transform>();
+        invBind[i] = r.pod<Mat3x4>();
+        if (bones[i].parent >= static_cast<int32_t>(i)) {
+            return Status::CorruptData;  // stored skeletons are topologically sorted
+        }
+    }
+    if (!r.ok()) {
+        return Status::CorruptData;
+    }
+    Skeleton s;
+    Status st = Skeleton::build(bones, s);
+    if (failed(st)) {
+        return Status::CorruptData;
+    }
+    st = s.setInverseBindModels(invBind);
+    if (failed(st)) {
+        return st;
+    }
+    out = std::move(s);
+    return Status::Ok;
+}
+
+Status encodeClip(const AnimClip& clip, std::vector<uint8_t>& out) {
+    const AnimClipData& d = clip.data();
+    BinaryWriter w;
+    w.str(d.name);
+    w.u64(d.id.value);
+    w.f32(d.sampleRate);
+    w.u32(d.frameCount);
+    w.u32(d.boneCount);
+    w.u8(d.loop ? 1 : 0);
+    w.u8(static_cast<uint8_t>(d.rootMotion));
+    w.u32(d.rootBone);
+    w.u32(d.frameStrideBits);
+    w.podArray(d.tracks);
+    w.podArray(d.curves);
+    w.podArray(d.constants);
+    w.podArray(d.ranges);
+    w.podArray(d.bits);
+    w.podArray(d.notifies);
+    w.podArray(d.syncMarkers);
+    out = std::move(w.bytes());
+    return Status::Ok;
+}
+
+Status decodeClip(std::span<const uint8_t> bytes, AnimClip& out) {
+    BinaryReader r(bytes);
+    AnimClipData d;
+    d.name = r.str();
+    d.id = ClipId(r.u64());
+    d.sampleRate = r.f32();
+    d.frameCount = r.u32();
+    d.boneCount = r.u32();
+    d.loop = r.u8() != 0;
+    const uint8_t rm = r.u8();
+    if (rm > static_cast<uint8_t>(RootMotionMode::TranslationAndYaw)) {
+        return Status::CorruptData;
+    }
+    d.rootMotion = static_cast<RootMotionMode>(rm);
+    d.rootBone = r.u32();
+    d.frameStrideBits = r.u32();
+    r.podArray(d.tracks, kMaxBones);
+    r.podArray(d.curves);
+    r.podArray(d.constants);
+    r.podArray(d.ranges);
+    r.podArray(d.bits);
+    r.podArray(d.notifies);
+    r.podArray(d.syncMarkers);
+    if (!r.ok()) {
+        return Status::CorruptData;
+    }
+    for (const BoneTrackFormat& t : d.tracks) {
+        if (static_cast<uint8_t>(t.rotationMode) > 2 || static_cast<uint8_t>(t.translationMode) > 2 ||
+            static_cast<uint8_t>(t.scaleMode) > 2) {
+            return Status::CorruptData;
+        }
+        const uint64_t endBit = static_cast<uint64_t>(t.rotationBitOffset) + 2 + 3ull * t.rotationBits;
+        if (t.rotationMode == TrackMode::Animated && endBit > d.frameStrideBits) {
+            return Status::CorruptData;
+        }
+        if ((t.translationMode == TrackMode::Animated && t.rangeOffset + 6 > d.ranges.size()) ||
+            (t.scaleMode == TrackMode::Animated && t.rangeOffset + 6 > d.ranges.size())) {
+            return Status::CorruptData;
+        }
+        const uint32_t constantCount = (t.rotationMode == TrackMode::Constant ? 4u : 0u) +
+                                       (t.translationMode == TrackMode::Constant ? 3u : 0u) +
+                                       (t.scaleMode == TrackMode::Constant ? 3u : 0u);
+        if (static_cast<uint64_t>(t.constantOffset) + constantCount > d.constants.size()) {
+            return Status::CorruptData;
+        }
+    }
+    return AnimClip::fromData(std::move(d), out) == Status::Ok ? Status::Ok : Status::CorruptData;
+}
+
+Status writeCykine(const CykineAsset& asset, std::vector<uint8_t>& out) {
+    std::vector<CykineSection> sections;
+    if (asset.hasSkeleton) {
+        CykineSection s;
+        s.tag = kTagSkeleton;
+        const Status st = encodeSkeleton(asset.skeleton, s.bytes);
+        if (failed(st)) {
+            return st;
+        }
+        sections.push_back(std::move(s));
+    }
+    for (const AnimClip& clip : asset.clips) {
+        CykineSection s;
+        s.tag = kTagClip;
+        const Status st = encodeClip(clip, s.bytes);
+        if (failed(st)) {
+            return st;
+        }
+        sections.push_back(std::move(s));
+    }
+    for (const CykineSection& extra : asset.sections) {
+        sections.push_back(extra);
+    }
+    BinaryWriter payload;
+    for (const CykineSection& s : sections) {
+        payload.u32(s.tag);
+        payload.u32(s.version);
+        payload.u64(static_cast<uint64_t>(s.bytes.size()));
+        payload.raw(s.bytes.data(), s.bytes.size());
+    }
+    BinaryWriter file;
+    file.u32(kMagic);
+    file.u16(kBinaryFormatMajor);
+    file.u16(kBinaryFormatMinor);
+    file.u32(static_cast<uint32_t>(sections.size()));
+    file.u32(0);
+    file.u64(fnv1a64Bytes(payload.bytes().data(), payload.bytes().size()));
+    file.raw(payload.bytes().data(), payload.bytes().size());
+    out = std::move(file.bytes());
+    return Status::Ok;
+}
+
+Status readCykine(std::span<const uint8_t> bytes, CykineAsset& out) {
+    if (bytes.size() < kHeaderSize) {
+        return Status::CorruptData;
+    }
+    BinaryReader r(bytes);
+    if (r.u32() != kMagic) {
+        return Status::CorruptData;
+    }
+    const uint16_t major = r.u16();
+    (void)r.u16();
+    if (major != kBinaryFormatMajor) {
+        return Status::VersionMismatch;
+    }
+    const uint32_t sectionCount = r.u32();
+    (void)r.u32();
+    const uint64_t hash = r.u64();
+    const auto payload = bytes.subspan(kHeaderSize);
+    if (fnv1a64Bytes(payload.data(), payload.size()) != hash) {
+        return Status::CorruptData;
+    }
+    CykineAsset asset;
+    for (uint32_t i = 0; i < sectionCount; ++i) {
+        const uint32_t tag = r.u32();
+        const uint32_t version = r.u32();
+        const uint64_t size = r.u64();
+        if (!r.ok() || size > r.remaining()) {
+            return Status::CorruptData;
+        }
+        const auto body = r.sub(static_cast<size_t>(size));
+        if (tag == kTagSkeleton) {
+            const Status st = decodeSkeleton(body, asset.skeleton);
+            if (failed(st)) {
+                return st;
+            }
+            asset.hasSkeleton = true;
+        } else if (tag == kTagClip) {
+            AnimClip clip;
+            const Status st = decodeClip(body, clip);
+            if (failed(st)) {
+                return st;
+            }
+            asset.clips.push_back(std::move(clip));
+        } else {
+            CykineSection s;
+            s.tag = tag;
+            s.version = version;
+            s.bytes.assign(body.begin(), body.end());
+            asset.sections.push_back(std::move(s));
+        }
+    }
+    if (!r.ok()) {
+        return Status::CorruptData;
+    }
+    out = std::move(asset);
+    return Status::Ok;
+}
+
+Status saveCykineFile(const std::string& path, const CykineAsset& asset) {
+    std::vector<uint8_t> bytes;
+    const Status st = writeCykine(asset, bytes);
+    if (failed(st)) {
+        return st;
+    }
+    std::FILE* f = std::fopen(path.c_str(), "wb");
+    if (f == nullptr) {
+        return Status::IoError;
+    }
+    const size_t written = std::fwrite(bytes.data(), 1, bytes.size(), f);
+    std::fclose(f);
+    return written == bytes.size() ? Status::Ok : Status::IoError;
+}
+
+Status loadCykineFile(const std::string& path, CykineAsset& out) {
+    std::FILE* f = std::fopen(path.c_str(), "rb");
+    if (f == nullptr) {
+        return Status::IoError;
+    }
+    std::vector<uint8_t> bytes;
+    uint8_t buffer[64 * 1024];
+    for (;;) {
+        const size_t n = std::fread(buffer, 1, sizeof(buffer), f);
+        bytes.insert(bytes.end(), buffer, buffer + n);
+        if (n < sizeof(buffer)) {
+            break;
+        }
+    }
+    std::fclose(f);
+    return readCykine(bytes, out);
+}
+
+}  // namespace cykine

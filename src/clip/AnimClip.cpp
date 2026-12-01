@@ -1,0 +1,163 @@
+// CyKine — Compressed clip decoding.
+// Copyright (c) 2026 MrMybal CyberAlien — MIT License.
+#include "cykine/clip/AnimClip.h"
+
+#include <atomic>
+#include <cmath>
+
+#include "cykine/skeleton/Pose.h"
+#include "cykine/skeleton/Skeleton.h"
+
+namespace cykine {
+namespace {
+
+std::atomic<uint64_t> gClipUid{1};
+
+inline Quat decodeRotation(const AnimClipData& d, const BoneTrackFormat& t, uint32_t frame) {
+    const uint64_t base = static_cast<uint64_t>(frame) * d.frameStrideBits + t.rotationBitOffset;
+    const uint32_t largest = bitpack::read(d.bits.data(), base, 2);
+    const uint32_t b = t.rotationBits;
+    float c[3];
+    float sum = 0.0f;
+    for (uint32_t k = 0; k < 3; ++k) {
+        const uint32_t q = bitpack::read(d.bits.data(), base + 2 + static_cast<uint64_t>(k) * b, b);
+        c[k] = (bitpack::dequantizeUnit(q, b) * 2.0f - 1.0f) * bitpack::kSmallestThreeRange;
+        sum += c[k] * c[k];
+    }
+    const float l = std::sqrt(sum < 1.0f ? 1.0f - sum : 0.0f);
+    float comps[4];
+    uint32_t j = 0;
+    for (uint32_t i = 0; i < 4; ++i) {
+        comps[i] = (i == largest) ? l : c[j++];
+    }
+    return normalize(Quat{comps[0], comps[1], comps[2], comps[3]});
+}
+
+inline Vec3 decodeRanged(const AnimClipData& d, uint32_t bitOffset, uint32_t bits, const float* range, uint32_t frame) {
+    const uint64_t base = static_cast<uint64_t>(frame) * d.frameStrideBits + bitOffset;
+    float v[3];
+    for (uint32_t k = 0; k < 3; ++k) {
+        const uint32_t q = bitpack::read(d.bits.data(), base + static_cast<uint64_t>(k) * bits, bits);
+        v[k] = range[k] + bitpack::dequantizeUnit(q, bits) * range[3 + k];
+    }
+    return {v[0], v[1], v[2]};
+}
+
+}  // namespace
+
+Transform RawAnimClip::sampleBone(const Skeleton& skeleton, uint32_t bone, uint32_t frame) const {
+    Transform t = skeleton.bindLocal(bone);
+    if (bone >= tracks.size()) {
+        return t;
+    }
+    const RawBoneTrack& tr = tracks[bone];
+    if (!tr.rotations.empty()) {
+        t.rotation = normalize(tr.rotations[tr.rotations.size() == 1 ? 0 : frame]);
+    }
+    if (!tr.translations.empty()) {
+        t.translation = tr.translations[tr.translations.size() == 1 ? 0 : frame];
+    }
+    if (!tr.scales.empty()) {
+        t.scale = tr.scales[tr.scales.size() == 1 ? 0 : frame];
+    }
+    return t;
+}
+
+size_t RawAnimClip::rawSizeBytes() const {
+    return static_cast<size_t>(frameCount) * (tracks.size() * 10u + curves.size()) * sizeof(float);
+}
+
+Status AnimClip::fromData(AnimClipData data, AnimClip& out) {
+    if (data.frameCount < 2 || data.boneCount == 0 || data.tracks.size() != data.boneCount || data.sampleRate <= 0.0f) {
+        return Status::InvalidArgument;
+    }
+    const uint64_t totalBits = static_cast<uint64_t>(data.frameCount) * data.frameStrideBits;
+    if (data.bits.size() < ((totalBits + 31) / 32) + 1) {
+        return Status::CorruptData;
+    }
+    for (const BoneTrackFormat& t : data.tracks) {
+        if ((t.rotationMode == TrackMode::Animated && (t.rotationBits == 0 || t.rotationBits > 16)) ||
+            (t.translationMode == TrackMode::Animated && (t.translationBits == 0 || t.translationBits > 24)) ||
+            (t.scaleMode == TrackMode::Animated && (t.scaleBits == 0 || t.scaleBits > 24))) {
+            return Status::CorruptData;
+        }
+        if (t.constantOffset > data.constants.size() || t.rangeOffset > data.ranges.size()) {
+            return Status::CorruptData;
+        }
+    }
+    if (!data.id.valid()) {
+        data.id = ClipId(std::string_view(data.name));
+    }
+    out.data_ = std::move(data);
+    out.uid_ = gClipUid.fetch_add(1);
+    return Status::Ok;
+}
+
+int32_t AnimClip::findCurve(CurveId id) const {
+    for (uint32_t i = 0; i < curveCount(); ++i) {
+        if (data_.curves[i].id == id) {
+            return static_cast<int32_t>(i);
+        }
+    }
+    return -1;
+}
+
+size_t AnimClip::compressedSizeBytes() const {
+    return sizeof(AnimClipData) + data_.tracks.size() * sizeof(BoneTrackFormat) +
+           data_.curves.size() * sizeof(CurveFormat) + data_.constants.size() * sizeof(float) +
+           data_.ranges.size() * sizeof(float) + data_.bits.size() * sizeof(uint32_t) +
+           data_.notifies.size() * sizeof(AnimNotifyDesc) + data_.syncMarkers.size() * sizeof(SyncMarkerDesc);
+}
+
+Transform AnimClip::decodeBone(const Skeleton& skeleton, uint32_t bone, uint32_t frame) const {
+    const BoneTrackFormat& t = data_.tracks[bone];
+    Transform r = skeleton.bindLocal(bone);
+    const float* c = data_.constants.data() + t.constantOffset;
+    uint32_t ci = 0;
+    switch (t.rotationMode) {
+        case TrackMode::Bind: break;
+        case TrackMode::Constant:
+            r.rotation = {c[0], c[1], c[2], c[3]};
+            ci = 4;
+            break;
+        case TrackMode::Animated: r.rotation = decodeRotation(data_, t, frame); break;
+    }
+    const float* range = data_.ranges.data() + t.rangeOffset;
+    uint32_t ri = 0;
+    switch (t.translationMode) {
+        case TrackMode::Bind: break;
+        case TrackMode::Constant:
+            r.translation = {c[ci], c[ci + 1], c[ci + 2]};
+            ci += 3;
+            break;
+        case TrackMode::Animated:
+            r.translation = decodeRanged(data_, t.translationBitOffset, t.translationBits, range, frame);
+            ri = 6;
+            break;
+    }
+    switch (t.scaleMode) {
+        case TrackMode::Bind: break;
+        case TrackMode::Constant: r.scale = {c[ci], c[ci + 1], c[ci + 2]}; break;
+        case TrackMode::Animated: r.scale = decodeRanged(data_, t.scaleBitOffset, t.scaleBits, range + ri, frame); break;
+    }
+    return r;
+}
+
+void AnimClip::decodeFrame(const Skeleton& skeleton, uint32_t frame, LocalPose& out) const {
+    const uint32_t n = data_.boneCount < out.boneCount() ? data_.boneCount : out.boneCount();
+    for (uint32_t b = 0; b < n; ++b) {
+        out.set(b, decodeBone(skeleton, b, frame));
+    }
+}
+
+float AnimClip::decodeCurve(uint32_t curve, uint32_t frame) const {
+    const CurveFormat& c = data_.curves[curve];
+    if (c.mode != TrackMode::Animated) {
+        return c.minValue;
+    }
+    const uint64_t base = static_cast<uint64_t>(frame) * data_.frameStrideBits + c.bitOffset;
+    const uint32_t q = bitpack::read(data_.bits.data(), base, c.bits);
+    return c.minValue + bitpack::dequantizeUnit(q, c.bits) * c.extent;
+}
+
+}  // namespace cykine

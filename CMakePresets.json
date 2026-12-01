@@ -1,0 +1,131 @@
+{
+  "version": 5,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 24,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "windows-x64",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/build/windows-x64",
+      "cacheVariables": {
+        "CYKINE_DETERMINISTIC": "ON",
+        "CYKINE_ENABLE_SIMD": "ON",
+        "CYKINE_BUILD_TESTS": "OFF",
+        "CYKINE_BUILD_MEASUREMENTS": "OFF"
+      }
+    },
+    {
+      "name": "windows-x64-tests",
+      "inherits": "windows-x64",
+      "binaryDir": "${sourceDir}/build/windows-x64-tests",
+      "cacheVariables": {
+        "CYKINE_BUILD_TESTS": "ON",
+        "CYKINE_BUILD_GLTF": "ON",
+        "CYKINE_BUILD_EXAMPLES": "ON",
+        "CYKINE_BUILD_MEASUREMENTS": "ON",
+        "CYKINE_WARNINGS_AS_ERRORS": "ON"
+      }
+    },
+    {
+      "name": "windows-x64-scalar",
+      "inherits": "windows-x64-tests",
+      "binaryDir": "${sourceDir}/build/windows-x64-scalar",
+      "cacheVariables": {
+        "CYKINE_ENABLE_SIMD": "OFF"
+      }
+    },
+    {
+      "name": "windows-x64-asan",
+      "inherits": "windows-x64-tests",
+      "binaryDir": "${sourceDir}/build/windows-x64-asan",
+      "cacheVariables": {
+        "CYKINE_SANITIZE_ADDRESS": "ON",
+        "CYKINE_BUILD_MEASUREMENTS": "OFF"
+      }
+    },
+    {
+      "name": "windows-x64-cyphys",
+      "inherits": "windows-x64-tests",
+      "binaryDir": "${sourceDir}/build/windows-x64-cyphys",
+      "cacheVariables": {
+        "CYKINE_ENABLE_CYPHYS": "ON",
+        "CMAKE_PREFIX_PATH": "${sourceDir}/../Cyphys/build/install;${sourceDir}/../Cyprism/build/install"
+      }
+    },
+    {
+      "name": "portable",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/portable",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CYKINE_DETERMINISTIC": "ON",
+        "CYKINE_ENABLE_SIMD": "ON",
+        "CYKINE_BUILD_TESTS": "OFF"
+      }
+    },
+    {
+      "name": "portable-tests",
+      "inherits": "portable",
+      "binaryDir": "${sourceDir}/build/portable-tests",
+      "cacheVariables": {
+        "CYKINE_BUILD_TESTS": "ON",
+        "CYKINE_BUILD_GLTF": "ON",
+        "CYKINE_BUILD_EXAMPLES": "ON",
+        "CYKINE_BUILD_MEASUREMENTS": "ON",
+        "CYKINE_WARNINGS_AS_ERRORS": "ON"
+      }
+    },
+    {
+      "name": "android-arm64",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/android-arm64",
+      "toolchainFile": "$env{ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "ANDROID_ABI": "arm64-v8a",
+        "ANDROID_PLATFORM": "android-29",
+        "CYKINE_BUILD_TESTS": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "windows-x64", "configurePreset": "windows-x64", "configuration": "Release" },
+    { "name": "windows-x64-tests", "configurePreset": "windows-x64-tests", "configuration": "Release" },
+    { "name": "windows-x64-tests-debug", "configurePreset": "windows-x64-tests", "configuration": "Debug" },
+    { "name": "windows-x64-scalar", "configurePreset": "windows-x64-scalar", "configuration": "Release" },
+    { "name": "windows-x64-asan", "configurePreset": "windows-x64-asan", "configuration": "Debug" },
+    { "name": "windows-x64-cyphys", "configurePreset": "windows-x64-cyphys", "configuration": "Release" },
+    { "name": "portable", "configurePreset": "portable" },
+    { "name": "portable-tests", "configurePreset": "portable-tests" },
+    { "name": "android-arm64", "configurePreset": "android-arm64" }
+  ],
+  "testPresets": [
+    {
+      "name": "windows-x64-tests",
+      "configurePreset": "windows-x64-tests",
+      "configuration": "Release",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "windows-x64-tests-debug",
+      "configurePreset": "windows-x64-tests",
+      "configuration": "Debug",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "windows-x64-scalar",
+      "configurePreset": "windows-x64-scalar",
+      "configuration": "Release",
+      "output": { "outputOnFailure": true }
+    },
+    {
+      "name": "portable-tests",
+      "configurePreset": "portable-tests",
+      "output": { "outputOnFailure": true }
+    }
+  ]
+}

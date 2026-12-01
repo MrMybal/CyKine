@@ -1,0 +1,24 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+if(NOT WIN32)
+    find_dependency(Threads)
+endif()
+if(@CYKINE_ENABLE_CYPHYS@)
+    find_dependency(Cyphys CONFIG)
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/CyKineTargets.cmake")
+
+# Slang shaders (consumed by Cyveyl): pass every entry of CyKine_SHADER_INCLUDE_DIRS to slangc -I.
+set_and_check(CyKine_SHADERS_DIR "@PACKAGE_CYKINE_INSTALL_SHADERS_DIR@")
+set(CyKine_SHADER_INCLUDE_DIRS "${CyKine_SHADERS_DIR}")
+if(TARGET CyKine::GpuShaders)
+    set_target_properties(CyKine::GpuShaders PROPERTIES CYKINE_SHADERS_DIR "${CyKine_SHADERS_DIR}")
+endif()
+
+set(CyKine_HAS_COOK @CYKINE_BUILD_COOK@)
+set(CyKine_HAS_GLTF @CYKINE_BUILD_GLTF@)
+set(CyKine_HAS_CYPHYS_BRIDGE @CYKINE_ENABLE_CYPHYS@)
+
+check_required_components(CyKine)

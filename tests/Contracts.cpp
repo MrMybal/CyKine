@@ -1,0 +1,320 @@
+// CyKine — ABI / layout contracts (C++20 <-> Slang shared structs, SoA layout,
+// skeleton topology, hashes, allocators, dispatch, job system).
+// Copyright (c) 2026 MrMybal CyberAlien — MIT License.
+//
+// `cykine_contracts --layout-json <file>` dumps the C++ field offsets of every
+// shared GPU struct; tests/SlangLayoutCheck.py compares them with slangc reflection.
+#include <cstddef>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "TestCommon.h"
+#include "TestRig.h"
+#include "cykine/core/Cpu.h"
+#include "cykine/core/FrameAllocator.h"
+#include "cykine/core/Hash.h"
+#include "cykine/core/JobSystem.h"
+#include "cykine/core/Status.h"
+#include "cykine/core/Types.h"
+#include "cykine/core/Version.h"
+#include "cykine/shared/GpuAnimDriver.h"
+#include "cykine/shared/GpuSkinPalette.h"
+#include "cykine/skeleton/Pose.h"
+#include "cykine/skeleton/Skeleton.h"
+
+using namespace cykine;
+using namespace cykine::gpu;
+
+namespace {
+
+struct FieldDump {
+    const char* name;
+    size_t offset;
+};
+
+struct StructDump {
+    const char* name;
+    size_t size;
+    std::vector<FieldDump> fields;
+};
+
+#define CYK_FIELD(type, field) FieldDump{#field, offsetof(type, field)}
+
+std::vector<StructDump> sharedLayouts() {
+    return {
+        {"GpuAnimDriver",
+         sizeof(GpuAnimDriver),
+         {CYK_FIELD(GpuAnimDriver, clipA), CYK_FIELD(GpuAnimDriver, timeA), CYK_FIELD(GpuAnimDriver, clipB),
+          CYK_FIELD(GpuAnimDriver, timeB), CYK_FIELD(GpuAnimDriver, blendAlpha), CYK_FIELD(GpuAnimDriver, atlasId),
+          CYK_FIELD(GpuAnimDriver, flags), CYK_FIELD(GpuAnimDriver, customData)}},
+        {"GpuAtlasClip",
+         sizeof(GpuAtlasClip),
+         {CYK_FIELD(GpuAtlasClip, frameOffset), CYK_FIELD(GpuAtlasClip, frameCount),
+          CYK_FIELD(GpuAtlasClip, sampleRate), CYK_FIELD(GpuAtlasClip, duration)}},
+        {"GpuBatAtlasDesc",
+         sizeof(GpuBatAtlasDesc),
+         {CYK_FIELD(GpuBatAtlasDesc, boneCount), CYK_FIELD(GpuBatAtlasDesc, clipCount),
+          CYK_FIELD(GpuBatAtlasDesc, clipTableByteOffset), CYK_FIELD(GpuBatAtlasDesc, poseDataByteOffset),
+          CYK_FIELD(GpuBatAtlasDesc, dualScale), CYK_FIELD(GpuBatAtlasDesc, encoding),
+          CYK_FIELD(GpuBatAtlasDesc, totalFrames), CYK_FIELD(GpuBatAtlasDesc, reserved)}},
+        {"GpuVatAtlasDesc",
+         sizeof(GpuVatAtlasDesc),
+         {CYK_FIELD(GpuVatAtlasDesc, vertexCount), CYK_FIELD(GpuVatAtlasDesc, clipCount),
+          CYK_FIELD(GpuVatAtlasDesc, clipTableByteOffset), CYK_FIELD(GpuVatAtlasDesc, frameDataByteOffset),
+          CYK_FIELD(GpuVatAtlasDesc, positionScale), CYK_FIELD(GpuVatAtlasDesc, encoding),
+          CYK_FIELD(GpuVatAtlasDesc, totalFrames), CYK_FIELD(GpuVatAtlasDesc, reserved)}},
+        {"GpuMat3x4",
+         sizeof(GpuMat3x4),
+         {CYK_FIELD(GpuMat3x4, row0), CYK_FIELD(GpuMat3x4, row1), CYK_FIELD(GpuMat3x4, row2)}},
+        {"GpuDualQuat", sizeof(GpuDualQuat), {CYK_FIELD(GpuDualQuat, real), CYK_FIELD(GpuDualQuat, dual)}},
+        {"GpuSkinInstance",
+         sizeof(GpuSkinInstance),
+         {CYK_FIELD(GpuSkinInstance, paletteOffset), CYK_FIELD(GpuSkinInstance, boneCount),
+          CYK_FIELD(GpuSkinInstance, vertexOffset), CYK_FIELD(GpuSkinInstance, vertexCount)}},
+        {"GpuSkinInfluence",
+         sizeof(GpuSkinInfluence),
+         {CYK_FIELD(GpuSkinInfluence, joints01), CYK_FIELD(GpuSkinInfluence, joints23),
+          CYK_FIELD(GpuSkinInfluence, weights01), CYK_FIELD(GpuSkinInfluence, weights23)}},
+    };
+}
+
+bool writeLayoutJson(const char* path) {
+    std::FILE* f = std::fopen(path, "wb");
+    if (f == nullptr) {
+        return false;
+    }
+    std::fprintf(f, "{\n");
+    const auto layouts = sharedLayouts();
+    for (size_t i = 0; i < layouts.size(); ++i) {
+        const StructDump& s = layouts[i];
+        std::fprintf(f, "  \"%s\": {\"size\": %zu, \"fields\": {", s.name, s.size);
+        for (size_t k = 0; k < s.fields.size(); ++k) {
+            std::fprintf(f, "%s\"%s\": %zu", k == 0 ? "" : ", ", s.fields[k].name, s.fields[k].offset);
+        }
+        std::fprintf(f, "}}%s\n", i + 1 < layouts.size() ? "," : "");
+    }
+    std::fprintf(f, "}\n");
+    std::fclose(f);
+    return true;
+}
+
+void testSharedLayouts() {
+    CYK_SECTION("shared GPU structs (C++20 <-> Slang)");
+    static_assert(sizeof(GpuAnimDriver) == 32 && alignof(GpuAnimDriver) == 16);
+    CYK_CHECK(sizeof(GpuAnimDriver) == 32);
+    CYK_CHECK(alignof(GpuAnimDriver) == 16);
+    CYK_CHECK(offsetof(GpuAnimDriver, clipA) == 0);
+    CYK_CHECK(offsetof(GpuAnimDriver, timeA) == 4);
+    CYK_CHECK(offsetof(GpuAnimDriver, clipB) == 8);
+    CYK_CHECK(offsetof(GpuAnimDriver, timeB) == 12);
+    CYK_CHECK(offsetof(GpuAnimDriver, blendAlpha) == 16);
+    CYK_CHECK(offsetof(GpuAnimDriver, atlasId) == 20);
+    CYK_CHECK(offsetof(GpuAnimDriver, flags) == 24);
+    CYK_CHECK(offsetof(GpuAnimDriver, customData) == 28);
+    for (const StructDump& s : sharedLayouts()) {
+        CYK_CHECK(s.size % 16 == 0);
+        for (size_t k = 1; k < s.fields.size(); ++k) {
+            CYK_CHECK(s.fields[k].offset > s.fields[k - 1].offset);
+        }
+    }
+    CYK_CHECK(sizeof(GpuMat3x4) == sizeof(Mat3x4));
+    // Mat3x4 is byte-compatible with GpuMat3x4 rows.
+    Mat3x4 m = toMat3x4(Transform{quatFromAxisAngle({0, 1, 0}, 0.3f), {1, 2, 3}, {1, 1, 1}});
+    GpuMat3x4 g{};
+    std::memcpy(&g, &m, sizeof(m));
+    CYK_CHECK(g.row0.w == 1.0f && g.row1.w == 2.0f && g.row2.w == 3.0f);
+    CYK_CHECK(g.row0.x == m.m[0][0] && g.row2.z == m.m[2][2]);
+    // Tier flags fit in the 2-bit mask.
+    CYK_CHECK((kDriverTierGpuVat & ~kDriverTierMask) == 0);
+    CYK_CHECK((kDriverFlagLoopA & kDriverTierMask) == 0);
+}
+
+void testSoaLayout() {
+    CYK_SECTION("SoA pose layout");
+    CYK_CHECK(sizeof(SoaTransform4) == 160);
+    CYK_CHECK(sizeof(SoaTransform8) == 320);
+    CYK_CHECK(alignof(SoaTransform8) == 32);
+    const Skeleton skel = cyktest::makeHumanoid();
+    LocalPose pose;
+    CYK_CHECK(pose.create(skel) == Status::Ok);
+    CYK_CHECK(pose.stride() % kSoaPadding == 0);
+    CYK_CHECK(pose.stride() >= skel.boneCount());
+    CYK_CHECK(reinterpret_cast<uintptr_t>(pose.data()) % 64 == 0);
+    // Padded lanes are identity.
+    bool paddedIdentity = true;
+    for (uint32_t i = skel.boneCount(); i < pose.stride(); ++i) {
+        const Transform t = pose.get(i);
+        paddedIdentity &= t.rotation.w == 1.0f && t.rotation.x == 0.0f && t.scale.y == 1.0f && t.translation.z == 0.0f;
+    }
+    CYK_CHECK(paddedIdentity);
+    pose.setBind(skel);
+    const Transform t = pose.get(cyktest::kLCalf);
+    CYK_CHECK_NEAR(t.translation.y, -0.45f, 1e-6f);
+    CYK_CHECK(pose.stream(SoaStream::Ty)[cyktest::kLCalf] == t.translation.y);
+}
+
+void testSkeletonTopology() {
+    CYK_SECTION("skeleton topological sort + LOD masks");
+    std::vector<BoneDesc> descs = cyktest::humanoidDescs();
+    // Shuffle: reverse order, remapping parent indices.
+    const size_t n = descs.size();
+    std::vector<BoneDesc> shuffled(n);
+    for (size_t i = 0; i < n; ++i) {
+        BoneDesc d = descs[i];
+        d.parent = d.parent < 0 ? -1 : static_cast<int32_t>(n - 1 - static_cast<size_t>(d.parent));
+        shuffled[n - 1 - i] = d;
+    }
+    Skeleton s;
+    std::vector<uint16_t> remap;
+    CYK_CHECK(Skeleton::build(shuffled, s, &remap) == Status::Ok);
+    CYK_CHECK(s.boneCount() == n);
+    bool sorted = true;
+    for (uint32_t i = 0; i < s.boneCount(); ++i) {
+        sorted &= s.parent(i) < static_cast<int16_t>(i);
+    }
+    CYK_CHECK(sorted);
+    CYK_CHECK(s.findBone("l_calf") >= 0);
+    CYK_CHECK(s.boneName(remap[n - 1]) == "root");
+    const int32_t calf = s.findBone("l_calf");
+    const int32_t thigh = s.findBone("l_thigh");
+    CYK_CHECK(s.parent(static_cast<uint32_t>(calf)) == thigh);
+    CYK_CHECK(s.isAncestorOrSelf(static_cast<uint32_t>(thigh), static_cast<uint32_t>(s.findBone("l_toe"))));
+    // Bind model / inverse bind consistency.
+    const Mat3x4 id = mul(s.bindModel(5), s.inverseBindModel(5));
+    CYK_CHECK_NEAR(id.m[0][0], 1.0f, 1e-5f);
+    CYK_CHECK_NEAR(id.m[1][3], 0.0f, 1e-5f);
+    // LOD: children never outlive parents; lod counts monotonic.
+    const Skeleton h = cyktest::makeHumanoid();
+    CYK_CHECK(h.lodBoneCount(0) == h.boneCount());
+    CYK_CHECK(h.lodBoneCount(2) < h.lodBoneCount(1));
+    CYK_CHECK(h.boneMaxLod(cyktest::kLFinger) <= h.boneMaxLod(cyktest::kLHand));
+    CYK_CHECK(h.boneMaxLod(cyktest::kLUpperArm) <= h.boneMaxLod(cyktest::kLClavicle));
+    // Height of the reference humanoid ~1.80 m.
+    CYK_CHECK_NEAR(translationOf(h.bindModel(cyktest::kHeadEnd)).y, 1.80f, 0.02f);
+    // Cycles are rejected.
+    std::vector<BoneDesc> cyc(2);
+    cyc[0].name = "a";
+    cyc[0].parent = 1;
+    cyc[1].name = "b";
+    cyc[1].parent = 0;
+    Skeleton bad;
+    CYK_CHECK(Skeleton::build(cyc, bad) == Status::InvalidArgument);
+}
+
+void testHashesAndStatus() {
+    CYK_SECTION("hashes / status / version");
+    static_assert(fnv1a64("") == kFnvOffset64);
+    static_assert(fnv1a64("a") == 0xaf63dc4c8601ec8cull);
+    constexpr ClipId walk("walk");
+    static_assert(walk.valid());
+    CYK_CHECK(ClipId("walk") == walk);
+    CYK_CHECK(ClipId("run") != walk);
+    CYK_CHECK(std::string(toString(Status::CorruptData)) == "CorruptData");
+    CYK_CHECK(std::string(versionString()) == CYKINE_VERSION_STRING);
+}
+
+void testFrameAllocator() {
+    CYK_SECTION("frame allocator");
+    FrameAllocator fa;
+    CYK_CHECK(fa.create(1024) == Status::Ok);
+    void* a = fa.allocate(10, 64);
+    CYK_CHECK(a != nullptr && reinterpret_cast<uintptr_t>(a) % 64 == 0);
+    const auto marker = fa.mark();
+    {
+        FrameScope scope(fa);
+        CYK_CHECK(fa.allocate(500) != nullptr);
+    }
+    CYK_CHECK(fa.mark() == marker);
+    CYK_CHECK(fa.allocate(4096) == nullptr);  // exhaustion never touches the heap
+    fa.reset();
+    CYK_CHECK(fa.used() == 0 && fa.highWater() >= 500);
+}
+
+void testDispatch() {
+    CYK_SECTION("SIMD dispatch");
+    SimdLevel l{};
+    CYK_CHECK(parseSimdLevel("AVX2", l) && l == SimdLevel::Avx2);
+    CYK_CHECK(parseSimdLevel("auto", l) && l == SimdLevel::Automatic);
+    CYK_CHECK(!parseSimdLevel("mmx", l));
+    CYK_CHECK(isSimdLevelSupported(SimdLevel::Scalar));
+    CYK_CHECK(isSimdLevelSupported(activeSimdLevel()));
+    CYK_CHECK(activeSimdLevel() != SimdLevel::Automatic);
+    std::printf("  active=%s best=%s compiled:", simdLevelName(activeSimdLevel()), simdLevelName(bestSimdLevel()));
+    for (uint32_t i = 1; i < kSimdLevelCount; ++i) {
+        const auto lv = static_cast<SimdLevel>(i);
+        if (isSimdLevelCompiled(lv)) {
+            std::printf(" %s%s", simdLevelName(lv), isSimdLevelSupported(lv) ? "" : "(cpu-unsupported)");
+        }
+    }
+    std::printf("\n");
+    CYK_CHECK(setSimdLevel(SimdLevel::Scalar) == Status::Ok && activeSimdLevel() == SimdLevel::Scalar);
+    CYK_CHECK(setSimdLevel(SimdLevel::Automatic) == Status::Ok && activeSimdLevel() == bestSimdLevel());
+}
+
+void testJobSystem() {
+    CYK_SECTION("job system");
+    ThreadPoolJobSystem pool(3);
+    std::vector<uint32_t> data(10000, 0);
+    struct Ctx {
+        std::vector<uint32_t>* data;
+    } ctx{&data};
+    for (int pass = 0; pass < 50; ++pass) {
+        pool.parallelFor(static_cast<uint32_t>(data.size()), 64, [](void* c, uint32_t b, uint32_t e) {
+            auto* d = static_cast<Ctx*>(c)->data;
+            for (uint32_t i = b; i < e; ++i) {
+                (*d)[i] += i;
+            }
+        }, &ctx);
+    }
+    bool ok = true;
+    for (uint32_t i = 0; i < data.size(); ++i) {
+        ok &= data[i] == i * 50u;
+    }
+    CYK_CHECK(ok);
+    CYK_CHECK(pool.workerCount() == 4);
+}
+
+void testMath() {
+    CYK_SECTION("math");
+    const Quat q = quatFromAxisAngle({0, 1, 0}, kHalfPi);
+    const Vec3 v = rotate(q, {0, 0, 1});
+    CYK_CHECK_NEAR(v.x, 1.0f, 1e-6f);
+    CYK_CHECK_NEAR(v.z, 0.0f, 1e-6f);
+    const Transform a{quatFromAxisAngle({1, 0, 0}, 0.4f), {1, 2, 3}, {1, 1, 1}};
+    const Transform b{quatFromAxisAngle({0, 0, 1}, -0.7f), {0.5f, -1, 0.25f}, {1, 1, 1}};
+    const Mat3x4 m = mul(toMat3x4(a), toMat3x4(b));
+    const Transform c = compose(a, b);
+    const Vec3 p{0.3f, -0.2f, 0.9f};
+    CYK_CHECK_NEAR(distance(transformPoint(m, p), transformPoint(c, p)), 0.0f, 1e-5f);
+    const Transform inv = inverse(c);
+    CYK_CHECK_NEAR(distance(transformPoint(inv, transformPoint(c, p)), p), 0.0f, 1e-5f);
+    const DualQuat dq = toDualQuat(c.rotation, c.translation);
+    Quat r;
+    Vec3 t;
+    fromDualQuat(dq, r, t);
+    CYK_CHECK_NEAR(distance(t, c.translation), 0.0f, 1e-5f);
+    CYK_CHECK_NEAR(quatAngleBetween(r, c.rotation), 0.0f, 1e-3f);
+    const Vec3 sa = quatToScaledAxis(q);
+    CYK_CHECK_NEAR(quatAngleBetween(quatFromScaledAxis(sa), q), 0.0f, 1e-3f);
+    CYK_CHECK_NEAR(toTransform(toMat3x4(c)).translation.y, c.translation.y, 1e-5f);
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    for (int i = 1; i + 1 < argc; ++i) {
+        if (std::strcmp(argv[i], "--layout-json") == 0) {
+            return writeLayoutJson(argv[i + 1]) ? 0 : 1;
+        }
+    }
+    testSharedLayouts();
+    testSoaLayout();
+    testSkeletonTopology();
+    testHashesAndStatus();
+    testFrameAllocator();
+    testDispatch();
+    testJobSystem();
+    testMath();
+    return cyktest::finish("cykine_contracts");
+}

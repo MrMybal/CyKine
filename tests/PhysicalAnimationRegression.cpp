@@ -1,0 +1,694 @@
+// CyKine — Jalon 3 regression: physical animation & active ragdoll driven
+// through IPhysicsRigBridge on an integrated lightweight articulated rig mock:
+//  * PD drive tracking (stable implicit PD per joint, max torque),
+//  * localized hit reaction (stiffness drop + recovery),
+//  * lateral push -> recovery step (stumble) -> balanced again,
+//  * strong push -> fall -> catch-fall + head protect -> full ragdoll -> rest ->
+//    FaceDown / FaceUp detection -> seamless get-up by inertialization (no pop),
+//  * zero allocation in the controller update.
+// Copyright (c) 2026 MrMybal CyberAlien — MIT License.
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <vector>
+
+#include "TestCommon.h"
+#include "TestRig.h"
+#include "cykine/CyKine.h"
+#include "cykine/cook/ClipCompressor.h"
+#include "cykine/physical/BalanceController.h"
+#include "cykine/physical/PhysicalProfile.h"
+#include "cykine/physical/PhysicsRigBridge.h"
+#include "cykine/physical/RagdollTransition.h"
+#include "cykine/physical/ReflexBehaviors.h"
+#include "cykine/rigging/IkSolvers.h"
+
+using namespace cykine;
+using namespace cyktest;
+
+namespace {
+
+constexpr float kDt = 1.0f / 60.0f;
+constexpr float kGravity = 9.81f;
+
+void stancePose(const Skeleton& skel, LocalPose& pose) {
+    pose.setBind(skel);
+    for (uint32_t side = 0; side < 2; ++side) {
+        pose.setRotation(side == 0 ? kLThigh : kRThigh, quatFromAxisAngle({1, 0, 0}, -0.15f));
+        pose.setRotation(side == 0 ? kLCalf : kRCalf, quatFromAxisAngle({1, 0, 0}, 0.30f));
+        pose.setRotation(side == 0 ? kLFoot : kRFoot, quatFromAxisAngle({1, 0, 0}, -0.15f));
+    }
+    pose.setRotation(kLUpperArm, quatFromAxisAngle({0, 0, 1}, -1.1f));
+    pose.setRotation(kRUpperArm, quatFromAxisAngle({0, 0, 1}, 1.1f));
+}
+
+float boneMass(uint32_t bone) {
+    switch (bone) {
+        case kPelvis: return 11.0f;
+        case kSpine:
+        case kSpine1: return 6.0f;
+        case kChest: return 11.0f;
+        case kNeck: return 1.5f;
+        case kHead: return 5.0f;
+        case kLThigh:
+        case kRThigh: return 8.5f;
+        case kLCalf:
+        case kRCalf: return 4.0f;
+        case kLFoot:
+        case kRFoot: return 1.2f;
+        case kLUpperArm:
+        case kRUpperArm: return 2.2f;
+        case kLForeArm:
+        case kRForeArm: return 1.4f;
+        case kLHand:
+        case kRHand: return 0.5f;
+        case kLClavicle:
+        case kRClavicle: return 1.5f;
+        default: return 0.15f;
+    }
+}
+
+/// Lightweight articulated rig mock (reduced coordinates).
+class MockRig final : public IPhysicsRigBridge {
+public:
+    enum class Regime { Standing, Toppling, Lying };
+
+    void create(const Skeleton& skel, const LocalPose& pose) {
+        skel_ = &skel;
+        (void)pose_.create(skel);
+        (void)model_.create(skel);
+        (void)scratchPose_.create(skel);
+        (void)scratchModel_.create(skel);
+        pose_.copyFrom(pose);
+        const uint32_t n = skel.boneCount() - 1;
+        drives_.assign(n, JointDriveTarget{});
+        omega_.assign(n, Vec3{});
+        prevPos_.assign(n, Vec3{});
+        vel_.assign(n, Vec3{});
+        dynamic_.assign(n, 0);
+        kinematic_.assign(n, Transform{});
+        inertia_.assign(n, 0.0f);
+        localToModel(skel, pose_, model_);
+        for (uint32_t b = 0; b < n; ++b) {
+            const uint32_t bone = b + 1;
+            const Vec3 p = model_.position(bone);
+            float I = 0.0f;
+            for (uint32_t k = bone; k < skel.boneCount(); ++k) {
+                if (skel.isAncestorOrSelf(bone, k)) {
+                    I += boneMass(k) * (lengthSq(model_.position(k) - p) + 0.01f);
+                }
+            }
+            inertia_[b] = I;
+            prevPos_[b] = p;
+            totalMass_ += boneMass(bone);
+        }
+        regime_ = Regime::Standing;
+    }
+
+    // --- IPhysicsRigBridge --------------------------------------------------
+    uint32_t bodyCount() const override { return skel_->boneCount() - 1; }
+    uint32_t bodyBone(uint32_t body) const override { return body + 1; }
+    int32_t bodyParent(uint32_t body) const override {
+        const int16_t p = skel_->parent(body + 1);
+        return p <= 0 ? -1 : p - 1;
+    }
+    void readBodies(std::span<PhysicsBodyState> out) const override {
+        for (uint32_t b = 0; b < bodyCount() && b < out.size(); ++b) {
+            out[b].position = model_.position(b + 1);
+            out[b].rotation = quatFromMat3x4(model_[b + 1]);
+            out[b].linearVelocity = vel_[b];
+            out[b].angularVelocity = {};
+            out[b].mass = boneMass(b + 1);
+        }
+    }
+    void setKinematicTargets(std::span<const Transform> world, float) override {
+        for (uint32_t b = 0; b < bodyCount() && b < world.size(); ++b) {
+            kinematic_[b] = world[b];
+        }
+        hasKinematic_ = true;
+    }
+    void writeDrives(std::span<const JointDriveTarget> d) override {
+        for (uint32_t b = 0; b < bodyCount() && b < d.size(); ++b) {
+            drives_[b] = d[b];
+        }
+    }
+    void setBodyMode(uint32_t body, PhysicsBodyMode mode) override {
+        const uint8_t dyn = mode == PhysicsBodyMode::Dynamic ? 1 : 0;
+        if (dyn != 0 && dynamic_[body] == 0 && body == 0) {
+            regime_ = Regime::Standing;
+            comVel_ = {};
+        }
+        dynamic_[body] = dyn;
+    }
+    void setMotorsEnabled(bool enabled) override { motors_ = enabled; }
+    void applyImpulse(uint32_t body, Vec3 impulse, Vec3 point) override {
+        const uint32_t bone = body + 1;
+        comVel_ += impulse / totalMass_;
+        const int16_t p = skel_->parent(bone);
+        if (p > 0) {
+            const Vec3 jointPos = model_.position(bone);
+            const Vec3 L = cross(point - jointPos, impulse);
+            const Quat parentRot = quatFromMat3x4(model_[static_cast<uint32_t>(p)]);
+            omega_[body] += rotate(conjugate(parentRot), L) / inertia_[body];
+        }
+    }
+    void teleport(std::span<const PhysicsBodyState> states) override {
+        std::vector<Transform> t(states.size());
+        for (size_t i = 0; i < states.size(); ++i) {
+            t[i] = Transform{states[i].rotation, states[i].position, {1, 1, 1}};
+        }
+        setKinematicTargets(t, 0.0f);
+        applyKinematic();
+    }
+    Vec3 gravity() const override { return {0, -kGravity, 0}; }
+
+    // --- Simulation ---------------------------------------------------------
+    void step(float dt) {
+        const int sub = 4;
+        const float h = dt / static_cast<float>(sub);
+        for (int s = 0; s < sub; ++s) {
+            substep(h);
+        }
+    }
+
+    Regime regime() const { return regime_; }
+    const ModelPose& world() const { return model_; }
+    float jointError(uint32_t body) const {
+        return quatAngleBetween(pose_.rotation(body + 1), drives_[body].targetLocalRotation);
+    }
+    Vec3 com() const {
+        Vec3 c{};
+        for (uint32_t b = 0; b < bodyCount(); ++b) {
+            c += model_.position(b + 1) * boneMass(b + 1);
+        }
+        return c / totalMass_;
+    }
+
+private:
+    void applyKinematic() {
+        for (uint32_t b = 0; b < bodyCount(); ++b) {
+            const uint32_t bone = b + 1;
+            const int16_t p = skel_->parent(bone);
+            const Transform parentWorld = p <= 0 ? Transform{} : toTransform(model_[static_cast<uint32_t>(p)]);
+            Transform local = compose(inverse(parentWorld), kinematic_[b]);
+            if (bone != kPelvis) {
+                local.translation = skel_->bindLocal(bone).translation;
+            }
+            local.scale = {1, 1, 1};
+            pose_.set(bone, local);
+            omega_[b] = {};
+            localToModel(*skel_, pose_, model_);
+        }
+        comVel_ = {};
+        regime_ = Regime::Standing;
+    }
+
+    void integrateJoints(float h) {
+        for (uint32_t b = 0; b < bodyCount(); ++b) {
+            const uint32_t bone = b + 1;
+            if (bone == kPelvis || dynamic_[b] == 0) {
+                continue;
+            }
+            const JointDriveTarget& d = drives_[b];
+            const Quat q = pose_.rotation(bone);
+            const float I = inertia_[b];
+            const float k = motors_ ? d.stiffness : 0.0f;
+            const float c = motors_ ? d.damping : 2.0f;
+            const Quat target = alignHemisphere(d.targetLocalRotation, q);
+            const Vec3 e = quatToScaledAxis(normalize(target * conjugate(q)));
+            // Stable (implicit) PD: w' = (w + h/I (k e)) / (1 + h c / I + h^2 k / I).
+            Vec3 w = (omega_[b] + (e * k + d.targetAngularVelocity * c) * (h / I)) / (1.0f + h * c / I + h * h * k / I);
+            const Vec3 tau = (w - omega_[b]) * (I / h);
+            if (d.maxTorque > 0.0f && length(tau) > d.maxTorque && motors_) {
+                w = omega_[b] + tau * (d.maxTorque / length(tau)) * (h / I);
+            }
+            omega_[b] = w;
+            Quat nq = normalize(quatFromScaledAxis(w * h) * q);
+            if (d.physicsWeight < 1.0f) {
+                nq = nlerp(nq, target, 1.0f - d.physicsWeight);
+            }
+            pose_.setRotation(bone, nq);
+        }
+    }
+
+    void pinFeet() {
+        const uint32_t legs[2][3] = {{kLThigh, kLCalf, kLFoot}, {kRThigh, kRCalf, kRFoot}};
+        // Contacts release when the motors drive the foot up (lift-off).
+        scratchPose_.copyFrom(pose_);
+        for (int f = 0; f < 2; ++f) {
+            for (const uint32_t bone : legs[f]) {
+                scratchPose_.setRotation(bone, drives_[bone - 1].targetLocalRotation);
+            }
+        }
+        localToModel(*skel_, scratchPose_, scratchModel_);
+        for (int f = 0; f < 2; ++f) {
+            if (pinned_[f] && motors_ && dynamic_[legs[f][2] - 1] != 0 && scratchModel_.position(legs[f][2]).y > 0.075f) {
+                pinned_[f] = false;
+            }
+        }
+        for (int f = 0; f < 2; ++f) {
+            if (!pinned_[f]) {
+                continue;
+            }
+            TwoBoneIkSettings ik;
+            ik.target = pin_[f];
+            ik.usePole = true;
+            ik.pole = model_.position(legs[f][1]) + Vec3{0, 0, 0.5f};
+            const IkResult r = solveTwoBoneIk(*skel_, pose_, model_, legs[f][0], legs[f][1], legs[f][2], ik);
+            for (const uint32_t bone : legs[f]) {
+                omega_[bone - 1] = {};  // the contact constraint absorbs the leg joint velocities
+            }
+            if (r.error > 0.03f) {
+                pinned_[f] = false;  // cannot hold the contact: let the foot go
+            }
+        }
+    }
+
+    void substep(float h) {
+        if (hasKinematic_ && dynamic_[0] == 0) {
+            applyKinematic();
+            for (uint32_t b = 0; b < bodyCount(); ++b) {
+                vel_[b] = {};
+                prevPos_[b] = model_.position(b + 1);
+            }
+            return;
+        }
+        integrateJoints(h);
+        localToModel(*skel_, pose_, model_);
+        Transform pelvis = pose_.get(kPelvis);
+        if (regime_ == Regime::Standing) {
+            // Feet contacts.
+            const uint32_t feet[2] = {kLFoot, kRFoot};
+            Vec3 fp[2];
+            Quat fr[2];
+            uint8_t planted[2];
+            for (int f = 0; f < 2; ++f) {
+                fp[f] = model_.position(feet[f]);
+                fr[f] = quatFromMat3x4(model_[feet[f]]);
+                const bool contact = fp[f].y < 0.07f;
+                if (contact && !pinned_[f]) {
+                    pinned_[f] = true;
+                    pin_[f] = fp[f];
+                } else if (!contact && fp[f].y > 0.09f) {
+                    pinned_[f] = false;
+                }
+                planted[f] = pinned_[f] ? 1 : 0;
+                if (pinned_[f]) {
+                    fp[f] = pin_[f];
+                }
+            }
+            SupportPolygon poly;
+            buildSupportPolygon(fp, fr, planted, 0.24f, 0.10f, 0.06f, {0, 1, 0}, poly);
+            const Vec3 c = com();
+            const float hgt = std::max(c.y, 0.2f);
+            const float w0 = std::sqrt(kGravity / hgt);
+            const Vec3 ch{c.x, 0.05f, c.z};
+            const Vec3 cp = ch + Vec3{comVel_.x, 0, comVel_.z} / w0;
+            const Vec2 cop2 = poly.closestPoint(poly.project(cp));
+            const Vec3 cop = poly.count > 0 ? poly.unproject(cop2) : ch;
+            const Vec3 acc = (ch - Vec3{cop.x, 0.05f, cop.z}) * (w0 * w0);
+            comVel_ += Vec3{acc.x, 0, acc.z} * h;
+            pelvis.translation += Vec3{comVel_.x, 0, comVel_.z} * h;
+            pose_.set(kPelvis, pelvis);
+            localToModel(*skel_, pose_, model_);
+            // The pelvis height is carried by the planted legs in their commanded configuration.
+            scratchPose_.copyFrom(pose_);
+            for (const uint32_t bone : {kLThigh, kLCalf, kLFoot, kRThigh, kRCalf, kRFoot}) {
+                scratchPose_.setRotation(bone, drives_[bone - 1].targetLocalRotation);
+            }
+            localToModel(*skel_, scratchPose_, scratchModel_);
+            float desiredY = 0.0f;
+            int count = 0;
+            for (int f = 0; f < 2; ++f) {
+                if (pinned_[f]) {
+                    desiredY += pin_[f].y + (pelvis.translation.y - scratchModel_.position(feet[f]).y);
+                    ++count;
+                }
+            }
+            if (count > 0 && motors_) {
+                const float dy = clamp(desiredY / static_cast<float>(count) - pelvis.translation.y, -2.0f * h, 2.0f * h);
+                pelvis.translation.y += dy;
+                pose_.set(kPelvis, pelvis);
+                localToModel(*skel_, pose_, model_);
+            }
+            pinFeet();
+            const float outside = length(ch - Vec3{cop.x, 0.05f, cop.z});
+            if (outside > 0.3f || poly.count == 0) {
+                regime_ = Regime::Toppling;
+                pivot_ = {cop.x, 0.0f, cop.z};
+                Vec3 dir = normalize(Vec3{c.x - pivot_.x, 0, c.z - pivot_.z}, normalize(Vec3{comVel_.x, 0, comVel_.z}));
+                axis_ = normalize(cross(Vec3{0, 1, 0}, dir));
+                const Vec3 r = c - pivot_;
+                lever_ = length(r);
+                theta_ = std::asin(clamp(length(Vec3{r.x, 0, r.z}) / lever_, 0.0f, 1.0f));
+                thetaDot_ = length(Vec3{comVel_.x, 0, comVel_.z}) / lever_;
+                pinned_[0] = pinned_[1] = false;
+            }
+        } else if (regime_ == Regime::Toppling) {
+            thetaDot_ += (kGravity / lever_) * std::sin(theta_) * h;
+            float dTheta = thetaDot_ * h;
+            if (theta_ + dTheta >= 1.50f) {
+                dTheta = 1.50f - theta_;
+                regime_ = Regime::Lying;
+                restTimer_ = 0.0f;
+            }
+            theta_ += dTheta;
+            const Quat r = quatFromAxisAngle(axis_, dTheta);
+            pelvis.rotation = normalize(r * pelvis.rotation);
+            pelvis.translation = pivot_ + rotate(r, pelvis.translation - pivot_);
+            pose_.set(kPelvis, pelvis);
+            localToModel(*skel_, pose_, model_);
+        } else {
+            restTimer_ += h;
+        }
+        for (uint32_t b = 0; b < bodyCount(); ++b) {
+            const Vec3 p = model_.position(b + 1);
+            vel_[b] = (p - prevPos_[b]) / h;
+            prevPos_[b] = p;
+        }
+    }
+
+    const Skeleton* skel_ = nullptr;
+    LocalPose pose_;
+    ModelPose model_;
+    LocalPose scratchPose_;
+    ModelPose scratchModel_;
+    std::vector<JointDriveTarget> drives_;
+    std::vector<Vec3> omega_;
+    std::vector<Vec3> prevPos_;
+    std::vector<Vec3> vel_;
+    std::vector<uint8_t> dynamic_;
+    std::vector<Transform> kinematic_;
+    std::vector<float> inertia_;
+    float totalMass_ = 0.0f;
+    bool motors_ = true;
+    bool hasKinematic_ = false;
+    Regime regime_ = Regime::Standing;
+    Vec3 comVel_{};
+    bool pinned_[2] = {false, false};
+    Vec3 pin_[2]{};
+    Vec3 pivot_{};
+    Vec3 axis_{1, 0, 0};
+    float lever_ = 1.0f;
+    float theta_ = 0.0f;
+    float thetaDot_ = 0.0f;
+    float restTimer_ = 0.0f;
+};
+
+RawAnimClip makeGetUpClip(const Skeleton& skel, bool faceDown) {
+    RawAnimClip c;
+    c.name = faceDown ? "getup_facedown" : "getup_faceup";
+    c.sampleRate = 30.0f;
+    c.frameCount = 37;
+    c.loop = false;
+    c.tracks.resize(skel.boneCount());
+    const Quat lying = quatFromAxisAngle({1, 0, 0}, faceDown ? kHalfPi : -kHalfPi);
+    for (uint32_t f = 0; f < c.frameCount; ++f) {
+        const float t = static_cast<float>(f) / static_cast<float>(c.frameCount - 1);
+        const float u = t * t * (3.0f - 2.0f * t);
+        c.tracks[kPelvis].rotations.push_back(slerp(lying, quatIdentity(), u));
+        c.tracks[kPelvis].translations.push_back({0.0f, lerp(0.12f, 1.0f, u), 0.0f});
+        const float bend = 0.6f * std::sin(kPi * t);
+        c.tracks[kLCalf].rotations.push_back(quatFromAxisAngle({1, 0, 0}, 0.30f + bend));
+        c.tracks[kRCalf].rotations.push_back(quatFromAxisAngle({1, 0, 0}, 0.30f + bend));
+        c.tracks[kLThigh].rotations.push_back(quatFromAxisAngle({1, 0, 0}, -0.15f - 0.5f * bend));
+        c.tracks[kRThigh].rotations.push_back(quatFromAxisAngle({1, 0, 0}, -0.15f - 0.5f * bend));
+        c.tracks[kLUpperArm].rotations.push_back(quatFromAxisAngle({0, 0, 1}, -1.1f));
+        c.tracks[kRUpperArm].rotations.push_back(quatFromAxisAngle({0, 0, 1}, 1.1f));
+        c.tracks[kLFoot].rotations.push_back(quatFromAxisAngle({1, 0, 0}, -0.15f));
+        c.tracks[kRFoot].rotations.push_back(quatFromAxisAngle({1, 0, 0}, -0.15f));
+    }
+    return c;
+}
+
+PhysicalCharacterDesc characterDesc() {
+    PhysicalCharacterDesc d;
+    d.pelvis = kPelvis;
+    d.chest = kChest;
+    d.neck = kNeck;
+    d.head = kHead;
+    d.legs[0] = {kLThigh, kLCalf, kLFoot, 0.05f};
+    d.legs[1] = {kRThigh, kRCalf, kRFoot, 0.05f};
+    d.leftArm[0] = kLUpperArm;
+    d.leftArm[1] = kLForeArm;
+    d.leftArm[2] = kLHand;
+    d.rightArm[0] = kRUpperArm;
+    d.rightArm[1] = kRForeArm;
+    d.rightArm[2] = kRHand;
+    return d;
+}
+
+struct Scene {
+    Skeleton skel = makeHumanoid();
+    AnimClip faceUp, faceDown;
+    LocalPose animated, displayed;
+    MockRig rig;
+    PhysicalAnimationController ctl;
+    Transform world{};
+    void init(const PhysicalControllerSettings& settings) {
+        CYK_CHECK(compressClip(skel, makeGetUpClip(skel, false), CompressionSettings{}, faceUp) == Status::Ok);
+        CYK_CHECK(compressClip(skel, makeGetUpClip(skel, true), CompressionSettings{}, faceDown) == Status::Ok);
+        CYK_CHECK(animated.create(skel) == Status::Ok && displayed.create(skel) == Status::Ok);
+        stancePose(skel, animated);
+        rig.create(skel, animated);
+        CYK_CHECK(ctl.create(skel, rig, characterDesc(), settings, &faceUp, &faceDown) == Status::Ok);
+        frame();  // kinematic sync
+    }
+    void frame() {
+        ctl.update(kDt, animated, world, displayed);
+        rig.step(kDt);
+    }
+    /// World positions of the displayed pose.
+    std::vector<Vec3> displayedWorld() {
+        ModelPose m;
+        (void)m.create(skel);
+        localToModel(skel, displayed, m);
+        std::vector<Vec3> r(skel.boneCount());
+        for (uint32_t i = 0; i < skel.boneCount(); ++i) {
+            r[i] = transformPoint(world, m.position(i));
+        }
+        return r;
+    }
+};
+
+void testPdTracking() {
+    CYK_SECTION("active ragdoll: PD drive tracking, balanced stance");
+    Scene s;
+    s.init(PhysicalControllerSettings{});
+    s.ctl.transition().requestActiveRagdoll();
+    for (int i = 0; i < 60; ++i) {
+        s.frame();
+    }
+    CYK_CHECK(s.ctl.transition().state() == RagdollState::ActiveRagdoll);
+    CYK_CHECK_NEAR(s.ctl.transition().physicsWeight(), 1.0f, 1e-6f);
+    float worst = 0.0f;
+    for (uint32_t b = 0; b < s.rig.bodyCount(); ++b) {
+        if (b + 1 != kPelvis) {
+            worst = std::max(worst, s.rig.jointError(b));
+        }
+    }
+    std::printf("  max joint tracking error after 1 s: %.4f rad, balance=%u margin=%.3f m\n", worst,
+                static_cast<unsigned>(s.ctl.balance().status().state), s.ctl.balance().status().margin);
+    CYK_CHECK(worst < 0.05f);
+    CYK_CHECK(s.ctl.balance().status().state == BalanceState::Balanced);
+    // PD helper: clamped torque.
+    JointDriveTarget d;
+    d.targetLocalRotation = quatFromAxisAngle({0, 1, 0}, 1.0f);
+    d.stiffness = 1000.0f;
+    d.damping = 10.0f;
+    d.maxTorque = 50.0f;
+    const Vec3 tau = computePdTorque(quatIdentity(), Vec3{}, d);
+    CYK_CHECK_NEAR(length(tau), 50.0f, 1e-3f);
+    CYK_CHECK(tau.y > 49.0f);
+}
+
+float hitPeak(bool reflexEnabled, float* scaleChest, float* scaleNeck, float* scaleFoot, float* recovered) {
+    PhysicalControllerSettings settings;
+    if (!reflexEnabled) {
+        settings.reflex.hitStiffnessDrop = 0.0f;
+    }
+    Scene s;
+    s.init(settings);
+    s.ctl.transition().requestActiveRagdoll();
+    for (int i = 0; i < 30; ++i) {
+        s.frame();
+    }
+    const Vec3 chest = s.rig.world().position(kChest);
+    s.ctl.onHit(kChest, Vec3{15.0f, 0.0f, 0.0f}, chest + Vec3{0, 0.3f, 0});
+    float peak = 0.0f;
+    for (int i = 0; i < 150; ++i) {
+        s.frame();
+        if (i == 0 && scaleChest != nullptr) {
+            *scaleChest = s.ctl.reflexes().stiffnessScale(kChest);
+            *scaleNeck = s.ctl.reflexes().stiffnessScale(kNeck);
+            *scaleFoot = s.ctl.reflexes().stiffnessScale(kLFoot);
+        }
+        peak = std::max(peak, s.rig.jointError(kChest - 1));
+    }
+    if (recovered != nullptr) {
+        *recovered = s.ctl.reflexes().stiffnessScale(kChest);
+    }
+    return peak;
+}
+
+void testHitReaction() {
+    CYK_SECTION("localized hit reaction: stiffness drop around the chest, recovery");
+    float sc = 0, sn = 0, sf = 0, rec = 0;
+    const float withReflex = hitPeak(true, &sc, &sn, &sf, &rec);
+    const float without = hitPeak(false, nullptr, nullptr, nullptr, nullptr);
+    std::printf("  stiffness scale chest=%.2f neck=%.2f foot=%.2f; chest deviation peak %.3f rad (reflex) vs %.3f "
+                "(rigid); recovered scale %.2f\n",
+                sc, sn, sf, withReflex, without, rec);
+    CYK_CHECK(sc < 0.4f);
+    CYK_CHECK(sn > sc && sn < 1.0f);
+    CYK_CHECK(sf == 1.0f);
+    CYK_CHECK(withReflex > without * 1.3f);
+    CYK_CHECK_NEAR(rec, 1.0f, 1e-6f);
+}
+
+void testStumble() {
+    CYK_SECTION("lateral push -> recovery step -> balanced");
+    Scene s;
+    PhysicalControllerSettings settings;
+    settings.balance.stepDuration = 0.2f;
+    s.init(settings);
+    s.ctl.transition().requestActiveRagdoll();
+    for (int i = 0; i < 30; ++i) {
+        s.frame();
+    }
+    const Vec3 lBefore = s.rig.world().position(kLFoot);
+    const Vec3 rBefore = s.rig.world().position(kRFoot);
+    s.ctl.onHit(kPelvis, Vec3{40.0f, 0.0f, 0.0f}, s.rig.world().position(kPelvis));
+    bool stumbled = false;
+    bool fell = false;
+    for (int i = 0; i < 180; ++i) {
+        s.frame();
+        stumbled |= s.ctl.balance().status().state == BalanceState::Stumbling;
+        if (i < 45 && std::getenv("CYK_DEBUG_STUMBLE") != nullptr) {
+            const BalanceStatus& b = s.ctl.balance().status();
+            const Vec3 lf = s.rig.world().position(kLFoot);
+            std::printf("  [dbg] i=%d st=%d sw=%d prog=%.2f land=%.3f lfoot=(%.3f %.3f) cp=%.3f margin=%.3f com=%.3f v=%.3f pelvisY=%.3f\n", i,
+                        static_cast<int>(b.state), b.steppingFoot, b.stepProgress, b.stepLanding.x, lf.x, lf.y,
+                        b.capturePoint.x, b.margin, b.com.x, b.comVelocity.x, s.rig.world().position(kPelvis).y);
+        }
+        fell |= s.ctl.balance().status().state == BalanceState::Falling;
+    }
+    const BalanceStatus& st = s.ctl.balance().status();
+    const float spreadBefore = distance(lBefore, rBefore);
+    const float spreadAfter = distance(s.rig.world().position(kLFoot), s.rig.world().position(kRFoot));
+    std::printf("  steps=%u final margin=%.3f m com speed=%.3f m/s, feet spread %.3f -> %.3f m, regime=%d\n",
+                st.stepsTaken, st.margin, length(st.comVelocity), spreadBefore, spreadAfter,
+                static_cast<int>(s.rig.regime()));
+    CYK_CHECK(stumbled);
+    CYK_CHECK(!fell);
+    CYK_CHECK(st.stepsTaken >= 1);
+    CYK_CHECK(st.state == BalanceState::Balanced);
+    CYK_CHECK(st.margin >= 0.0f);
+    CYK_CHECK(length(st.comVelocity) < 0.1f);
+    CYK_CHECK(s.rig.regime() == MockRig::Regime::Standing);
+    CYK_CHECK(s.rig.world().position(kLFoot).x > lBefore.x + 0.05f);  // stepped toward the push
+}
+
+void testFallAndGetUp(bool forward) {
+    CYK_SECTION(forward ? "strong forward push -> catch-fall -> ragdoll -> FaceDown get-up (no pop)"
+                        : "strong backward push -> ragdoll -> FaceUp get-up (no pop)");
+    Scene s;
+    s.init(PhysicalControllerSettings{});
+    for (int i = 0; i < 10; ++i) {
+        s.frame();
+    }
+    const Vec3 dir{0, 0, forward ? 1.0f : -1.0f};
+    s.ctl.onHit(kChest, dir * 260.0f, s.rig.world().position(kChest));
+    bool catchFall = false, headProtect = false, handsAhead = false, wentLimp = false, started = false;
+    float popMax = 0.0f, stepMax = 0.0f;
+    std::vector<Vec3> prev = s.displayedWorld();
+    std::vector<Vec3> prev2 = prev;
+    GetUpSide side = GetUpSide::FaceUp;
+    int framesAfterGetUp = -1;
+    cyktest::AllocationProbe probe;
+    uint64_t allocsInUpdate = 0;
+    for (int i = 0; i < 600; ++i) {
+        const uint64_t before = cyktest::allocationCount();
+        s.ctl.update(kDt, s.animated, s.world, s.displayed);
+        allocsInUpdate += cyktest::allocationCount() - before;
+        s.rig.step(kDt);
+        const ReflexOutput& r = s.ctl.reflexes().output();
+        if (r.catchFall) {
+            catchFall = true;
+            headProtect |= r.headProtect && s.ctl.reflexes().stiffnessScale(kHead) > 1.5f;
+            const Vec3 sh = s.rig.world().position(kLUpperArm);
+            handsAhead |= dot(r.leftHandTarget - sh, dir) > 0.3f;
+        }
+        wentLimp |= s.ctl.transition().state() == RagdollState::FullRagdoll;
+        const std::vector<Vec3> cur = s.displayedWorld();
+        if (s.ctl.transition().getUpStartedThisFrame()) {
+            started = true;
+            side = s.ctl.transition().getUpSide();
+            for (size_t b = 1; b < cur.size(); ++b) {  // simulated bones (root = character reference)
+                popMax = std::max(popMax, distance(cur[b], prev[b]));
+            }
+            framesAfterGetUp = 0;
+        } else if (framesAfterGetUp >= 0) {
+            ++framesAfterGetUp;
+            for (size_t b = 1; b < cur.size(); ++b) {
+                // Second difference: a pop shows up as an acceleration spike.
+                if (framesAfterGetUp >= 1) {
+                    stepMax = std::max(stepMax, length(cur[b] - prev[b] * 2.0f + prev2[b]));
+                }
+            }
+        }
+        prev2 = prev;
+        prev = cur;
+        if (framesAfterGetUp > 120) {
+            break;
+        }
+    }
+    (void)probe;
+    std::printf("  catchFall=%d headProtect=%d handsAhead=%d limp=%d getUp=%d side=%s pop=%.4f mm max 2nd difference "
+                "during get-up=%.4f m state=%s allocs(update)=%llu\n",
+                catchFall, headProtect, handsAhead, wentLimp, started,
+                side == GetUpSide::FaceDown ? "FaceDown" : "FaceUp", popMax * 1000.0f, stepMax,
+                toString(s.ctl.transition().state()), static_cast<unsigned long long>(allocsInUpdate));
+    if (forward) {
+        CYK_CHECK(catchFall);
+        CYK_CHECK(headProtect);
+        CYK_CHECK(handsAhead);
+    }
+    CYK_CHECK(wentLimp);
+    CYK_CHECK(started);
+    CYK_CHECK(side == (forward ? GetUpSide::FaceDown : GetUpSide::FaceUp));
+    CYK_CHECK(popMax < 0.001f);
+    CYK_CHECK(stepMax < 0.04f);
+    CYK_CHECK(s.ctl.transition().state() == RagdollState::Animated);
+    CYK_CHECK(allocsInUpdate == 0);
+}
+
+void testSupportPolygon() {
+    CYK_SECTION("support polygon / capture point primitives");
+    const Vec3 feet[2] = {{0.1f, 0.05f, 0.0f}, {-0.1f, 0.05f, 0.0f}};
+    const Quat rots[2] = {quatIdentity(), quatIdentity()};
+    const uint8_t planted[2] = {1, 1};
+    SupportPolygon poly;
+    buildSupportPolygon(feet, rots, planted, 0.24f, 0.10f, 0.06f, {0, 1, 0}, poly);
+    CYK_CHECK(poly.count == 4);
+    CYK_CHECK(poly.signedDistance(poly.project({0, 0.05f, 0.06f})) > 0.0f);
+    CYK_CHECK_NEAR(poly.signedDistance(poly.project({0.35f, 0.05f, 0.06f})), -0.2f, 1e-4f);
+    // Arbitrary gravity (wall walking): up = +X.
+    const Vec3 wallFeet[2] = {{0.05f, 0.0f, 0.1f}, {0.05f, 0.0f, -0.1f}};
+    buildSupportPolygon(wallFeet, rots, planted, 0.24f, 0.10f, 0.0f, {1, 0, 0}, poly);
+    CYK_CHECK(poly.count >= 4);
+    CYK_CHECK(poly.signedDistance(poly.project({0.9f, 0.0f, 0.0f})) > 0.0f);
+}
+
+}  // namespace
+
+int main() {
+    testSupportPolygon();
+    testPdTracking();
+    testHitReaction();
+    testStumble();
+    testFallAndGetUp(true);
+    testFallAndGetUp(false);
+    return finish("cykine_physical_animation_regression");
+}

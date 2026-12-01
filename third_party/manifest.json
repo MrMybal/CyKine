@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "components": [
+    {
+      "name": "cgltf",
+      "version": "1.15",
+      "license": "MIT",
+      "repository": "https://github.com/jkuhlmann/cgltf",
+      "revision": "360db1a95480fe102ae9c69b27c5d101167ff5ba",
+      "noticePath": "third_party/licenses/cgltf.LICENSE.txt",
+      "copyrights": [
+        "Copyright (c) 2018-2025 Johannes Kuhlmann"
+      ],
+      "scope": "Optional glTF 2.0 / GLB parsing (skeletons, skins, animations, morph targets) in CyKine::Gltf only. Never linked by CyKine::Core.",
+      "vendoredFrom": "Cyprism/third_party/cgltf (identical SHA-256, no network download)",
+      "files": [
+        {
+          "upstreamPath": "LICENSE",
+          "archivePath": "third_party/cgltf/LICENSE",
+          "sha256": "49aa274374181a398d96848be001e1773b6929119e4dd9600c4a281012171154"
+        },
+        {
+          "upstreamPath": "cgltf.h",
+          "archivePath": "third_party/cgltf/cgltf.h",
+          "sha256": "8d647dbb257c36a88f460431c0242c6434b1aa69b23d137d808eeb30b2d1f14e"
+        }
+      ]
+    }
+  ]
+}

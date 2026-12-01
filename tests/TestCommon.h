@@ -1,0 +1,99 @@
+// CyKine — Minimal test harness + global allocation counter (one TU per test executable).
+// Copyright (c) 2026 MrMybal CyberAlien — MIT License.
+#pragma once
+
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <new>
+
+#include "cykine/core/Memory.h"
+
+namespace cyktest {
+
+inline int gFailures = 0;
+inline int gChecks = 0;
+inline std::atomic<uint64_t> gHeapAllocations{0};
+
+/// Heap allocations (operator new) + CyKine aligned allocations.
+inline uint64_t allocationCount() { return gHeapAllocations.load() + cykine::alignedAllocationCount(); }
+
+/// Scope measuring allocations performed while alive.
+class AllocationProbe {
+public:
+    AllocationProbe() : start_(allocationCount()) {}
+    uint64_t count() const { return allocationCount() - start_; }
+
+private:
+    uint64_t start_;
+};
+
+inline void check(bool ok, const char* expr, const char* file, int line) {
+    ++gChecks;
+    if (!ok) {
+        ++gFailures;
+        std::printf("  FAILED: %s (%s:%d)\n", expr, file, line);
+    }
+}
+
+inline void checkNear(double a, double b, double tol, const char* expr, const char* file, int line) {
+    ++gChecks;
+    if (!(std::fabs(a - b) <= tol)) {
+        ++gFailures;
+        std::printf("  FAILED: %s -> %.9g vs %.9g (tol %.3g) (%s:%d)\n", expr, a, b, tol, file, line);
+    }
+}
+
+inline int finish(const char* name) {
+    std::printf("[%s] %d checks, %d failures -> %s\n", name, gChecks, gFailures, gFailures == 0 ? "PASS" : "FAIL");
+    return gFailures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
+}  // namespace cyktest
+
+#define CYK_CHECK(cond) ::cyktest::check(static_cast<bool>(cond), #cond, __FILE__, __LINE__)
+#define CYK_CHECK_NEAR(a, b, tol) ::cyktest::checkNear(static_cast<double>(a), static_cast<double>(b), static_cast<double>(tol), #a " ~ " #b, __FILE__, __LINE__)
+#define CYK_SECTION(name) std::printf("- %s\n", name)
+
+// ---------------------------------------------------------------------------
+// Global operator new/delete replacement counting heap allocations.
+// ---------------------------------------------------------------------------
+#if defined(_MSC_VER)
+#include <malloc.h>
+#define CYKTEST_ALIGNED_ALLOC(size, align) _aligned_malloc(size, align)
+#define CYKTEST_ALIGNED_FREE(p) _aligned_free(p)
+#else
+#define CYKTEST_ALIGNED_ALLOC(size, align) std::aligned_alloc(align, ((size) + (align) - 1) / (align) * (align))
+#define CYKTEST_ALIGNED_FREE(p) std::free(p)
+#endif
+
+void* operator new(std::size_t size) {
+    ::cyktest::gHeapAllocations.fetch_add(1, std::memory_order_relaxed);
+    if (void* p = std::malloc(size == 0 ? 1 : size)) {
+        return p;
+    }
+    throw std::bad_alloc();
+}
+void* operator new[](std::size_t size) { return ::operator new(size); }
+void* operator new(std::size_t size, const std::nothrow_t&) noexcept {
+    ::cyktest::gHeapAllocations.fetch_add(1, std::memory_order_relaxed);
+    return std::malloc(size == 0 ? 1 : size);
+}
+void* operator new[](std::size_t size, const std::nothrow_t& t) noexcept { return ::operator new(size, t); }
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete[](void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+void operator delete[](void* p, std::size_t) noexcept { std::free(p); }
+void* operator new(std::size_t size, std::align_val_t align) {
+    ::cyktest::gHeapAllocations.fetch_add(1, std::memory_order_relaxed);
+    if (void* p = CYKTEST_ALIGNED_ALLOC(size == 0 ? 1 : size, static_cast<std::size_t>(align))) {
+        return p;
+    }
+    throw std::bad_alloc();
+}
+void* operator new[](std::size_t size, std::align_val_t align) { return ::operator new(size, align); }
+void operator delete(void* p, std::align_val_t) noexcept { CYKTEST_ALIGNED_FREE(p); }
+void operator delete[](void* p, std::align_val_t) noexcept { CYKTEST_ALIGNED_FREE(p); }
+void operator delete(void* p, std::size_t, std::align_val_t) noexcept { CYKTEST_ALIGNED_FREE(p); }
+void operator delete[](void* p, std::size_t, std::align_val_t) noexcept { CYKTEST_ALIGNED_FREE(p); }

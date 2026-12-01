@@ -1,0 +1,239 @@
+// CyKine — On-demand tier promotion / demotion.
+// Copyright (c) 2026 MrMybal CyberAlien — MIT License.
+#include "cykine/tiers/OnDemandPromoter.h"
+
+#include <cmath>
+
+#include "cykine/tiers/Skinning.h"
+
+namespace cykine {
+namespace {
+
+constexpr uint32_t kMaxPending = 512;
+
+inline bool isCpu(AnimTier t) { return t == AnimTier::FullPhysicalRig || t == AnimTier::CpuSkeletonLod; }
+
+}  // namespace
+
+Status OnDemandPromoter::create(AnimTierManager& manager, const Skeleton& skeleton, std::span<const AnimClip* const> clips,
+                                const BatAtlas& bat, uint32_t maxCpuRigs, const PromoterSettings& settings) {
+    if (bat.boneCount() != skeleton.boneCount() || clips.size() != bat.clipCount() || maxCpuRigs == 0) {
+        return Status::InvalidArgument;
+    }
+    for (uint32_t c = 0; c < clips.size(); ++c) {
+        if (clips[c] == nullptr || clips[c]->boneCount() != skeleton.boneCount()) {
+            return Status::InvalidArgument;
+        }
+    }
+    manager_ = &manager;
+    skeleton_ = &skeleton;
+    bat_ = &bat;
+    clips_.assign(clips.begin(), clips.end());
+    settings_ = settings;
+    settings_.lodUpdateInterval = settings.lodUpdateInterval == 0 ? 1 : settings.lodUpdateInterval;
+    slots_.resize(maxCpuRigs);
+    Status s = Status::Ok;
+    for (Slot& slot : slots_) {
+        if (failed(s = slot.pose.create(skeleton)) || failed(s = slot.target.create(skeleton)) ||
+            failed(s = slot.sampleB.create(skeleton)) || failed(s = slot.model.create(skeleton)) ||
+            failed(s = slot.palette.create(skeleton)) || failed(s = slot.inertializer.create(skeleton.boneCount())) ||
+            failed(s = slot.sampler.create(skeleton))) {
+            return s;
+        }
+        if (!slot.dq.resize(skeleton.boneCount())) {
+            return Status::OutOfMemory;
+        }
+        slot.agent = -1;
+    }
+    slotOfAgent_.assign(manager.capacity(), -1);
+    pending_.assign(kMaxPending, Request{});
+    fresh_.assign(maxCpuRigs, 0);
+    pendingCount_ = 0;
+    activeRigs_ = 0;
+    if (!scratchDq_.resize(skeleton.boneCount())) {
+        return Status::OutOfMemory;
+    }
+    if (failed(s = scratchModel_.create(skeleton)) || failed(s = scratchPose_.create(skeleton))) {
+        return s;
+    }
+    return Status::Ok;
+}
+
+bool OnDemandPromoter::requestPromote(uint32_t agent, AnimTier target) {
+    if (!manager_->alive(agent) || static_cast<uint8_t>(target) >= static_cast<uint8_t>(manager_->tier(agent)) ||
+        pendingCount_ >= kMaxPending) {
+        return false;
+    }
+    pending_[pendingCount_++] = {agent, target};
+    return true;
+}
+
+bool OnDemandPromoter::requestDemote(uint32_t agent, AnimTier target) {
+    if (!manager_->alive(agent) || static_cast<uint8_t>(target) <= static_cast<uint8_t>(manager_->tier(agent)) ||
+        pendingCount_ >= kMaxPending) {
+        return false;
+    }
+    pending_[pendingCount_++] = {agent, target};
+    return true;
+}
+
+int32_t OnDemandPromoter::slotOf(uint32_t agent) const {
+    return agent < slotOfAgent_.size() ? slotOfAgent_[agent] : -1;
+}
+
+void OnDemandPromoter::decodeBatPose(const gpu::GpuAnimDriver& driver, LocalPose& out, ModelPose& model) const {
+    bat_->evaluatePalette(driver, scratchDq_.span());
+    for (uint32_t b = 0; b < skeleton_->boneCount(); ++b) {
+        Quat r;
+        Vec3 t;
+        fromDualQuat(scratchDq_[b], r, t);
+        model[b] = mul(toMat3x4(Transform{r, t, {1, 1, 1}}), skeleton_->bindModel(b));
+    }
+    modelToLocal(*skeleton_, model, out);
+}
+
+void OnDemandPromoter::sampleCpuTarget(Slot& slot, const gpu::GpuAnimDriver& d) {
+    const AnimClip& a = *clips_[d.clipA];
+    slot.sampler.sample(a, d.timeA * a.duration(), slot.target, true);
+    if (d.blendAlpha > 0.0f) {
+        const AnimClip& b = *clips_[d.clipB];
+        slot.sampler.sample(b, d.timeB * b.duration(), slot.sampleB, true);
+        blendPoses(slot.target, slot.sampleB, d.blendAlpha, slot.target);
+    }
+}
+
+void OnDemandPromoter::finalize(Slot& slot) {
+    const uint32_t lod = slot.tier == AnimTier::CpuSkeletonLod ? settings_.lodLevel : 0u;
+    localToModel(*skeleton_, slot.pose, slot.model, lod);
+    buildSkinPalette(*skeleton_, slot.model, slot.palette);
+    buildDualQuatPalette(slot.model.span(), skeleton_->inverseBindModels(), slot.dq.span());
+}
+
+void OnDemandPromoter::process(const Request& r) {
+    if (!manager_->alive(r.agent)) {
+        return;
+    }
+    const AnimTier cur = manager_->tier(r.agent);
+    const gpu::GpuAnimDriver& driver = manager_->driver(r.agent);
+    if (!isCpu(cur) && !isCpu(r.target)) {
+        manager_->setTier(r.agent, r.target);  // VAT <-> BAT: same driver, flag switch
+        return;
+    }
+    if (isCpu(cur) && isCpu(r.target)) {
+        const int32_t s = slotOfAgent_[r.agent];
+        if (s >= 0) {
+            slots_[static_cast<uint32_t>(s)].tier = r.target;
+        }
+        manager_->setTier(r.agent, r.target);
+        return;
+    }
+    if (!isCpu(cur)) {
+        // GPU -> CPU promotion: find a free slot.
+        int32_t free = -1;
+        for (uint32_t i = 0; i < slots_.size(); ++i) {
+            if (slots_[i].agent < 0) {
+                free = static_cast<int32_t>(i);
+                break;
+            }
+        }
+        if (free < 0) {
+            return;  // no CPU rig available: stays on the GPU
+        }
+        Slot& slot = slots_[static_cast<uint32_t>(free)];
+        slot.agent = static_cast<int32_t>(r.agent);
+        slot.tier = r.target;
+        slot.demoting = false;
+        slot.uroCounter = 0;
+        sampleCpuTarget(slot, driver);
+        decodeBatPose(driver, slot.pose, slot.model);  // exactly what the GPU displayed
+        slot.inertializer.startFromPose(slot.pose, slot.target, settings_.promoteBlendTime);
+        slot.inertializer.apply(slot.target, 0.0f, slot.pose);  // == BAT pose
+        finalize(slot);
+        slotOfAgent_[r.agent] = free;
+        ++activeRigs_;
+        manager_->setTier(r.agent, r.target);
+        return;
+    }
+    // CPU -> GPU demotion: converge toward the BAT pose of the driver.
+    const int32_t s = slotOfAgent_[r.agent];
+    if (s < 0) {
+        manager_->setTier(r.agent, r.target);
+        return;
+    }
+    Slot& slot = slots_[static_cast<uint32_t>(s)];
+    slot.demoting = true;
+    slot.demoteTarget = r.target;
+    decodeBatPose(driver, slot.target, scratchModel_);
+    slot.inertializer.startFromPose(slot.pose, slot.target, settings_.demoteBlendTime);
+}
+
+void OnDemandPromoter::update(float dt) {
+    if (settings_.followDesiredTiers) {
+        uint32_t queued = 0;
+        for (uint32_t a = 0; a < manager_->capacity() && queued < settings_.maxTransitionsPerFrame; ++a) {
+            if (!manager_->alive(a) || manager_->desiredTier(a) == manager_->tier(a)) {
+                continue;
+            }
+            const int32_t s = slotOfAgent_[a];
+            if (s >= 0 && slots_[static_cast<uint32_t>(s)].demoting) {
+                continue;
+            }
+            const bool ok = static_cast<uint8_t>(manager_->desiredTier(a)) < static_cast<uint8_t>(manager_->tier(a))
+                                ? requestPromote(a, manager_->desiredTier(a))
+                                : requestDemote(a, manager_->desiredTier(a));
+            queued += ok ? 1u : 0u;
+        }
+    }
+    // Slots promoted during this update are already displaying the BAT pose: skip their evaluation.
+    for (uint8_t& f : fresh_) {
+        f = 0;
+    }
+    for (uint32_t i = 0; i < pendingCount_; ++i) {
+        const int32_t before = slotOfAgent_[pending_[i].agent];
+        process(pending_[i]);
+        const int32_t after = slotOfAgent_[pending_[i].agent];
+        if (before < 0 && after >= 0) {
+            fresh_[static_cast<uint32_t>(after)] = 1;
+        }
+    }
+    pendingCount_ = 0;
+    for (uint32_t i = 0; i < slots_.size(); ++i) {
+        Slot& slot = slots_[i];
+        if (slot.agent < 0 || fresh_[i] != 0) {
+            continue;
+        }
+        const uint32_t agent = static_cast<uint32_t>(slot.agent);
+        const gpu::GpuAnimDriver& driver = manager_->driver(agent);
+        if (slot.demoting) {
+            decodeBatPose(driver, slot.target, scratchModel_);
+            slot.inertializer.apply(slot.target, dt, slot.pose);
+            finalize(slot);
+            if (!slot.inertializer.active()) {
+                // The CPU pose now equals the BAT pose: hand the agent back to the GPU.
+                manager_->setTier(agent, slot.demoteTarget);
+                slotOfAgent_[agent] = -1;
+                slot.agent = -1;
+                --activeRigs_;
+            }
+            continue;
+        }
+        if (slot.tier == AnimTier::CpuSkeletonLod) {
+            // URO: full evaluation 1 frame out of N, interpolation toward it in between.
+            const uint32_t n = settings_.lodUpdateInterval;
+            const uint32_t phase = slot.uroCounter % n;
+            ++slot.uroCounter;
+            if (phase == 0) {
+                sampleCpuTarget(slot, driver);
+            }
+            scratchPose_.copyFrom(slot.target);
+            slot.inertializer.apply(scratchPose_, dt, scratchPose_);
+            blendPoses(slot.pose, scratchPose_, 1.0f / static_cast<float>(n - phase), slot.pose);
+        } else {
+            sampleCpuTarget(slot, driver);
+            slot.inertializer.apply(slot.target, dt, slot.pose);
+        }
+        finalize(slot);
+    }
+}
+
+}  // namespace cykine

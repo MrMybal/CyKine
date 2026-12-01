@@ -1,0 +1,101 @@
+// CyKine — IK solvers operating on (LocalPose, ModelPose) pairs in character
+// (model) space: analytic Two-Bone (pole, soft IK, hinge limits), Aim / Look-At
+// (distributed chain, cone limit), FABRIK (cone joint limits) and multi-effector
+// Full-Body IK (pelvis + chest compensation + limb solves). Zero allocation.
+// Copyright (c) 2026 MrMybal CyberAlien — MIT License.
+#pragma once
+
+#include <cstdint>
+#include <span>
+
+#include "cykine/core/Types.h"
+#include "cykine/skeleton/Pose.h"
+#include "cykine/skeleton/Skeleton.h"
+
+namespace cykine {
+
+/// Recomputes model matrices of `bone` and all its descendants from `local`.
+void updateModelSubtree(const Skeleton& skeleton, const LocalPose& local, ModelPose& model, uint32_t bone);
+/// Rotation part (unit quaternion) of a model matrix.
+inline Quat modelRotation(const ModelPose& model, uint32_t bone) { return quatFromMat3x4(model[bone]); }
+/// Sets the model-space rotation of `bone` (converted to local), then updates the subtree.
+void setModelRotation(const Skeleton& skeleton, LocalPose& local, ModelPose& model, uint32_t bone, Quat modelRot);
+/// Sets the model-space position of `bone` (converted to local translation), then updates the subtree.
+void setModelPosition(const Skeleton& skeleton, LocalPose& local, ModelPose& model, uint32_t bone, Vec3 modelPos);
+
+// --- Two-Bone IK -----------------------------------------------------------------
+struct TwoBoneIkSettings {
+    Vec3 target{};
+    float weight = 1.0f;
+    bool usePole = false;
+    Vec3 pole{};                 // model-space point the middle joint should face
+    float softness = 0.0f;       // soft IK distance (meters) near full extension
+    float minMidAngle = 0.02f;   // interior angle limits at the middle joint (radians)
+    float maxMidAngle = kPi - 0.002f;
+    bool alignEnd = false;
+    Quat endRotation{};          // model-space rotation of the end bone when alignEnd
+};
+
+struct IkResult {
+    bool reachable = true;
+    float error = 0.0f;  // distance end effector -> target after solve
+    uint32_t iterations = 0;
+};
+
+IkResult solveTwoBoneIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model, uint32_t rootBone,
+                        uint32_t midBone, uint32_t endBone, const TwoBoneIkSettings& settings);
+
+// --- Aim / Look-At -----------------------------------------------------------------
+struct AimIkSettings {
+    Vec3 target{};
+    Vec3 forwardAxis{0, 0, 1};  // aiming axis in the tip bone's local frame
+    Vec3 eyeOffset{};           // aim origin offset in the tip bone's local frame
+    float weight = 1.0f;
+    float maxAngle = kPi;       // cone limit around the animated aim direction
+    uint32_t iterations = 3;
+};
+
+/// `chain` lists bones from the root-most to the aiming tip (e.g. spine, chest,
+/// neck, head); `distribution` (same size, optional) gives each bone's share.
+IkResult solveAimIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model, std::span<const uint32_t> chain,
+                    std::span<const float> distribution, const AimIkSettings& settings);
+
+// --- FABRIK ------------------------------------------------------------------------
+struct FabrikSettings {
+    Vec3 target{};
+    float weight = 1.0f;
+    uint32_t maxIterations = 32;
+    float tolerance = 1.0e-4f;
+    /// Optional cone limit per joint (radians between consecutive segments); size = chain.size().
+    std::span<const float> coneLimits{};
+};
+
+/// `chain` = bones from root to tip (>= 2). The tip bone origin is the effector.
+IkResult solveFabrik(const Skeleton& skeleton, LocalPose& local, ModelPose& model, std::span<const uint32_t> chain,
+                     const FabrikSettings& settings);
+
+// --- Full-Body IK ------------------------------------------------------------------
+struct FbikEffector {
+    uint32_t rootBone = 0;  // shoulder / thigh
+    uint32_t midBone = 0;   // elbow / knee
+    uint32_t endBone = 0;   // hand / foot
+    Vec3 target{};
+    float weight = 1.0f;
+    float pull = 1.0f;      // how strongly this effector drags the body
+    bool usePole = false;
+    Vec3 pole{};
+};
+
+struct FullBodyIkSettings {
+    uint32_t pelvis = 0;
+    uint32_t chest = 0;          // rotated toward upper-body effectors (kInvalid = none)
+    float bodyStiffness = 0.2f;  // 0 = pelvis follows pulls freely, 1 = pelvis fixed
+    float chestWeight = 0.5f;
+    uint32_t iterations = 16;
+    float tolerance = 1.0e-3f;
+};
+
+IkResult solveFullBodyIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model,
+                         std::span<const FbikEffector> effectors, const FullBodyIkSettings& settings);
+
+}  // namespace cykine

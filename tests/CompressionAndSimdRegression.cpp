@@ -1,0 +1,354 @@
+// CyKine — Jalon 0 regression: clip compression error / ratio, `.cykine` codec,
+// SIMD vs scalar parity on every compiled ISA, root motion, zero allocation.
+// Copyright (c) 2026 MrMybal CyberAlien — MIT License.
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "TestCommon.h"
+#include "TestRig.h"
+#include "cykine/clip/ClipSampler.h"
+#include "cykine/cook/BinaryCodec.h"
+#include "cykine/cook/ClipCompressor.h"
+#include "cykine/core/Cpu.h"
+#include "cykine/skeleton/Pose.h"
+#include "simd/SimdKernels.h"
+
+using namespace cykine;
+using cyktest::Rng;
+
+namespace {
+
+float modelPoseError(const Skeleton& skel, const LocalPose& a, const std::vector<Transform>& bLocal, float vvd) {
+    std::vector<Transform> ma(skel.boneCount()), mb(skel.boneCount());
+    float worst = 0.0f;
+    for (uint32_t i = 0; i < skel.boneCount(); ++i) {
+        const int16_t p = skel.parent(i);
+        ma[i] = p < 0 ? a.get(i) : compose(ma[static_cast<uint32_t>(p)], a.get(i));
+        mb[i] = p < 0 ? bLocal[i] : compose(mb[static_cast<uint32_t>(p)], bLocal[i]);
+        const float reach = std::max(skel.descendantExtent(i), vvd);
+        const Vec3 verts[4] = {{0, 0, 0}, {reach, 0, 0}, {0, reach, 0}, {0, 0, reach}};
+        for (const Vec3& v : verts) {
+            worst = std::max(worst, distance(transformPoint(ma[i], v), transformPoint(mb[i], v)));
+        }
+    }
+    return worst;
+}
+
+void testCompression(const Skeleton& skel, const RawAnimClip& raw, const char* label, AnimClip& outClip) {
+    CompressionSettings settings;  // 0.5 mm
+    CompressionReport report;
+    const Status s = compressClip(skel, raw, settings, outClip, &report);
+    CYK_CHECK(s == Status::Ok);
+    std::printf("  %-10s raw=%zu B compressed=%zu B ratio=%.2fx maxErr=%.4f mm iters=%u avgRotBits=%.1f "
+                "tracks(bind/const/anim)=%u/%u/%u\n",
+                label, report.rawBytes, report.compressedBytes, report.ratio, report.maxErrorMeters * 1000.0f,
+                report.iterations, report.averageRotationBits, report.bindTracks, report.constantTracks,
+                report.animatedTracks);
+    CYK_CHECK(report.maxErrorMeters < 0.001f);
+    CYK_CHECK(report.ratio > 5.0f);
+    CYK_CHECK(report.bindTracks > 0);
+    CYK_CHECK(report.constantTracks > 0);
+    // Independent verification at every key frame.
+    const float keyErr = measureClipError(skel, raw, outClip, settings.virtualVertexDistance);
+    CYK_CHECK(keyErr < 0.001f);
+    // Between key frames (sampler interpolation vs raw interpolation).
+    ClipSampler sampler;
+    CYK_CHECK(sampler.create(skel) == Status::Ok);
+    LocalPose pose;
+    CYK_CHECK(pose.create(skel) == Status::Ok);
+    float midErr = 0.0f;
+    std::vector<Transform> ref(skel.boneCount());
+    for (uint32_t k = 0; k + 1 < raw.frameCount; ++k) {
+        const float t = (static_cast<float>(k) + 0.37f) / raw.sampleRate;
+        sampler.sample(outClip, t, pose, false);
+        for (uint32_t b = 0; b < skel.boneCount(); ++b) {
+            ref[b] = cyktest::sampleRawInterpolated(skel, raw, b, t);
+        }
+        midErr = std::max(midErr, modelPoseError(skel, pose, ref, settings.virtualVertexDistance));
+    }
+    std::printf("  %-10s mid-frame max error = %.4f mm\n", label, midErr * 1000.0f);
+    CYK_CHECK(midErr < 0.001f);
+}
+
+void testCurves(const Skeleton& skel, const RawAnimClip& raw, const AnimClip& clip) {
+    CYK_SECTION("float curves (FACS weights)");
+    CYK_CHECK(clip.curveCount() == 3);
+    CYK_CHECK(clip.findCurve(CurveId("eyeBlinkLeft")) == 1);
+    ClipSampler sampler;
+    CYK_CHECK(sampler.create(skel) == Status::Ok);
+    float maxErr = 0.0f;
+    float out[4] = {};
+    for (uint32_t f = 0; f < raw.frameCount; ++f) {
+        sampler.sampleCurves(clip, static_cast<float>(f) / raw.sampleRate, out, 4);
+        maxErr = std::max(maxErr, std::fabs(out[0] - raw.curves[0].values[f]));
+        maxErr = std::max(maxErr, std::fabs(out[1] - raw.curves[1].values[f]));
+        maxErr = std::max(maxErr, std::fabs(out[2] - 0.25f));
+    }
+    CYK_CHECK(maxErr < 1.0e-4f);
+    CYK_CHECK(clip.data().curves[2].mode == TrackMode::Constant);
+}
+
+void testCodec(const Skeleton& skel, const AnimClip& clip) {
+    CYK_SECTION(".cykine codec");
+    CykineAsset asset;
+    asset.hasSkeleton = true;
+    asset.skeleton = skel;
+    asset.clips.push_back(clip);
+    CykineSection extra;
+    extra.tag = makeTag('T', 'E', 'S', 'T');
+    extra.bytes = {1, 2, 3, 4};
+    asset.sections.push_back(extra);
+    std::vector<uint8_t> bytes;
+    CYK_CHECK(writeCykine(asset, bytes) == Status::Ok);
+    CykineAsset loaded;
+    CYK_CHECK(readCykine(bytes, loaded) == Status::Ok);
+    CYK_CHECK(loaded.hasSkeleton && loaded.skeleton.boneCount() == skel.boneCount());
+    CYK_CHECK(loaded.clips.size() == 1);
+    CYK_CHECK(loaded.findSection(makeTag('T', 'E', 'S', 'T')) != nullptr);
+    CYK_CHECK(loaded.clips[0].data().bits == clip.data().bits);
+    CYK_CHECK(loaded.clips[0].id() == clip.id());
+    CYK_CHECK(loaded.clips[0].notifies().size() == clip.notifies().size());
+    // Sampling identical after round trip.
+    ClipSampler sa, sb;
+    LocalPose pa, pb;
+    CYK_CHECK(sa.create(skel) == Status::Ok && sb.create(loaded.skeleton) == Status::Ok);
+    CYK_CHECK(pa.create(skel) == Status::Ok && pb.create(skel) == Status::Ok);
+    sa.sample(clip, 0.77f, pa);
+    sb.sample(loaded.clips[0], 0.77f, pb);
+    CYK_CHECK(std::memcmp(pa.data(), pb.data(), sizeof(float) * pa.stride() * kSoaStreamCount) == 0);
+    // Corruption / version detection.
+    std::vector<uint8_t> corrupt = bytes;
+    corrupt[corrupt.size() / 2] ^= 0x5A;
+    CYK_CHECK(readCykine(corrupt, loaded) == Status::CorruptData);
+    std::vector<uint8_t> version = bytes;
+    version[4] = 99;
+    CYK_CHECK(readCykine(version, loaded) == Status::VersionMismatch);
+    std::vector<uint8_t> truncated(bytes.begin(), bytes.begin() + 10);
+    CYK_CHECK(readCykine(truncated, loaded) == Status::CorruptData);
+    // File round trip.
+    const std::string path = "cykine_codec_test.cykine";
+    CYK_CHECK(saveCykineFile(path, asset) == Status::Ok);
+    CykineAsset fromFile;
+    CYK_CHECK(loadCykineFile(path, fromFile) == Status::Ok);
+    CYK_CHECK(fromFile.clips.size() == 1);
+    std::remove(path.c_str());
+}
+
+std::vector<float> randomPose(Rng& rng, uint32_t stride) {
+    std::vector<float> p(static_cast<size_t>(stride) * kSoaStreamCount);
+    for (uint32_t i = 0; i < stride; ++i) {
+        const Quat q = rng.quat();
+        p[i] = q.x;
+        p[stride + i] = q.y;
+        p[2 * stride + i] = q.z;
+        p[3 * stride + i] = q.w;
+        for (uint32_t k = 4; k < 7; ++k) {
+            p[k * stride + i] = rng.range(-2.0f, 2.0f);
+        }
+        for (uint32_t k = 7; k < 10; ++k) {
+            p[k * stride + i] = rng.range(0.5f, 1.5f);
+        }
+    }
+    return p;
+}
+
+void testSimdParity() {
+    CYK_SECTION("SIMD parity vs scalar (every compiled + supported ISA)");
+    const simd::SimdKernels& ref = simd::scalarKernels();
+    const uint32_t stride = 48;
+    Rng rng;
+    const std::vector<float> a = randomPose(rng, stride);
+    const std::vector<float> b = randomPose(rng, stride);
+    std::vector<float> weights(stride);
+    for (float& w : weights) {
+        w = rng.next01();
+    }
+    std::vector<Mat3x4> ma(37), mb(37);
+    for (size_t i = 0; i < ma.size(); ++i) {
+        ma[i] = toMat3x4(Transform{rng.quat(), {rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)}, {1, 1, 1}});
+        mb[i] = toMat3x4(Transform{rng.quat(), {rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)}, {1.1f, 0.9f, 1}});
+    }
+    const uint32_t rows = 333, rowStride = 336, dims = 27;
+    std::vector<float> feats(static_cast<size_t>(rowStride) * dims), query(dims), fw(dims);
+    for (float& f : feats) {
+        f = rng.range(-3, 3);
+    }
+    for (uint32_t d = 0; d < dims; ++d) {
+        query[d] = rng.range(-3, 3);
+        fw[d] = rng.range(0.1f, 2.0f);
+    }
+    std::vector<float> times(103), rates(103), loops(103);
+    for (size_t i = 0; i < times.size(); ++i) {
+        times[i] = rng.next01();
+        rates[i] = rng.range(-1.5f, 3.0f);
+        loops[i] = (i % 3) != 0 ? 1.0f : 0.0f;
+    }
+
+    auto runAll = [&](const simd::SimdKernels& k, std::vector<float>& out) {
+        out.clear();
+        std::vector<float> o(a.size());
+        k.blendPose(a.data(), b.data(), o.data(), stride, 0.37f);
+        out.insert(out.end(), o.begin(), o.end());
+        k.blendPoseMasked(a.data(), b.data(), o.data(), stride, weights.data());
+        out.insert(out.end(), o.begin(), o.end());
+        k.addPose(a.data(), b.data(), o.data(), stride, 0.61f);
+        out.insert(out.end(), o.begin(), o.end());
+        std::vector<float> acc(a.size(), 0.0f);
+        k.accumulatePose(a.data(), a.data(), acc.data(), stride, 0.3f);
+        k.accumulatePose(b.data(), a.data(), acc.data(), stride, 0.7f);
+        k.normalizeRotations(acc.data(), stride);
+        out.insert(out.end(), acc.begin(), acc.end());
+        std::vector<Mat3x4> m(stride);
+        k.poseToMatrices(a.data(), stride, 45, m.data());
+        for (uint32_t i = 0; i < 45; ++i) {
+            out.insert(out.end(), &m[i].m[0][0], &m[i].m[0][0] + 12);
+        }
+        std::vector<Mat3x4> mm(ma.size());
+        k.multiplyMatrices(ma.data(), mb.data(), mm.data(), static_cast<uint32_t>(ma.size()));
+        for (const Mat3x4& x : mm) {
+            out.insert(out.end(), &x.m[0][0], &x.m[0][0] + 12);
+        }
+        std::vector<float> dist(rows);
+        k.weightedSquaredDistances(feats.data(), rowStride, dims, query.data(), fw.data(), 3, rows - 3, dist.data());
+        out.insert(out.end(), dist.begin(), dist.end() - 3);
+        std::vector<float> t = times;
+        for (int step = 0; step < 20; ++step) {
+            k.advanceNormalizedTimes(t.data(), rates.data(), loops.data(), static_cast<uint32_t>(t.size()), 0.05f);
+        }
+        out.insert(out.end(), t.begin(), t.end());
+    };
+
+    std::vector<float> expected;
+    runAll(ref, expected);
+    for (uint32_t i = 2; i < kSimdLevelCount; ++i) {
+        const auto level = static_cast<SimdLevel>(i);
+        const simd::SimdKernels* k = simd::kernelsFor(level);
+        if (k == nullptr || !isSimdLevelSupported(level)) {
+            continue;
+        }
+        std::vector<float> got;
+        runAll(*k, got);
+        CYK_CHECK(got.size() == expected.size());
+        size_t exact = 0;
+        float worst = 0.0f;
+        for (size_t e = 0; e < got.size() && e < expected.size(); ++e) {
+            exact += (got[e] == expected[e]) ? 1u : 0u;
+            worst = std::max(worst, std::fabs(got[e] - expected[e]));
+        }
+        std::printf("  %-7s values=%zu bit-exact=%zu maxDiff=%.3g\n", simdLevelName(level), got.size(), exact, worst);
+        CYK_CHECK(worst <= 1.0e-6f);
+        CYK_CHECK(exact == got.size());
+    }
+}
+
+void testPublicApiParity(const Skeleton& skel, const AnimClip& clip) {
+    CYK_SECTION("sampling + FK + skin palette parity across dispatch levels");
+    ClipSampler sampler;
+    LocalPose pose;
+    ModelPose model;
+    SkinPalette palette;
+    CYK_CHECK(sampler.create(skel) == Status::Ok && pose.create(skel) == Status::Ok);
+    CYK_CHECK(model.create(skel) == Status::Ok && palette.create(skel) == Status::Ok);
+    auto evalAt = [&](SimdLevel level) {
+        (void)setSimdLevel(level);
+        std::vector<float> r;
+        for (float t = 0.0f; t < clip.duration(); t += 0.173f) {
+            sampler.sample(clip, t, pose);
+            localToModel(skel, pose, model);
+            buildSkinPalette(skel, model, palette);
+            for (uint32_t i = 0; i < skel.boneCount(); ++i) {
+                r.insert(r.end(), &palette[i].m[0][0], &palette[i].m[0][0] + 12);
+            }
+        }
+        return r;
+    };
+    const std::vector<float> scalar = evalAt(SimdLevel::Scalar);
+    for (uint32_t i = 2; i < kSimdLevelCount; ++i) {
+        const auto level = static_cast<SimdLevel>(i);
+        if (!isSimdLevelSupported(level)) {
+            continue;
+        }
+        const std::vector<float> got = evalAt(level);
+        float worst = 0.0f;
+        for (size_t e = 0; e < got.size(); ++e) {
+            worst = std::max(worst, std::fabs(got[e] - scalar[e]));
+        }
+        std::printf("  %-7s palette maxDiff=%.3g\n", simdLevelName(level), worst);
+        CYK_CHECK(worst <= 1.0e-6f);
+    }
+    (void)setSimdLevel(SimdLevel::Automatic);
+}
+
+void testRootMotion(const Skeleton& skel, const AnimClip& clip, const cyktest::LocomotionParams& p) {
+    CYK_SECTION("root motion extraction");
+    ClipSampler sampler;
+    CYK_CHECK(sampler.create(skel) == Status::Ok);
+    const Transform d = sampler.rootMotionDelta(clip, 0.2f, 0.7f, false);
+    CYK_CHECK_NEAR(d.translation.z, p.velocity.z * 0.5f, 2e-3f);
+    CYK_CHECK_NEAR(d.translation.y, 0.0f, 1e-6f);
+    const Transform w = sampler.rootMotionDelta(clip, 1.8f, 0.3f, true);
+    CYK_CHECK_NEAR(w.translation.z, p.velocity.z * 0.5f, 2e-3f);
+    LocalPose pose;
+    CYK_CHECK(pose.create(skel) == Status::Ok);
+    sampler.sample(clip, 1.3f, pose, true);
+    CYK_CHECK_NEAR(pose.translation(cyktest::kRoot).z, 0.0f, 1e-4f);
+    sampler.sample(clip, 1.3f, pose, false);
+    CYK_CHECK_NEAR(pose.translation(cyktest::kRoot).z, p.velocity.z * 1.3f, 2e-3f);
+}
+
+void testZeroAllocation(const Skeleton& skel, const AnimClip& clip) {
+    CYK_SECTION("zero allocation: sample + blend + FK + palette");
+    ClipSampler sampler;
+    LocalPose a, b, out;
+    ModelPose model;
+    SkinPalette palette;
+    CYK_CHECK(sampler.create(skel) == Status::Ok);
+    CYK_CHECK(a.create(skel) == Status::Ok && b.create(skel) == Status::Ok && out.create(skel) == Status::Ok);
+    CYK_CHECK(model.create(skel) == Status::Ok && palette.create(skel) == Status::Ok);
+    sampler.sample(clip, 0.0f, a);  // warm up
+    cyktest::AllocationProbe probe;
+    for (int i = 0; i < 1000; ++i) {
+        const float t = static_cast<float>(i) * 0.016f;
+        sampler.sample(clip, t, a);
+        sampler.sample(clip, t + 0.5f, b);
+        blendPoses(a, b, 0.3f, out);
+        localToModel(skel, out, model);
+        buildSkinPalette(skel, model, palette);
+    }
+    std::printf("  allocations during 1000 evaluations: %llu\n", static_cast<unsigned long long>(probe.count()));
+    CYK_CHECK(probe.count() == 0);
+}
+
+}  // namespace
+
+int main() {
+    const Skeleton skel = cyktest::makeHumanoid();
+    cyktest::LocomotionParams walkParams;
+    walkParams.withCurves = true;
+    walkParams.jitter = 0.002f;
+    const RawAnimClip walk = cyktest::makeLocomotionClip(skel, walkParams);
+    cyktest::LocomotionParams runParams;
+    runParams.name = "run";
+    runParams.duration = 0.8f;
+    runParams.velocity = {0, 0, 4.0f};
+    runParams.stride = 0.8f;
+    runParams.bounce = 0.06f;
+    runParams.animateScale = true;
+    runParams.turnRate = 0.5f;
+    const RawAnimClip run = cyktest::makeLocomotionClip(skel, runParams);
+
+    CYK_SECTION("compression (tolerance 0.5 mm, ratio > 5x)");
+    AnimClip walkClip, runClip;
+    testCompression(skel, walk, "walk", walkClip);
+    testCompression(skel, run, "run+scale", runClip);
+    testCurves(skel, walk, walkClip);
+    testCodec(skel, walkClip);
+    testSimdParity();
+    testPublicApiParity(skel, runClip);
+    testRootMotion(skel, walkClip, walkParams);
+    testZeroAllocation(skel, walkClip);
+    return cyktest::finish("cykine_compression_simd_regression");
+}
