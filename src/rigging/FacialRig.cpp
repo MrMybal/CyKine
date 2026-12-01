@@ -227,8 +227,8 @@ void FacialRig::applyBoneDrivers(LocalPose& local) const {
         if (d.bone >= local.boneCount()) {
             continue;
         }
-        const cyskalyr::Quat q = cyskalyr::Quat::fromAxisAngle(cyskalyr::normalizeOr(d.axis, kNormalizeFallback, kEpsilon), channels_[d.channel] * d.angleAtOne);
-        local.setRotation(d.bone, cyskalyr::normalizeOr(local.rotation(d.bone) * q, cyskalyr::Quat::identity(), kEpsilon));
+        const cyskalyr::Quat q = cyskalyr::Quat::fromAxisAngle(cyskalyr::normalizeOr(d.axis, kNormalizeFallback, kUnitEpsilon), channels_[d.channel] * d.angleAtOne);
+        local.setRotation(d.bone, cyskalyr::normalizeOr(local.rotation(d.bone) * q, cyskalyr::Quat::identity(), kUnitEpsilon));
     }
 }
 

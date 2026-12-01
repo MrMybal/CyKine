@@ -67,8 +67,8 @@ TrajectoryPrediction predictTrajectory(cyskalyr::Vec2 v, cyskalyr::Vec2 vd, cysk
     TrajectoryPrediction p;
     const float y = (4.0f * 0.69314718056f / cyskalyr::max(halflife, 1.0e-3f)) * 0.5f;
     const cyskalyr::Vec2 j0 = v - vd;
-    const float a0 = cyskalyr::atan2(facing.x, facing.y);
-    const float ad = cyskalyr::atan2(desiredFacing.x, desiredFacing.y);
+    const float a0 = cyskalyr::atan2(facing.y, facing.x);  // yaw on the ground (x forward, y right)
+    const float ad = cyskalyr::atan2(desiredFacing.y, desiredFacing.x);
     float da = a0 - ad;
     while (da > kPi) {
         da -= kTwoPi;
@@ -82,7 +82,7 @@ TrajectoryPrediction predictTrajectory(cyskalyr::Vec2 v, cyskalyr::Vec2 vd, cysk
         const float e = cyskalyr::exp(-y * t);
         p.positions[i] = j0 * (e * (-2.0f / y - t) + 2.0f / y) + vd * t;
         const float a = speedD > 1.0e-4f ? ad + da * e * (1.0f + y * t) : a0;
-        p.directions[i] = {cyskalyr::sin(a), cyskalyr::cos(a)};
+        p.directions[i] = {cyskalyr::cos(a), cyskalyr::sin(a)};
     }
     return p;
 }
@@ -113,7 +113,7 @@ Status MotionMatchingController::create(const Skeleton& skeleton, const MotionDa
 
 void MotionMatchingController::buildQuery(cyskalyr::Vec2 desiredVelocity, cyskalyr::Vec2 desiredFacing, float* q) const {
     database_->row(entry_, q);
-    const TrajectoryPrediction tp = predictTrajectory(velocity_, desiredVelocity, cyskalyr::Vec2{0, 1}, desiredFacing, settings_.trajectoryHalflife,
+    const TrajectoryPrediction tp = predictTrajectory(velocity_, desiredVelocity, cyskalyr::Vec2{1, 0}, desiredFacing, settings_.trajectoryHalflife,
                                                       database_->trajectoryTimes());
     float raw[kMotionFeatureDims] = {};
     for (cysokl::u32 i = 0; i < kMotionTrajectoryPoints; ++i) {
@@ -147,7 +147,7 @@ void MotionMatchingController::update(float dt, cyskalyr::Vec2 desiredVelocity, 
     time_ = t;
     rootDelta_ = sampler_.rootMotionDelta(clip, prev, time_, wrapped);
     if (dt > 0.0f) {
-        velocity_ = cyskalyr::Vec2{rootDelta_.translation.x / dt, rootDelta_.translation.z / dt};
+        velocity_ = cyskalyr::Vec2{rootDelta_.translation.x / dt, rootDelta_.translation.y / dt};
     }
     entry_ = database_->findEntry(clip_, time_);
     sinceSearch_ += dt;

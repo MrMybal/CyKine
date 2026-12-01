@@ -67,7 +67,7 @@ struct FacsCorrective {
 struct FacialBoneDriver {
     cysokl::u32 channel = 0;
     cysokl::u32 bone = 0;
-    cyskalyr::Vec3 axis{1, 0, 0};
+    cyskalyr::Vec3 axis{0, 1, 0};
     float angleAtOne = 0.35f;
 };
 

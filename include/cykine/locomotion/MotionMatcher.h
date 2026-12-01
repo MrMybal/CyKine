@@ -48,7 +48,7 @@ private:
     float weights_[kMotionFeatureDims] = {};
 };
 
-/// Critically damped spring trajectory prediction (character space, xz).
+/// Critically damped spring trajectory prediction (character space, xy, +X forward).
 struct TrajectoryPrediction {
     cyskalyr::Vec2 positions[kMotionTrajectoryPoints]{};
     cyskalyr::Vec2 directions[kMotionTrajectoryPoints]{};
@@ -62,7 +62,7 @@ public:
     Status create(const Skeleton& skeleton, const MotionDatabase& database, std::span<const AnimClip* const> clips,
                   const MotionMatchSettings& settings, cysokl::u32 startEntry = 0);
 
-    /// desiredVelocity / desiredFacing are in character space (xz, +Z forward).
+    /// desiredVelocity / desiredFacing are in character space (xy, +X forward, cm/s).
     void update(float dt, cyskalyr::Vec2 desiredVelocity, cyskalyr::Vec2 desiredFacing);
     /// Evaluates the current pose (inertialized after jumps). Zero allocation.
     void evaluate(LocalPose& out);

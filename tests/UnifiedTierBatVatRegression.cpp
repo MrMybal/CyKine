@@ -4,7 +4,7 @@
 //  * parity CPU skeleton pose == BAT reference decode (same math as CyKineBatEval.slang),
 //  * parity BAT skinning == VAT decode (same math as CyKineVatEval.slang),
 //  * on-demand promotion GpuVat -> GpuBat -> FullPhysicalRig and demotion back,
-//    measured discontinuity < 1 mm, no pop afterwards,
+//    measured discontinuity < 1 mm (0.1 cm), no pop afterwards,
 //  * AnimTierManager timers / crossfades / hysteresis, 50k drivers, zero allocation.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include <cysokl/types/Primitives.h>
@@ -45,14 +45,14 @@ SkinnedMesh makeMesh(const Skeleton& skel) {
         const cysokl::i16 gp = skel.parent(P);
         const cyskalyr::Vec3 p0 = skel.bindModel(P).translation();
         const cyskalyr::Vec3 p1 = skel.bindModel(b).translation();
-        const cyskalyr::Vec3 axis = cyskalyr::normalizeOr(p1 - p0, kNormalizeFallback, kEpsilon);
-        const cyskalyr::Vec3 u = cyskalyr::normalizeOr(cyskalyr::anyPerpendicular(axis), cyskalyr::Vec3{1.0f, 0.0f, 0.0f}, kEpsilon);
+        const cyskalyr::Vec3 axis = cyskalyr::normalizeOr(p1 - p0, kNormalizeFallback, kLengthEpsilon);
+        const cyskalyr::Vec3 u = cyskalyr::normalizeOr(cyskalyr::anyPerpendicular(axis), cyskalyr::Vec3{1.0f, 0.0f, 0.0f}, kUnitEpsilon);
         const cyskalyr::Vec3 v = cross(axis, u);
         for (const float t : {0.15f, 0.5f, 0.85f}) {
             for (int k = 0; k < 8; ++k) {
                 const float a = kTwoPi * static_cast<float>(k) / 8.0f;
                 const cyskalyr::Vec3 n = u * cyskalyr::cos(a) + v * cyskalyr::sin(a);
-                m.positions.push_back(cyskalyr::lerp(p0, p1, t) + n * 0.05f);
+                m.positions.push_back(cyskalyr::lerp(p0, p1, t) + n * 5.0f);  // 5 cm around the bone
                 m.normals.push_back(n);
                 float wP = 1.0f, wC = 0.0f, wG = 0.0f;
                 if (t > 0.5f) {
@@ -178,23 +178,23 @@ void testBake(World& w) {
     CYK_CHECK(d.poseDataByteOffset == 16u * d.clipCount);
     std::printf("  BAT: %u frames x %u bones = %zu bytes, joint quantization error %.4f mm, adaptive rate up to "
                 "%.0f Hz (VAT/BAT interpolation divergence %.3f mm)\n",
-                d.totalFrames, d.boneCount, br.gpuBytes, br.maxQuantizationError * 1000.0f, br.maxSampleRate,
-                br.maxInterpolationError * 1000.0f);
-    CYK_CHECK(br.maxInterpolationError <= 0.0005f);
+                d.totalFrames, d.boneCount, br.gpuBytes, br.maxQuantizationError * 10.0f, br.maxSampleRate,
+                br.maxInterpolationError * 10.0f);
+    CYK_CHECK(br.maxInterpolationError <= 0.05f);  // cm
     for (cysokl::u32 c = 0; c < d.clipCount; ++c) {
         std::printf("    clip %u (%s): %u frames @ %.0f Hz\n", c, w.clips[c].name().c_str(), w.bat.clip(c).frameCount,
                     w.bat.clip(c).sampleRate);
     }
-    CYK_CHECK(br.maxQuantizationError < 0.0003f);
+    CYK_CHECK(br.maxQuantizationError < 0.03f);
     // ~100 clips of 1 s at 30 Hz on 40 bones ~= 1.9 MB (plan budget): bytes per bone-frame == 16.
     CYK_CHECK(w.bat.recordBytes() / (static_cast<cysokl::usize>(d.totalFrames) * d.boneCount) == 16u);
     BakeReport vr;
     CYK_CHECK(bakeVatAtlas(w.mesh, w.bat, w.vat, &vr) == Status::Ok);
-    std::printf("  VAT: %u frames x %u vertices = %zu bytes, delta quantization error %.4f mm (scale %.3f m)\n",
-                w.vat.desc().totalFrames, w.vat.vertexCount(), vr.gpuBytes, vr.maxQuantizationError * 1000.0f,
+    std::printf("  VAT: %u frames x %u vertices = %zu bytes, delta quantization error %.4f mm (scale %.3f cm)\n",
+                w.vat.desc().totalFrames, w.vat.vertexCount(), vr.gpuBytes, vr.maxQuantizationError * 10.0f,
                 w.vat.desc().positionScale);
     CYK_CHECK(w.vat.desc().totalFrames == d.totalFrames);
-    CYK_CHECK(vr.maxQuantizationError < 0.0001f);
+    CYK_CHECK(vr.maxQuantizationError < 0.01f);
     // Codec round trips.
     std::vector<cysokl::u8> bytes;
     CYK_CHECK(w.bat.encode(bytes) == Status::Ok);
@@ -246,11 +246,11 @@ void testCpuBatParity(World& w) {
         fadeErr = std::max(fadeErr, maxDistance(w.jointsOf(cpu), w.jointsOf(gpuPal)));
     }
     std::printf("  joints: baked frames %.4f mm (vertices %.4f mm), between frames %.3f mm, crossfade A/B %.3f mm\n",
-                keyErr * 1000.0f, keyVert * 1000.0f, midErr * 1000.0f, fadeErr * 1000.0f);
-    CYK_CHECK(keyErr < 0.0005f);   // quantization tolerance (snorm16)
-    CYK_CHECK(keyVert < 0.0005f);
-    CYK_CHECK(midErr < 0.001f);    // frame interpolation in skinning space vs local space (< 1 mm)
-    CYK_CHECK(fadeErr < 0.03f);    // GPU crossfade blends skinning transforms (documented)
+                keyErr * 10.0f, keyVert * 10.0f, midErr * 10.0f, fadeErr * 10.0f);
+    CYK_CHECK(keyErr < 0.05f);     // cm: quantization tolerance (snorm16)
+    CYK_CHECK(keyVert < 0.05f);
+    CYK_CHECK(midErr < 0.1f);      // frame interpolation in skinning space vs local space (< 1 mm)
+    CYK_CHECK(fadeErr < 3.0f);     // GPU crossfade blends skinning transforms (documented)
 }
 
 void testVatBatParity(World& w) {
@@ -266,8 +266,8 @@ void testVatBatParity(World& w) {
     }
     std::printf("  300 random drivers: max vertex difference %.4f mm (a vertex-space crossfade would differ by "
                 "%.1f mm from the transform-space one -> crossfading VAT agents use the BAT path)\n",
-                worst * 1000.0f, fade * 1000.0f);
-    CYK_CHECK(worst < 0.001f);
+                worst * 10.0f, fade * 10.0f);
+    CYK_CHECK(worst < 0.1f);
     // A crossfading VAT agent is flagged onto the BAT path by the tier manager.
     std::vector<float> durations = {w.clips[0].duration(), w.clips[1].duration(), w.clips[2].duration()};
     AnimTierManager mgr;
@@ -315,7 +315,7 @@ void testPromotion(World& w) {
     AgentDesc ad;
     ad.clip = 1;
     ad.tier = AnimTier::GpuVat;
-    ad.position = {0, 0, 200};
+    ad.position = {20000.0f, 0, 0};  // 200 m ahead
     const cysokl::i32 hero = mgr.addAgent(ad);
     CYK_CHECK(hero >= 0);
     for (int i = 0; i < 500; ++i) {
@@ -393,15 +393,15 @@ void testPromotion(World& w) {
     const float jumpBatVat = maxDistance(before, displayed(w, mgr, prom, agent));
     std::printf("  discontinuity VAT->BAT %.4f mm, BAT->CPU %.5f mm, CPU->BAT %.4f mm (beyond natural motion), "
                 "BAT->VAT %.4f mm\n",
-                jumpVatBat * 1000.0f, jumpBatCpu * 1000.0f, std::max(jumpCpuBat, 0.0f) * 1000.0f, jumpBatVat * 1000.0f);
+                jumpVatBat * 10.0f, jumpBatCpu * 10.0f, std::max(jumpCpuBat, 0.0f) * 10.0f, jumpBatVat * 10.0f);
     std::printf("  after promotion: max per-frame motion %.2f mm (GPU natural %.2f mm), converged to CPU eval %.4f mm\n",
-                maxStep * 1000.0f, maxNatural * 1000.0f, converged * 1000.0f);
-    CYK_CHECK(jumpVatBat < 0.001f);
-    CYK_CHECK(jumpBatCpu < 0.001f);
-    CYK_CHECK(jumpCpuBat < 0.001f);
-    CYK_CHECK(jumpBatVat < 0.001f);
-    CYK_CHECK(maxStep < maxNatural * 1.5f + 0.002f);
-    CYK_CHECK(converged < 1.0e-4f);
+                maxStep * 10.0f, maxNatural * 10.0f, converged * 10.0f);
+    CYK_CHECK(jumpVatBat < 0.1f);  // cm
+    CYK_CHECK(jumpBatCpu < 0.1f);
+    CYK_CHECK(jumpCpuBat < 0.1f);
+    CYK_CHECK(jumpBatVat < 0.1f);
+    CYK_CHECK(maxStep < maxNatural * 1.5f + 0.2f);
+    CYK_CHECK(converged < 1.0e-2f);
 
     CYK_SECTION("zero allocation: updateTiers() + promoter update() with transitions");
     cyktest::AllocationProbe probe;
@@ -436,7 +436,7 @@ void testTierManager(const World& w) {
         AgentDesc d;
         d.clip = i % 3;
         d.speed = 1.0f;
-        d.position = {static_cast<float>(i % 500), 0.0f, static_cast<float>(i / 500)};
+        d.position = {100.0f * static_cast<float>(i / 500), 100.0f * static_cast<float>(i % 500), 0.0f};  // a 1 m grid
         d.tier = AnimTier::GpuVat;
         CYK_CHECK_NEAR(static_cast<float>(mgr.addAgent(d) >= 0), 1.0f, 0.0f);
     }
@@ -463,17 +463,17 @@ void testTierManager(const World& w) {
     TierSettings ts;
     const cysokl::u32 hero = 0;
     auto at = [&](float z) {
-        mgr.setPosition(hero, {0, 0, z});
+        mgr.setPosition(hero, {z, 0, 0});  // z cm ahead of the camera
         mgr.refreshDesiredTiers({0, 0, 0});
         return mgr.desiredTier(hero);
     };
-    CYK_CHECK(at(1.0f) == AnimTier::FullPhysicalRig);
-    CYK_CHECK(at(ts.fullRigDistance + 1.0f) == AnimTier::FullPhysicalRig);  // inside the hysteresis band
-    CYK_CHECK(at(ts.fullRigDistance + 3.0f) == AnimTier::CpuSkeletonLod);
-    CYK_CHECK(at(ts.fullRigDistance - 1.0f) == AnimTier::CpuSkeletonLod);
-    CYK_CHECK(at(ts.fullRigDistance - 3.0f) == AnimTier::FullPhysicalRig);
-    CYK_CHECK(at(ts.batDistance + 50.0f) == AnimTier::GpuVat);
-    CYK_CHECK(at(ts.cpuLodDistance + 5.0f) == AnimTier::GpuBat);
+    CYK_CHECK(at(100.0f) == AnimTier::FullPhysicalRig);
+    CYK_CHECK(at(ts.fullRigDistance + 100.0f) == AnimTier::FullPhysicalRig);  // inside the hysteresis band (200 cm)
+    CYK_CHECK(at(ts.fullRigDistance + 300.0f) == AnimTier::CpuSkeletonLod);
+    CYK_CHECK(at(ts.fullRigDistance - 100.0f) == AnimTier::CpuSkeletonLod);
+    CYK_CHECK(at(ts.fullRigDistance - 300.0f) == AnimTier::FullPhysicalRig);
+    CYK_CHECK(at(ts.batDistance + 5000.0f) == AnimTier::GpuVat);
+    CYK_CHECK(at(ts.cpuLodDistance + 500.0f) == AnimTier::GpuBat);
     mgr.removeAgent(5);
     CYK_CHECK(!mgr.alive(5) && (mgr.driver(5).flags & gpu::kDriverFlagActive) == 0);
 }

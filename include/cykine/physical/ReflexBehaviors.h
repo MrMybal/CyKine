@@ -30,8 +30,8 @@ struct ReflexSettings {
     float hitRecoveryTime = 0.6f;    // seconds to recover the stiffness
     float catchFallArmStiffness = 1.6f;
     float headProtectStiffness = 2.0f;
-    float catchReach = 0.55f;        // hands ahead of the shoulders along the fall
-    float catchHeight = 0.10f;       // hand target height above the ground
+    float catchReach = 55.0f;        // hands ahead of the shoulders along the fall
+    float catchHeight = 10.0f;       // hand target height above the ground
     float tuckAngle = 0.5f;          // chin tuck (backward falls) / head turn (forward falls)
 };
 

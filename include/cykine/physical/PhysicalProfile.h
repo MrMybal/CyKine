@@ -34,9 +34,9 @@ enum class BodyRegion : cysokl::u8 {
 inline constexpr cysokl::u32 kBodyRegionCount = static_cast<cysokl::u32>(BodyRegion::Count);
 
 struct BoneDrive {
-    float stiffness = 600.0f;
-    float damping = 60.0f;
-    float maxTorque = 800.0f;
+    float stiffness = 6.0e6f;  // kg.cm^2 / s^2 / rad (x1e4 from N.m / rad)
+    float damping = 6.0e5f;    // kg.cm^2 / s / rad
+    float maxTorque = 8.0e6f;  // kg.cm^2 / s^2
     float physicsWeight = 1.0f;
 };
 

@@ -26,10 +26,10 @@ enum class AnimTier : cysokl::u8 {
 const char* toString(AnimTier tier);
 
 struct TierSettings {
-    float fullRigDistance = 10.0f;   // closer -> FullPhysicalRig
-    float cpuLodDistance = 25.0f;    // closer -> CpuSkeletonLod
-    float batDistance = 80.0f;       // closer -> GpuBat, farther -> GpuVat
-    float hysteresis = 2.0f;         // meters
+    float fullRigDistance = 1000.0f;  // closer -> FullPhysicalRig
+    float cpuLodDistance = 2500.0f;   // closer -> CpuSkeletonLod
+    float batDistance = 8000.0f;      // closer -> GpuBat, farther -> GpuVat
+    float hysteresis = 200.0f;       // cm
     cysokl::u32 tierUpdateSlices = 8;   // distance tests amortized over N frames (round robin)
 };
 

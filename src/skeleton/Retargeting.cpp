@@ -54,18 +54,18 @@ Status Retargeter::create(const Skeleton& source, const Skeleton& target, std::s
                 }
                 const cyskalyr::Vec3 dt = target.bindModel(c).translation() - target.bindModel(t).translation();
                 const cyskalyr::Vec3 ds = source.bindModel(sc).translation() - source.bindModel(sb).translation();
-                if (cyskalyr::lengthSquared(dt) > 1.0e-10f && cyskalyr::lengthSquared(ds) > 1.0e-10f) {
-                    align = cyskalyr::Quat::fromTo(cyskalyr::normalizeOr(dt, kNormalizeFallback, kEpsilon), cyskalyr::normalizeOr(ds, kNormalizeFallback, kEpsilon));
+                if (cyskalyr::lengthSquared(dt) > 1.0e-6f && cyskalyr::lengthSquared(ds) > 1.0e-6f) {
+                    align = cyskalyr::Quat::fromTo(cyskalyr::normalizeOr(dt, kNormalizeFallback, kLengthEpsilon), cyskalyr::normalizeOr(ds, kNormalizeFallback, kLengthEpsilon));
                 }
                 break;
             }
         }
-        bindOffset_[t] = cyskalyr::normalizeOr(conjugate(srcBind) * align * tgtBind, cyskalyr::Quat::identity(), kEpsilon);
+        bindOffset_[t] = cyskalyr::normalizeOr(conjugate(srcBind) * align * tgtBind, cyskalyr::Quat::identity(), kUnitEpsilon);
     }
-    const float srcH = source.bindModel(settings.sourceHips).translation().y;
-    const float tgtH = target.bindModel(settings.targetHips).translation().y;
+    const float srcH = source.bindModel(settings.sourceHips).translation().z;  // hip height (+Z up)
+    const float tgtH = target.bindModel(settings.targetHips).translation().z;
     scale_ = settings.translationScale > 0.0f ? settings.translationScale
-                                              : (cyskalyr::abs(srcH) > 1.0e-5f ? tgtH / srcH : 1.0f);
+                                              : (cyskalyr::abs(srcH) > 1.0e-3f ? tgtH / srcH : 1.0f);
     targetModelRot_.assign(n, cyskalyr::Quat::identity());
     limbSourceEnd_.clear();
     for (const RetargetLimb& l : settings.ikLimbs) {
@@ -92,13 +92,13 @@ void Retargeter::retarget(const LocalPose& srcLocal, LocalPose& dst) {
         cyskalyr::Transform local = tgt.bindLocal(t);
         if (sourceOf_[t] >= 0) {
             const cyskalyr::Quat srcRot = cyskalyr::decompose(sourceModel_[static_cast<cysokl::u32>(sourceOf_[t])]).transform.rotation;
-            targetModelRot_[t] = cyskalyr::normalizeOr(srcRot * bindOffset_[t], cyskalyr::Quat::identity(), kEpsilon);
-            local.rotation = cyskalyr::normalizeOr(conjugate(parentRot) * targetModelRot_[t], cyskalyr::Quat::identity(), kEpsilon);
+            targetModelRot_[t] = cyskalyr::normalizeOr(srcRot * bindOffset_[t], cyskalyr::Quat::identity(), kUnitEpsilon);
+            local.rotation = cyskalyr::normalizeOr(conjugate(parentRot) * targetModelRot_[t], cyskalyr::Quat::identity(), kUnitEpsilon);
             if (p < 0) {
                 local.translation = srcLocal.translation(static_cast<cysokl::u32>(sourceOf_[t])) * scale_;  // root motion
             }
         } else {
-            targetModelRot_[t] = cyskalyr::normalizeOr(parentRot * local.rotation, cyskalyr::Quat::identity(), kEpsilon);
+            targetModelRot_[t] = cyskalyr::normalizeOr(parentRot * local.rotation, cyskalyr::Quat::identity(), kUnitEpsilon);
         }
         dst.set(t, local);
     }
@@ -119,11 +119,11 @@ void Retargeter::retarget(const LocalPose& srcLocal, LocalPose& dst) {
         ik.endRotation = endRot;
         const cyskalyr::Vec3 root = targetModel_.position(l.root);
         const cyskalyr::Vec3 mid = targetModel_.position(l.mid);
-        const cyskalyr::Vec3 axis = cyskalyr::normalizeOr(targetModel_.position(l.end) - root, kNormalizeFallback, kEpsilon);
+        const cyskalyr::Vec3 axis = cyskalyr::normalizeOr(targetModel_.position(l.end) - root, kNormalizeFallback, kLengthEpsilon);
         const cyskalyr::Vec3 bend = projectOnPlane(mid - root, axis);
-        if (cyskalyr::lengthSquared(bend) > 1.0e-8f) {
+        if (cyskalyr::lengthSquared(bend) > 1.0e-4f) {
             ik.usePole = true;
-            ik.pole = mid + cyskalyr::normalizeOr(bend, kNormalizeFallback, kEpsilon);
+            ik.pole = mid + cyskalyr::normalizeOr(bend, kNormalizeFallback, kLengthEpsilon) * 100.0f;  // 1 m
         }
         (void)solveTwoBoneIk(tgt, dst, targetModel_, l.root, l.mid, l.end, ik);
     }

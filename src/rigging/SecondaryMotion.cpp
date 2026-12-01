@@ -86,11 +86,11 @@ void SecondaryMotion::update(float dt, const cyskalyr::Transform& world, LocalPo
                 for (cysokl::u32 k = 1; k < c.count; ++k) {
                     const Particle& parent = particles_[c.first + k - 1];
                     Particle& p = particles_[c.first + k];
-                    const cyskalyr::Vec3 animDir = cyskalyr::normalizeOr(animated_[c.first + k] - animated_[c.first + k - 1], kNormalizeFallback, kEpsilon);
-                    cyskalyr::Vec3 dir = cyskalyr::normalizeOr(p.position - parent.position, animDir, kEpsilon);
+                    const cyskalyr::Vec3 animDir = cyskalyr::normalizeOr(animated_[c.first + k] - animated_[c.first + k - 1], kNormalizeFallback, kLengthEpsilon);
+                    cyskalyr::Vec3 dir = cyskalyr::normalizeOr(p.position - parent.position, animDir, kLengthEpsilon);
                     const float a = cyskalyr::acos(cyskalyr::clamp(dot(dir, animDir), -1.0f, 1.0f));
                     if (a > c.maxDeviation) {
-                        dir = rotate(cyskalyr::Quat::fromAxisAngle(cyskalyr::normalizeOr(cyskalyr::normalizeOr(cross(animDir, dir), cyskalyr::normalizeOr(cyskalyr::anyPerpendicular(animDir), cyskalyr::Vec3{1.0f, 0.0f, 0.0f}, kEpsilon), kEpsilon), kNormalizeFallback, kEpsilon), c.maxDeviation), animDir);
+                        dir = rotate(cyskalyr::Quat::fromAxisAngle(cyskalyr::normalizeOr(cyskalyr::normalizeOr(cross(animDir, dir), cyskalyr::normalizeOr(cyskalyr::anyPerpendicular(animDir), cyskalyr::Vec3{1.0f, 0.0f, 0.0f}, kUnitEpsilon), kUnitEpsilon), kNormalizeFallback, kUnitEpsilon), c.maxDeviation), animDir);
                     }
                     p.position = parent.position + dir * lengths_[c.first + k];
                 }
@@ -107,13 +107,13 @@ void SecondaryMotion::update(float dt, const cyskalyr::Transform& world, LocalPo
             const cyskalyr::Vec3 cur = model.position(child) - model.position(bone);
             const cyskalyr::Vec3 want = transformPoint(toModel, particles_[c.first + k + 1].position) -
                               transformPoint(toModel, particles_[c.first + k].position);
-            if (cyskalyr::lengthSquared(cur) < 1.0e-12f || cyskalyr::lengthSquared(want) < 1.0e-12f) {
+            if (cyskalyr::lengthSquared(cur) < 1.0e-8f || cyskalyr::lengthSquared(want) < 1.0e-8f) {
                 continue;
             }
-            const cyskalyr::Vec3 animDir = cyskalyr::normalizeOr(transformVector(toModel, animated_[c.first + k + 1] - animated_[c.first + k]), kNormalizeFallback, kEpsilon);
-            lastDeviation_ = std::max(lastDeviation_, cyskalyr::acos(cyskalyr::clamp(dot(animDir, cyskalyr::normalizeOr(want, kNormalizeFallback, kEpsilon)), -1.0f, 1.0f)));
+            const cyskalyr::Vec3 animDir = cyskalyr::normalizeOr(transformVector(toModel, animated_[c.first + k + 1] - animated_[c.first + k]), kNormalizeFallback, kLengthEpsilon);
+            lastDeviation_ = std::max(lastDeviation_, cyskalyr::acos(cyskalyr::clamp(dot(animDir, cyskalyr::normalizeOr(want, kNormalizeFallback, kLengthEpsilon)), -1.0f, 1.0f)));
             setModelRotation(*skeleton_, local, model, bone,
-                             cyskalyr::Quat::fromTo(cyskalyr::normalizeOr(cur, kNormalizeFallback, kEpsilon), cyskalyr::normalizeOr(want, kNormalizeFallback, kEpsilon)) * modelRotation(model, bone));
+                             cyskalyr::Quat::fromTo(cyskalyr::normalizeOr(cur, kNormalizeFallback, kLengthEpsilon), cyskalyr::normalizeOr(want, kNormalizeFallback, kLengthEpsilon)) * modelRotation(model, bone));
         }
     }
 }

@@ -3,7 +3,9 @@
 #include "cykine/io/GltfAnimImporter.h"
 
 #include <algorithm>
+#include <cyskalyr/conventions/CoordinateSystems.h>
 #include <cyskalyr/core/Math.h>
+#include <cyskalyr/linear/Mat4.h>
 #include <cstring>
 #include <map>
 
@@ -24,36 +26,56 @@
 namespace cykine {
 namespace {
 
-cyskalyr::Mat3x4 fromGltfMatrix(const float m[16], float scale) {
-    cyskalyr::Mat3x4 r;
-    for (int row = 0; row < 3; ++row) {
-        for (int col = 0; col < 4; ++col) {
-            r.at(row, col) = m[col * 4 + row];
-        }
-        r.at(row, 3) *= scale;
-    }
-    return r;
+// Every value read from the file goes through cyskalyr::kGltfFrame (glTF: +Y up, +Z forward, right-
+// handed, metres) into the Cyngine frame (+X forward, +Y right, +Z up, left-handed, centimetres).
+// `metresPerUnit` (GltfImportSettings::unitScale) first brings a file that is not in metres to
+// metres. No hand-written axis remapping.
+
+/// A position or a translation of the file.
+cyskalyr::Vec3 pointFromGltf(const float v[3], float metresPerUnit) {
+    return cyskalyr::pointFromFrame(cyskalyr::kGltfFrame, cyskalyr::Vec3{v[0], v[1], v[2]} * metresPerUnit);
 }
 
-cyskalyr::Mat3x4 nodeWorld(const cgltf_node* n, float scale) {
+/// A rotation of the file (x, y, z, w).
+cyskalyr::Quat rotationFromGltf(const float q[4]) {
+    return cyskalyr::rotationFromFrame(
+        cyskalyr::kGltfFrame,
+        cyskalyr::normalizeOr(cyskalyr::Quat{q[0], q[1], q[2], q[3]}, cyskalyr::Quat::identity(), kUnitEpsilon));
+}
+
+/// A scale of the file (its components follow the axes, without sign or unit).
+cyskalyr::Vec3 scaleFromGltf(const float s[3]) {
+    return cyskalyr::scaleFromFrame(cyskalyr::kGltfFrame, cyskalyr::Vec3{s[0], s[1], s[2]});
+}
+
+/// An affine matrix of the file (column-major, glTF's storage), as a Cyngine Mat3x4.
+cyskalyr::Mat3x4 fromGltfMatrix(const float m[16], float metresPerUnit) {
+    using Column = cyskalyr::Mat4::Column;
+    const cyskalyr::Mat4 file = cyskalyr::Mat4::fromColumns(
+        Column{m[0], m[1], m[2], m[3]}, Column{m[4], m[5], m[6], m[7]}, Column{m[8], m[9], m[10], m[11]},
+        Column{m[12] * metresPerUnit, m[13] * metresPerUnit, m[14] * metresPerUnit, m[15]});
+    return cyskalyr::Mat3x4(cyskalyr::matrixFromFrame(cyskalyr::kGltfFrame, file));
+}
+
+cyskalyr::Mat3x4 nodeWorld(const cgltf_node* n, float metresPerUnit) {
     float m[16];
     cgltf_node_transform_world(n, m);
-    return fromGltfMatrix(m, scale);
+    return fromGltfMatrix(m, metresPerUnit);
 }
 
-cyskalyr::Transform nodeLocalRest(const cgltf_node* n, float scale) {
+cyskalyr::Transform nodeLocalRest(const cgltf_node* n, float metresPerUnit) {
     if (n->has_matrix) {
-        return cyskalyr::decompose(fromGltfMatrix(n->matrix, scale)).transform;
+        return cyskalyr::decompose(fromGltfMatrix(n->matrix, metresPerUnit)).transform;
     }
     cyskalyr::Transform t;
     if (n->has_translation) {
-        t.translation = cyskalyr::Vec3{n->translation[0], n->translation[1], n->translation[2]} * scale;
+        t.translation = pointFromGltf(n->translation, metresPerUnit);
     }
     if (n->has_rotation) {
-        t.rotation = cyskalyr::normalizeOr(cyskalyr::Quat{n->rotation[0], n->rotation[1], n->rotation[2], n->rotation[3]}, cyskalyr::Quat::identity(), kEpsilon);
+        t.rotation = rotationFromGltf(n->rotation);
     }
     if (n->has_scale) {
-        t.scale = cyskalyr::Vec3{n->scale[0], n->scale[1], n->scale[2]};
+        t.scale = scaleFromGltf(n->scale);
     }
     return t;
 }
@@ -129,7 +151,7 @@ void sampleChannel(const cgltf_animation_sampler* s, float t, cysokl::u32 width,
                      (u3 - u2) * dt * m1[c];
         }
         if (rotation) {
-            const cyskalyr::Quat q = cyskalyr::normalizeOr(cyskalyr::Quat{out[0], out[1], out[2], out[3]}, cyskalyr::Quat::identity(), kEpsilon);
+            const cyskalyr::Quat q = cyskalyr::normalizeOr(cyskalyr::Quat{out[0], out[1], out[2], out[3]}, cyskalyr::Quat::identity(), kUnitEpsilon);
             out[0] = q.x;
             out[1] = q.y;
             out[2] = q.z;
@@ -236,8 +258,9 @@ Status convert(cgltf_data* data, const GltfImportSettings& settings, GltfImportR
                 cgltf_accessor_read_uint(jnt, v, j, 4);
                 cgltf_accessor_read_float(wgt, v, w, 4);
                 const float sum = w[0] + w[1] + w[2] + w[3];
-                out.mesh.positions[v] = cyskalyr::Vec3{p[0], p[1], p[2]} * scale;
-                out.mesh.normals[v] = cyskalyr::normalizeOr(cyskalyr::Vec3{nn[0], nn[1], nn[2]}, kNormalizeFallback, kEpsilon);
+                out.mesh.positions[v] = pointFromGltf(p, scale);
+                out.mesh.normals[v] = cyskalyr::normalizeOr(cyskalyr::directionFromFrame(cyskalyr::kGltfFrame, cyskalyr::Vec3{nn[0], nn[1], nn[2]}),
+                                                          kNormalizeFallback, kUnitEpsilon);
                 for (int k = 0; k < 4; ++k) {
                     out.mesh.joints[v][k] = j[k] < jointCount ? remap[j[k]] : 0;
                     out.mesh.weights[v][k] = sum > 0.0f ? w[k] / sum : (k == 0 ? 1.0f : 0.0f);
@@ -257,8 +280,8 @@ Status convert(cgltf_data* data, const GltfImportSettings& settings, GltfImportR
                         for (cysokl::usize v = 0; v < at.data->count && v < vc; ++v) {
                             float d[3] = {0, 0, 0};
                             cgltf_accessor_read_float(at.data, v, d, 3);
-                            const cyskalyr::Vec3 dv = cyskalyr::Vec3{d[0], d[1], d[2]} * scale;
-                            if (cyskalyr::lengthSquared(dv) > 1.0e-14f) {
+                            const cyskalyr::Vec3 dv = pointFromGltf(d, scale);  // a displacement: same conversion
+                            if (cyskalyr::lengthSquared(dv) > 1.0e-10f) {  // cm^2 (1e-14 m^2)
                                 mt.vertices.push_back(static_cast<cysokl::u32>(v));
                                 mt.positionDeltas.push_back(dv);
                             }
@@ -339,18 +362,18 @@ Status convert(cgltf_data* data, const GltfImportSettings& settings, GltfImportR
                     case cgltf_animation_path_type_translation: {
                         sampleChannel(ch.sampler, t, 3, false, v);
                         cyskalyr::Transform local = rest;
-                        local.translation = cyskalyr::Vec3{v[0], v[1], v[2]} * scale;
+                        local.translation = pointFromGltf(v, scale);
                         track.translations.push_back((pre[j] * local).translation);
                         break;
                     }
                     case cgltf_animation_path_type_rotation: {
                         sampleChannel(ch.sampler, t, 4, true, v);
-                        track.rotations.push_back(cyskalyr::normalizeOr(pre[j].rotation * cyskalyr::normalizeOr(cyskalyr::Quat{v[0], v[1], v[2], v[3]}, cyskalyr::Quat::identity(), kEpsilon), cyskalyr::Quat::identity(), kEpsilon));
+                        track.rotations.push_back(cyskalyr::normalizeOr(pre[j].rotation * rotationFromGltf(v), cyskalyr::Quat::identity(), kUnitEpsilon));
                         break;
                     }
                     case cgltf_animation_path_type_scale:
                         sampleChannel(ch.sampler, t, 3, false, v);
-                        track.scales.push_back(cyskalyr::Vec3{v[0], v[1], v[2]});
+                        track.scales.push_back(scaleFromGltf(v));
                         break;
                     default: break;
                 }

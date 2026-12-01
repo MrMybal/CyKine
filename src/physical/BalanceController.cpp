@@ -63,9 +63,9 @@ cyskalyr::Vec2 SupportPolygon::closestPoint(cyskalyr::Vec2 p) const {
 void buildSupportPolygon(std::span<const cyskalyr::Vec3> feet, std::span<const cyskalyr::Quat> rotations, std::span<const cysokl::u8> planted,
                          float footLength, float footWidth, float heelOffset, cyskalyr::Vec3 up, SupportPolygon& out) {
     out.count = 0;
-    up = cyskalyr::normalizeOr(up, kNormalizeFallback, kEpsilon);
-    out.e1 = cyskalyr::normalizeOr(cyskalyr::anyPerpendicular(up), cyskalyr::Vec3{1.0f, 0.0f, 0.0f}, kEpsilon);
-    out.e2 = cyskalyr::normalizeOr(cross(up, out.e1), kNormalizeFallback, kEpsilon);
+    up = cyskalyr::normalizeOr(up, kNormalizeFallback, kUnitEpsilon);
+    out.e1 = cyskalyr::normalizeOr(cyskalyr::anyPerpendicular(up), cyskalyr::Vec3{1.0f, 0.0f, 0.0f}, kUnitEpsilon);
+    out.e2 = cyskalyr::normalizeOr(cross(up, out.e1), kNormalizeFallback, kUnitEpsilon);
     // Plane origin: lowest planted foot along up.
     bool any = false;
     for (cysokl::usize i = 0; i < feet.size(); ++i) {
@@ -82,8 +82,8 @@ void buildSupportPolygon(std::span<const cyskalyr::Vec3> feet, std::span<const c
         if (!planted.empty() && planted[i] == 0) {
             continue;
         }
-        const cyskalyr::Vec3 fwd = cyskalyr::normalizeOr(projectOnPlane(rotate(rotations[i], cyskalyr::Vec3{0, 0, 1}), up), out.e2, kEpsilon);
-        const cyskalyr::Vec3 lat = cyskalyr::normalizeOr(cross(up, fwd), kNormalizeFallback, kEpsilon);
+        const cyskalyr::Vec3 fwd = cyskalyr::normalizeOr(projectOnPlane(rotate(rotations[i], cyskalyr::Vec3::forward()), up), out.e2, kUnitEpsilon);
+        const cyskalyr::Vec3 lat = cyskalyr::normalizeOr(cross(up, fwd), kNormalizeFallback, kUnitEpsilon);
         const cyskalyr::Vec3 c = feet[i] + fwd * heelOffset;
         const float hl = footLength * 0.5f, hw = footWidth * 0.5f;
         const cyskalyr::Vec3 corners[4] = {c + fwd * hl + lat * hw, c + fwd * hl - lat * hw, c - fwd * hl + lat * hw,
@@ -155,7 +155,7 @@ cyskalyr::Vec3 BalanceController::predictLanding(cyskalyr::Vec3 cp, cyskalyr::Ve
     const cyskalyr::Vec2 future = cop + (cp2 - cop) * cyskalyr::exp(omega0 * remaining);
     cyskalyr::Vec2 dir = future - cop;
     const float dl = length(dir);
-    dir = dl > 1.0e-5f ? dir * (1.0f / dl) : cyskalyr::Vec2{0, 0};
+    dir = dl > 1.0e-3f ? dir * (1.0f / dl) : cyskalyr::Vec2{0, 0};
     cyskalyr::Vec2 landing = future + dir * settings_.stepOvershoot;
     const cyskalyr::Vec2 stance2 = poly.project(stanceFoot);
     const cyskalyr::Vec2 rel = landing - stance2;
@@ -167,7 +167,7 @@ cyskalyr::Vec3 BalanceController::predictLanding(cyskalyr::Vec3 cp, cyskalyr::Ve
     p = projectOnPlane(p, up) + up * groundHeight;
     if (terrain != nullptr) {
         RaycastHit hit;
-        if (terrain->raycast(p + up * 0.6f, -up, 1.5f, hit)) {
+        if (terrain->raycast(p + up * 60.0f, -up, 150.0f, hit)) {
             p = hit.position + up * settings_.ankleHeight;
         }
     }
@@ -179,7 +179,7 @@ const BalanceStatus& BalanceController::update(float dt, cyskalyr::Vec3 com, cys
                                                const ITerrainRaycastProvider* terrain) {
     BalanceStatus& s = status_;
     const float g = length(gravity);
-    const cyskalyr::Vec3 up = g > 0.0f ? gravity * (-1.0f / g) : cyskalyr::Vec3{0, 1, 0};
+    const cyskalyr::Vec3 up = g > 0.0f ? gravity * (-1.0f / g) : cyskalyr::Vec3::up();
     if (!initialized_) {
         planted_[0] = feet[0];
         planted_[1] = feet.size() > 1 ? feet[1] : feet[0];
@@ -199,8 +199,8 @@ const BalanceStatus& BalanceController::update(float dt, cyskalyr::Vec3 com, cys
     buildSupportPolygon(support, footRotations.first(2), plantedMask, settings_.footLength, settings_.footWidth,
                         settings_.heelOffset, up, s.polygon);
     const float groundHeight = dot(s.polygon.origin, up);
-    const float h = std::max(dot(com, up) - groundHeight, 0.05f);
-    const float omega0 = cyskalyr::sqrt(std::max(g, 1.0e-3f) / h);
+    const float h = std::max(dot(com, up) - groundHeight, 5.0f);
+    const float omega0 = cyskalyr::sqrt(std::max(g, 0.1f) / h);  // cm/s^2 over cm
     const cyskalyr::Vec3 comGround = projectOnPlane(com, up) + up * groundHeight;
     const cyskalyr::Vec3 vh = projectOnPlane(comVelocity, up);
     s.capturePoint = comGround + vh * (1.0f / omega0);
@@ -208,10 +208,10 @@ const BalanceStatus& BalanceController::update(float dt, cyskalyr::Vec3 com, cys
     s.margin = s.polygon.signedDistance(cp2);
     const cyskalyr::Vec2 cop2 = s.polygon.closestPoint(cp2);
     const cyskalyr::Vec3 outward = s.polygon.unproject(cp2) - s.polygon.unproject(cop2);
-    if (cyskalyr::lengthSquared(outward) > 1.0e-10f) {
-        s.fallDirection = cyskalyr::normalizeOr(outward, kNormalizeFallback, kEpsilon);
-    } else if (cyskalyr::lengthSquared(vh) > 1.0e-8f) {
-        s.fallDirection = cyskalyr::normalizeOr(vh, kNormalizeFallback, kEpsilon);
+    if (cyskalyr::lengthSquared(outward) > 1.0e-6f) {
+        s.fallDirection = cyskalyr::normalizeOr(outward, kNormalizeFallback, kLengthEpsilon);
+    } else if (cyskalyr::lengthSquared(vh) > 1.0e-4f) {  // (cm/s)^2
+        s.fallDirection = cyskalyr::normalizeOr(vh, kNormalizeFallback, kLengthEpsilon);
     }
 
     if (s.state == BalanceState::Falling) {

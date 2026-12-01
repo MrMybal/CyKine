@@ -151,8 +151,8 @@ void testSoaLayout() {
     CYK_CHECK(paddedIdentity);
     pose.setBind(skel);
     const cyskalyr::Transform t = pose.get(cyktest::kLCalf);
-    CYK_CHECK_NEAR(t.translation.y, -0.45f, 1e-6f);
-    CYK_CHECK(pose.stream(SoaStream::Ty)[cyktest::kLCalf] == t.translation.y);
+    CYK_CHECK_NEAR(t.translation.z, -45.0f, 1e-4f);  // cm, +Z up
+    CYK_CHECK(pose.stream(SoaStream::Tz)[cyktest::kLCalf] == t.translation.z);
 }
 
 void testSkeletonTopology() {
@@ -191,8 +191,8 @@ void testSkeletonTopology() {
     CYK_CHECK(h.lodBoneCount(2) < h.lodBoneCount(1));
     CYK_CHECK(h.boneMaxLod(cyktest::kLFinger) <= h.boneMaxLod(cyktest::kLHand));
     CYK_CHECK(h.boneMaxLod(cyktest::kLUpperArm) <= h.boneMaxLod(cyktest::kLClavicle));
-    // Height of the reference humanoid ~1.80 m.
-    CYK_CHECK_NEAR(h.bindModel(cyktest::kHeadEnd).translation().y, 1.80f, 0.02f);
+    // Height of the reference humanoid ~180 cm (+Z up).
+    CYK_CHECK_NEAR(h.bindModel(cyktest::kHeadEnd).translation().z, 180.0f, 2.0f);
     // Cycles are rejected.
     std::vector<BoneDesc> cyc(2);
     cyc[0].name = "a";

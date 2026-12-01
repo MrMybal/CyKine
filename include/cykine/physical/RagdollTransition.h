@@ -29,10 +29,10 @@ struct RagdollTransitionSettings {
     cysokl::u32 pelvis = 0;
     cysokl::u32 chest = 0;
     cysokl::u32 head = 0;
-    cyskalyr::Vec3 chestForwardLocal{0, 0, 1};  // chest axis pointing out of the torso front (local)
+    cyskalyr::Vec3 chestForwardLocal{1, 0, 0};  // chest axis pointing out of the torso front (local)
     float activeBlendIn = 0.15f;      // physics weight ramp (Animated -> Active)
     float limpBlend = 0.25f;          // stiffness ramp to zero (Active -> Full ragdoll)
-    float restVelocity = 0.2f;        // m/s: every body slower than this...
+    float restVelocity = 20.0f;       // cm/s: every body slower than this...
     float restTime = 0.4f;            // ...during this long -> resting
     float getUpBlendTime = 0.6f;      // inertialization physics pose -> get-up clip
     float recoverBlendTime = 0.3f;    // inertialization physics pose -> animation
@@ -104,8 +104,8 @@ struct PhysicalControllerSettings {
     BalanceSettings balance{};
     ReflexSettings reflex{};
     RagdollTransitionSettings transition{};
-    float limpComHeight = 0.55f;  // falling: switch to full ragdoll when the CoM drops below this
-    float maxPelvisDrop = 0.30f;  // pelvis lowering allowed for wide recovery steps
+    float limpComHeight = 55.0f;  // falling: switch to full ragdoll when the CoM drops below this
+    float maxPelvisDrop = 30.0f;  // pelvis lowering allowed for wide recovery steps
     bool autoBalance = true;      // recovery steps while in active ragdoll
 };
 

@@ -29,11 +29,11 @@ cyskalyr::Transform rootMotionReference(const cyskalyr::Transform& root, RootMot
     if (mode == RootMotionMode::None) {
         return ref;
     }
-    ref.translation = cyskalyr::Vec3{root.translation.x, 0.0f, root.translation.z};
+    ref.translation = cyskalyr::Vec3{root.translation.x, root.translation.y, 0.0f};  // on the ground (XY)
     if (mode == RootMotionMode::TranslationAndYaw) {
-        const cyskalyr::Vec3 fwd = rotate(root.rotation, cyskalyr::Vec3{0.0f, 0.0f, 1.0f});
-        const float yaw = cyskalyr::atan2(fwd.x, fwd.z);
-        ref.rotation = cyskalyr::Quat::fromAxisAngle(cyskalyr::normalizeOr(cyskalyr::Vec3{0.0f, 1.0f, 0.0f}, kNormalizeFallback, kEpsilon), yaw);
+        const cyskalyr::Vec3 fwd = rotate(root.rotation, cyskalyr::Vec3::forward());
+        const float yaw = cyskalyr::atan2(fwd.y, fwd.x);  // about +Z, positive to the right
+        ref.rotation = cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3::up(), yaw);
     }
     return ref;
 }

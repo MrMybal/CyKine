@@ -21,8 +21,8 @@ int main() {
     for (const cysokl::u32 b : {kLForeArm, kLHand, kRForeArm, kRHand}) {
         giantDescs[b].bindLocal.translation = giantDescs[b].bindLocal.translation * 1.15f;
     }
-    giantDescs[kLUpperArm].bindLocal.rotation = cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, -0.6f);
-    giantDescs[kRUpperArm].bindLocal.rotation = cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, 0.6f);
+    giantDescs[kLUpperArm].bindLocal.rotation = authoredRotation(cyskalyr::Vec3{0, 0, 1}, -0.6f);
+    giantDescs[kRUpperArm].bindLocal.rotation = authoredRotation(cyskalyr::Vec3{0, 0, 1}, 0.6f);
     Skeleton giant;
     (void)Skeleton::build(giantDescs, giant);
 
@@ -64,11 +64,11 @@ int main() {
         MorphTarget t;
         t.name = arkitBlendshapeName(i);
         t.vertices = {i % 16};
-        t.positionDeltas = {{0.0f, 0.002f, 0.0f}};
+        t.positionDeltas = {authoredPoint(0.0f, 0.002f, 0.0f)};
         (void)targets.add(std::move(t), 16);
     }
     FacialRigDesc fd;
-    fd.boneDrivers = {{17, kHead, {1, 0, 0}, 0.3f}};  // jawOpen -> head pitch (stand-in for a jaw bone)
+    fd.boneDrivers = {{17, kHead, {0, 1, 0}, 0.3f}};  // jawOpen -> head pitch (stand-in for a jaw bone)
     FacialRig face;
     (void)face.create(fd, targets);
     std::vector<cysokl::i32> binding;

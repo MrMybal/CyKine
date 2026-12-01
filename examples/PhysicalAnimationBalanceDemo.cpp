@@ -32,28 +32,28 @@ void standaloneBalance() {
     bs.stepDuration = 0.2f;
     BalanceController balance;
     (void)balance.create(bs);
-    cyskalyr::Vec3 feet[2] = {{0.1f, 0.05f, 0.0f}, {-0.1f, 0.05f, 0.0f}};
+    cyskalyr::Vec3 feet[2] = {authoredPoint(0.1f, 0.05f, 0.0f), authoredPoint(-0.1f, 0.05f, 0.0f)};
     const cyskalyr::Quat rots[2] = {cyskalyr::Quat::identity(), cyskalyr::Quat::identity()};
-    cyskalyr::Vec3 com{0.0f, 0.95f, 0.0f};
-    cyskalyr::Vec3 vel{0.55f, 0.0f, 0.0f};  // lateral push
+    cyskalyr::Vec3 com = authoredPoint(0.0f, 0.95f, 0.0f);
+    cyskalyr::Vec3 vel = authoredPoint(0.55f, 0.0f, 0.0f);  // lateral push (cm/s, toward the left)
     const float dt = 1.0f / 120.0f;
-    const float w0 = cyskalyr::sqrt(9.81f / 0.9f);
+    const float w0 = cyskalyr::sqrt(981.0f / 90.0f);
     BalanceState last = BalanceState::Balanced;
     for (int i = 0; i < 240; ++i) {
-        const BalanceStatus& st = balance.update(dt, com, vel, {0, -9.81f, 0}, feet, rots);
+        const BalanceStatus& st = balance.update(dt, com, vel, {0, 0, -981.0f}, feet, rots);
         if (st.steppingFoot >= 0) {
             feet[st.steppingFoot] = st.swingTarget;  // ideal tracking of the swing foot
         }
         // LIPM: the center of pressure is the capture point clamped to the support polygon.
         const cyskalyr::Vec2 cp = st.polygon.project(st.capturePoint);
         const cyskalyr::Vec3 cop = st.polygon.unproject(st.polygon.closestPoint(cp));
-        const cyskalyr::Vec3 acc = (cyskalyr::Vec3{com.x, 0, com.z} - cyskalyr::Vec3{cop.x, 0, cop.z}) * (w0 * w0);
+        const cyskalyr::Vec3 acc = (cyskalyr::Vec3{com.x, com.y, 0} - cyskalyr::Vec3{cop.x, cop.y, 0}) * (w0 * w0);
         vel += acc * dt;
-        com += cyskalyr::Vec3{vel.x, 0, vel.z} * dt;
+        com += cyskalyr::Vec3{vel.x, vel.y, 0} * dt;
         if (st.state != last || i % 40 == 0) {
-            std::printf("  t=%.3fs state=%d margin=%+.3f m cp.x=%.3f com.x=%.3f v=%.3f steps=%u\n",
-                        static_cast<float>(i) * dt, static_cast<int>(st.state), st.margin, st.capturePoint.x, com.x,
-                        vel.x, st.stepsTaken);
+            std::printf("  t=%.3fs state=%d margin=%+.2f cm cp.y=%.2f com.y=%.2f v=%.2f cm/s steps=%u\n",
+                        static_cast<float>(i) * dt, static_cast<int>(st.state), st.margin, st.capturePoint.y, com.y,
+                        vel.y, st.stepsTaken);
             last = st.state;
         }
     }
@@ -61,14 +61,15 @@ void standaloneBalance() {
     const Skeleton skel = makeHumanoid();
     ReflexBones rb{kLUpperArm, kRUpperArm, kLHand, kRHand, kNeck, kHead};
     (void)reflex.create(skel, rb);
-    reflex.onHit(kChest, {30, 0, 0});
+    reflex.onHit(kChest, authoredPoint(30, 0, 0));  // kg.cm/s
     BalanceStatus falling;
     falling.state = BalanceState::Falling;
-    falling.fallDirection = {0, 0, 1};
-    const ReflexOutput& out = reflex.update(1.0f / 60.0f, falling, {0, 1, 0}, {0.2f, 1.4f, 0}, {-0.2f, 1.4f, 0}, {0, 0, 1});
-    std::printf("  hit chest -> stiffness chest %.2f, neck %.2f | falling forward -> catch-fall hands at z=%.2f, "
+    falling.fallDirection = cyskalyr::Vec3::forward();
+    const ReflexOutput& out = reflex.update(1.0f / 60.0f, falling, cyskalyr::Vec3::up(), authoredPoint(0.2f, 1.4f, 0), authoredPoint(-0.2f, 1.4f, 0),
+                                             cyskalyr::Vec3::forward());
+    std::printf("  hit chest -> stiffness chest %.2f, neck %.2f | falling forward -> catch-fall hands at x=%.1f cm, "
                 "head stiffness x%.1f\n",
-                reflex.stiffnessScale(kChest), reflex.stiffnessScale(kNeck), out.leftHandTarget.z,
+                reflex.stiffnessScale(kChest), reflex.stiffnessScale(kNeck), out.leftHandTarget.x,
                 reflex.stiffnessScale(kHead));
 }
 

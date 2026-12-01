@@ -52,7 +52,7 @@ Status Skeleton::build(std::span<const BoneDesc> bones, Skeleton& out, std::vect
         s.names_[k] = b.name;
         s.ids_[k] = BoneId(std::string_view(b.name));
         cyskalyr::Transform t = b.bindLocal;
-        t.rotation = cyskalyr::normalizeOr(t.rotation, cyskalyr::Quat::identity(), kEpsilon);
+        t.rotation = cyskalyr::normalizeOr(t.rotation, cyskalyr::Quat::identity(), kUnitEpsilon);
         s.bindLocal_[k] = t;
         cysokl::u8 lod = b.maxLod < kMaxLodLevels ? b.maxLod : static_cast<cysokl::u8>(kMaxLodLevels - 1);
         if (s.parents_[k] >= 0) {

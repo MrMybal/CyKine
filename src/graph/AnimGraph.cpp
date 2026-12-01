@@ -481,7 +481,7 @@ void AnimGraphInstance::update(float dt) {
         }
     }
     if (rootWeightAcc_ > 0.0f) {
-        rootMotion_.rotation = cyskalyr::normalizeOr(rootRotationAcc_, cyskalyr::Quat::identity(), kEpsilon);
+        rootMotion_.rotation = cyskalyr::normalizeOr(rootRotationAcc_, cyskalyr::Quat::identity(), kUnitEpsilon);
     }
 }
 

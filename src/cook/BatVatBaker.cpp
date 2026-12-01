@@ -121,7 +121,7 @@ Status bakeBatAtlas(const Skeleton& skeleton, std::span<const AnimClip* const> c
     std::vector<cysokl::u32> virtualBones;
     for (cysokl::u32 b = 0; b < n; ++b) {
         const cyskalyr::Vec3 origin = skeleton.bindModel(b).translation();
-        const float reach = std::max(skeleton.descendantExtent(b), 0.1f);
+        const float reach = std::max(skeleton.descendantExtent(b), 10.0f);  // cm
         for (const cyskalyr::Vec3 axis : {cyskalyr::Vec3{reach, 0, 0}, cyskalyr::Vec3{0, reach, 0}, cyskalyr::Vec3{0, 0, reach}}) {
             virtualPoints.push_back(origin + axis);
             virtualBones.push_back(b);
@@ -163,7 +163,7 @@ Status bakeBatAtlas(const Skeleton& skeleton, std::span<const AnimClip* const> c
         joints.insert(joints.end(), bake.joints.begin(), bake.joints.end());
         offset += bake.frames;
     }
-    float dualScale = 1.0e-6f;
+    float dualScale = 1.0e-4f;  // cm (floor only: the scale is the largest dual component)
     for (const cyskalyr::DualQuat& q : dqs) {
         dualScale = std::max({dualScale, cyskalyr::abs(q.dual.x), cyskalyr::abs(q.dual.y), cyskalyr::abs(q.dual.z), cyskalyr::abs(q.dual.w)});
     }
@@ -222,10 +222,10 @@ Status bakeVatAtlas(const SkinnedMesh& mesh, const BatAtlas& bat, VatAtlas& out,
         skinDualQuat(mesh, palette, pos, nrm);
         for (cysokl::u32 v = 0; v < vc; ++v) {
             deltas[static_cast<cysokl::usize>(f) * vc + v] = pos[v] - mesh.positions[v];
-            normals[static_cast<cysokl::usize>(f) * vc + v] = cyskalyr::normalizeOr(nrm[v], cyskalyr::Vec3{0, 1, 0}, kEpsilon);
+            normals[static_cast<cysokl::usize>(f) * vc + v] = cyskalyr::normalizeOr(nrm[v], cyskalyr::Vec3::up(), kUnitEpsilon);
         }
     }
-    float scale = 1.0e-6f;
+    float scale = 1.0e-4f;  // cm (floor only)
     for (const cyskalyr::Vec3& d : deltas) {
         scale = std::max({scale, cyskalyr::abs(d.x), cyskalyr::abs(d.y), cyskalyr::abs(d.z)});
     }

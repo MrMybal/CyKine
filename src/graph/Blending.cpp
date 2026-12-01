@@ -92,7 +92,7 @@ void SyncGroup::advance(float dt, float rate) {
             leader_ = i;
         }
     }
-    groupDuration_ = totalWeight > kEpsilon ? weightedDuration / totalWeight : members_[leader_].duration;
+    groupDuration_ = totalWeight > kUnitEpsilon ? weightedDuration / totalWeight : members_[leader_].duration;
     const Member& lead = members_[leader_];
 
     // Resolve previous member times from the previous phase.

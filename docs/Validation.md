@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | `cykine_contracts` | 0 | `sizeof/alignof/offsetof` des structs partagées (GpuAnimDriver = 32 o), SoA, tri topologique, hash, allocateur, dispatch, job system, maths |
 | `cykine_cyngine_base_link` | portage | CySkalyr 0.10 et CySokl 0.2 liés une seule fois (versions des en-têtes == bibliothèques), variante statique ou partagée, environnement flottant strict dans le test, CySkalyr et CyKine::Core, palier actif de chaque bibliothèque |
+| `cykine_frame_invariance` | portage | même animation avant / après le passage au repère Cyngine et aux cm (références glTF / m de `tests/data/FrameInvarianceGolden.h` converties par `kGltfFrame`) : poses (clé brute + FK < 1e-3 cm, compressée < 0,1 cm), même entrée de motion matching à chaque image (600), même cadence / taille des atlas BAT et VAT |
 | `cykine_job_system_stress` | portage | pools de 0 à 6 threads créés et détruits, grains 1 à 300, plages vides, `defaultJobSystem`, 64 personnages évalués en parallèle == en série au bit près (écrit pour TSan) |
 | `cykine_compression_simd_regression` | 0 | erreur < 1 mm (clés et entre clés), ratio > 5x, codec `.cykine` (corruption, version), parité de tous les ISA vs scalaire (bit à bit), root motion, 0 allocation |
 | `cykine_graph_motionmatch_regression` | 1 | notifies, BlendSpaces, SyncGroups (100k pas), Inertialization C1 (quintique / cubique), graphe + state machine, layered / additive, Motion Matching, parité SIMD de la recherche, 0 allocation |
@@ -19,16 +20,16 @@
 
 Tous les tests sont compilés en `/W4 /WX` (MSVC) ou `-Wall -Wextra -Wpedantic -Werror`.
 
-État vérifié (phase 1 du portage sur CySkalyr 0.10 / CySokl 0.2) :
+État vérifié (phase 2 du portage sur CySkalyr 0.10 / CySokl 0.2 : repère Cyngine, centimètres) :
 
 | Plateforme / preset | Résultat |
 | --- | --- |
-| Windows x64, MSVC 2022 : `windows-x64-tests` (statique), `windows-x64-tests-shared` | 11/11, 11/11 |
-| Windows : `windows-x64-scalar`, `windows-x64-debug` (dépendances Debug depuis leur commit) | 11/11, 11/11 |
-| Windows : `windows-x64-asan` (Debug, AddressSanitizer sur toutes les cibles et les dépendances) | 10/10 (sans `cykine_measurements_quick`) |
-| Linux x64 (Ubuntu 24.04) : `portable-tests`, `portable-tests-shared`, GCC 13.3 et Clang 18.1 | 10/10 dans les quatre cas |
-| Linux : `portable-tsan`, Clang 18.1, ThreadSanitizer sur CyKine, CySkalyr et CySokl | 10/10, aucun rapport |
-| Android arm64 (Meta Quest 3, NDK 27.2, API 28) : `android-arm64`, `android-arm64-shared` | 10 tests × 2 variantes × paliers NEON et scalaire : tous passent |
+| Windows x64, MSVC 2022 : `windows-x64-tests` (statique), `windows-x64-tests-shared` | 12/12, 12/12 |
+| Windows : `windows-x64-scalar`, `windows-x64-debug` (dépendances Debug depuis leur commit) | 12/12, 12/12 |
+| Windows : `windows-x64-asan` (Debug, AddressSanitizer sur toutes les cibles et les dépendances) | 11/11 (sans `cykine_measurements_quick`) |
+| Linux x64 (Ubuntu 24.04) : `portable-tests`, `portable-tests-shared`, GCC 13.3 et Clang 18.1 | 11/11 dans les quatre cas |
+| Linux : `portable-tsan`, Clang 18.1, ThreadSanitizer sur CyKine, CySkalyr et CySokl | 11/11, aucun rapport |
+| Android arm64 (Meta Quest 3, NDK 27.2, API 28) : `android-arm64`, `android-arm64-shared` | 11 tests × 2 variantes × paliers NEON et scalaire : tous passent |
 | `scripts/verify_simd.py` (CYSOKL_MAX_CPU_BACKEND = scalar … sve) | PASS |
 | `cmake --install` dans `build/install-check` + `tests/consumer` | OK |
 

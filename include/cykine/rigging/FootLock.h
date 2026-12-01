@@ -16,7 +16,7 @@ namespace cykine {
 
 struct RaycastHit {
     cyskalyr::Vec3 position{};
-    cyskalyr::Vec3 normal{0, 1, 0};
+    cyskalyr::Vec3 normal{0, 0, 1};
     float distance = 0.0f;
 };
 
@@ -34,15 +34,15 @@ struct FootDesc {
     cysokl::u32 hip = 0;     // thigh
     cysokl::u32 knee = 0;    // calf
     cysokl::u32 ankle = 0;   // foot
-    float ankleHeight = 0.05f;  // ankle height above the sole (meters)
+    float ankleHeight = 5.0f;   // ankle height above the sole (cm)
 };
 
 struct FootLockSettings {
-    float raycastHeight = 0.5f;          // ray start above the animated ankle (along up)
-    float raycastDepth = 0.6f;           // search depth below the animated ankle
-    float lockVelocity = 0.25f;          // ankle speed (m/s) under which the foot locks
-    float unlockDistance = 0.25f;        // released when the lock drifts farther than this
-    float pelvisMaxDrop = 0.45f;         // maximal pelvis lowering (meters)
+    float raycastHeight = 50.0f;         // ray start above the animated ankle (along up)
+    float raycastDepth = 60.0f;          // search depth below the animated ankle
+    float lockVelocity = 25.0f;          // ankle speed (cm/s) under which the foot locks
+    float unlockDistance = 25.0f;        // released when the lock drifts farther than this
+    float pelvisMaxDrop = 45.0f;         // maximal pelvis lowering (cm)
     float pelvisResponse = 1.0f;         // 1 = immediate, < 1 = exponential smoothing per update
     float alignToNormal = 1.0f;          // foot orientation blend toward the surface normal
 };
@@ -52,7 +52,7 @@ struct FootState {
     bool locked = false;
     cyskalyr::Vec3 lockWorld{};        // locked ankle position (world)
     cyskalyr::Vec3 targetWorld{};      // final ankle target (world)
-    cyskalyr::Vec3 surfaceNormal{0, 1, 0};
+    cyskalyr::Vec3 surfaceNormal{0, 0, 1};
     cyskalyr::Vec3 previousAnimated{}; // previous animated ankle position (world)
 };
 
@@ -64,7 +64,7 @@ public:
 
     /// Adapts `local`/`model` (model already computed from `local`). The
     /// character's model space maps to world through `characterWorld` (its
-    /// rotation defines the up axis: +Y in model space). Zero allocation.
+    /// rotation defines the up axis: +Z in model space). Zero allocation.
     void update(float dt, const cyskalyr::Transform& characterWorld, const ITerrainRaycastProvider* terrain, LocalPose& local,
                 ModelPose& model);
 

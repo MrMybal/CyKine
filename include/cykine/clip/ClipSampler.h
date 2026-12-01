@@ -13,7 +13,7 @@ namespace cykine {
 /// Clamps (non looping) or wraps (looping) a time in seconds into [0, duration].
 float wrapClipTime(const AnimClip& clip, float timeSeconds);
 
-/// Root reference frame (XZ translation + optional yaw) of a root transform.
+/// Root reference frame (XY translation + optional yaw about +Z) of a root transform.
 cyskalyr::Transform rootMotionReference(const cyskalyr::Transform& root, RootMotionMode mode);
 
 class ClipSampler {

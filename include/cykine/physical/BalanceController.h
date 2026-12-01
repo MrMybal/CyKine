@@ -21,7 +21,7 @@ struct SupportPolygon {
     cysokl::u32 count = 0;
     cyskalyr::Vec3 origin{};  // plane origin (world)
     cyskalyr::Vec3 e1{1, 0, 0};
-    cyskalyr::Vec3 e2{0, 0, 1};
+    cyskalyr::Vec3 e2{0, 1, 0};
     cyskalyr::Vec2 project(cyskalyr::Vec3 p) const { return {dot(p - origin, e1), dot(p - origin, e2)}; }
     cyskalyr::Vec3 unproject(cyskalyr::Vec2 q) const { return origin + e1 * q.x + e2 * q.y; }
     /// Signed distance (> 0 inside) from a 2D point to the polygon.
@@ -40,18 +40,18 @@ cyskalyr::Vec3 computeCenterOfMass(std::span<const PhysicsBodyState> bodies, cys
 enum class BalanceState : cysokl::u8 { Balanced = 0, Stumbling = 1, Falling = 2 };
 
 struct BalanceSettings {
-    float footLength = 0.24f;
-    float footWidth = 0.10f;
-    float heelOffset = 0.06f;       // ankle -> sole center offset (forward)
-    float ankleHeight = 0.05f;      // ankle above the ground (terrain-projected landings)
+    float footLength = 24.0f;
+    float footWidth = 10.0f;
+    float heelOffset = 6.0f;        // ankle -> sole center offset (forward)
+    float ankleHeight = 5.0f;       // ankle above the ground (terrain-projected landings)
     float stumbleMargin = 0.0f;     // step when the capture point leaves the polygon by more than this
-    float fallMargin = 0.45f;       // falling when the capture point is this far outside
+    float fallMargin = 45.0f;       // falling when the capture point is this far outside
     float stepDuration = 0.25f;
-    float stepHeight = 0.08f;
-    float maxStepLength = 0.75f;
-    float stepOvershoot = 0.06f;
+    float stepHeight = 8.0f;
+    float maxStepLength = 75.0f;
+    float stepOvershoot = 6.0f;
     cysokl::u32 maxRecoverySteps = 4;
-    float landingTolerance = 0.04f;  // touch-down detection distance to the planned landing
+    float landingTolerance = 4.0f;   // touch-down detection distance to the planned landing
     float landingTimeout = 0.2f;     // max wait after the planned step end
 };
 

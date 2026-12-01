@@ -34,7 +34,7 @@ Status FootLock::create(const Skeleton& skeleton, std::span<const FootDesc> feet
 
 void FootLock::update(float dt, const cyskalyr::Transform& world, const ITerrainRaycastProvider* terrain, LocalPose& local,
                       ModelPose& model) {
-    const cyskalyr::Vec3 up = cyskalyr::normalizeOr(rotate(world.rotation, cyskalyr::Vec3{0, 1, 0}), kNormalizeFallback, kEpsilon);
+    const cyskalyr::Vec3 up = cyskalyr::normalizeOr(rotate(world.rotation, cyskalyr::Vec3::up()), kNormalizeFallback, kUnitEpsilon);
     const cyskalyr::Transform toModel = cyskalyr::inverse(world);
     float minDelta = 0.0f;
     cyskalyr::Vec3 animatedWorld[kMaxFootLockFeet];
@@ -56,7 +56,7 @@ void FootLock::update(float dt, const cyskalyr::Transform& world, const ITerrain
             const cyskalyr::Vec3 origin = animated + up * settings_.raycastHeight;
             if (terrain->raycast(origin, -up, settings_.raycastHeight + settings_.raycastDepth, hit)) {
                 st.grounded = true;
-                st.surfaceNormal = cyskalyr::normalizeOr(hit.normal, up, kEpsilon);
+                st.surfaceNormal = cyskalyr::normalizeOr(hit.normal, up, kUnitEpsilon);
                 snapped = hit.position + st.surfaceNormal * f.ankleHeight;
                 target = animated + up * dot(hit.position - world.translation, up);
             }
@@ -83,7 +83,7 @@ void FootLock::update(float dt, const cyskalyr::Transform& world, const ITerrain
     // Pelvis: lower by the deepest foot so the lowest target stays reachable.
     const float desiredOffset = std::max(minDelta, -settings_.pelvisMaxDrop);
     pelvisOffset_ += (desiredOffset - pelvisOffset_) * cyskalyr::saturate(settings_.pelvisResponse);
-    if (cyskalyr::abs(pelvisOffset_) > 1.0e-6f) {
+    if (cyskalyr::abs(pelvisOffset_) > 1.0e-4f) {
         const cyskalyr::Vec3 upModel = rotate(toModel.rotation, up);
         setModelPosition(*skeleton_, local, model, pelvis_, model.position(pelvis_) + upModel * pelvisOffset_);
     }
@@ -99,11 +99,11 @@ void FootLock::update(float dt, const cyskalyr::Transform& world, const ITerrain
         const cyskalyr::Vec3 hip = model.position(f.hip);
         const cyskalyr::Vec3 knee = model.position(f.knee);
         const cyskalyr::Vec3 ankle = model.position(f.ankle);
-        const cyskalyr::Vec3 axis = cyskalyr::normalizeOr(ankle - hip, kNormalizeFallback, kEpsilon);
+        const cyskalyr::Vec3 axis = cyskalyr::normalizeOr(ankle - hip, kNormalizeFallback, kLengthEpsilon);
         const cyskalyr::Vec3 bend = projectOnPlane(knee - hip, axis);
-        if (cyskalyr::lengthSquared(bend) > 1.0e-8f) {
+        if (cyskalyr::lengthSquared(bend) > 1.0e-4f) {
             ik.usePole = true;
-            ik.pole = knee + cyskalyr::normalizeOr(bend, kNormalizeFallback, kEpsilon) * 0.5f;
+            ik.pole = knee + cyskalyr::normalizeOr(bend, kNormalizeFallback, kLengthEpsilon) * 50.0f;
         }
         (void)solveTwoBoneIk(*skeleton_, local, model, f.hip, f.knee, f.ankle, ik);
         // Foot orientation: keep the animated rotation, tilted onto the surface normal.

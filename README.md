@@ -19,7 +19,7 @@ animation library of **Cyngine** — standalone C++20 + Slang, MIT licensed
   same 32-byte `GpuAnimDriver`; BAT/VAT atlases baked from the same clips; on-demand promotion
   `GpuVat → GpuBat → FullPhysicalRig` with < 1 mm discontinuity.
 
-`CyKine::Core` is built on the shared Cyngine base: **CySkalyr 0.10** (maths) and **CySokl 0.2**
+Frame: +X forward, +Y right, +Z up (left-handed), 1 unit = 1 cm. `CyKine::Core` is built on the shared Cyngine base: **CySkalyr 0.10** (maths) and **CySokl 0.2**
 (base types, CPU detection), found by `find_package(CySkalyr 0.10)`. Optional targets: `CyKine::Gltf`
 (vendored cgltf, MIT), `CyKine::CyphysBridge` (Cyphys::Runtime, OFF by default).
 

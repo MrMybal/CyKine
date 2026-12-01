@@ -124,7 +124,7 @@ AnimClipData encode(const Skeleton& skeleton, const RawAnimClip& raw, const Dens
         t.rangeOffset = static_cast<cysokl::u32>(d.ranges.size());
         const cyskalyr::Transform& first = dense.at(0, b);
         if (w.rotMode == TrackMode::Constant) {
-            const cyskalyr::Quat q = cyskalyr::normalizeOr(first.rotation, cyskalyr::Quat::identity(), kEpsilon);
+            const cyskalyr::Quat q = cyskalyr::normalizeOr(first.rotation, cyskalyr::Quat::identity(), kUnitEpsilon);
             d.constants.insert(d.constants.end(), {q.x, q.y, q.z, q.w});
         }
         if (w.transMode == TrackMode::Constant) {

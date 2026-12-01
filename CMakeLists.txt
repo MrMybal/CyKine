@@ -334,6 +334,7 @@ if(CYKINE_BUILD_TESTS)
     cykine_add_test(cykine_contracts tests/Contracts.cpp)
     cykine_add_test(cykine_cyngine_base_link tests/CyngineBaseLink.cpp)
     cykine_add_test(cykine_job_system_stress tests/JobSystemStress.cpp)
+    cykine_add_test(cykine_frame_invariance tests/FrameInvarianceRegression.cpp)
     cykine_add_test(cykine_compression_simd_regression tests/CompressionAndSimdRegression.cpp)
 
     # Jalon 1

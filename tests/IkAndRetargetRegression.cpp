@@ -33,19 +33,19 @@ void stancePose(const Skeleton& skel, LocalPose& pose) {
         const cysokl::u32 thigh = side == 0 ? kLThigh : kRThigh;
         const cysokl::u32 calf = side == 0 ? kLCalf : kRCalf;
         const cysokl::u32 foot = side == 0 ? kLFoot : kRFoot;
-        pose.setRotation(thigh, cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{1, 0, 0}, -0.15f));
-        pose.setRotation(calf, cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{1, 0, 0}, 0.30f));
-        pose.setRotation(foot, cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{1, 0, 0}, -0.15f));
+        pose.setRotation(thigh, cyktest::authoredRotation(cyskalyr::Vec3{1, 0, 0}, -0.15f));
+        pose.setRotation(calf, cyktest::authoredRotation(cyskalyr::Vec3{1, 0, 0}, 0.30f));
+        pose.setRotation(foot, cyktest::authoredRotation(cyskalyr::Vec3{1, 0, 0}, -0.15f));
     }
-    pose.setRotation(kLUpperArm, cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, -1.1f));
-    pose.setRotation(kRUpperArm, cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, 1.1f));
-    pose.setRotation(kLForeArm, cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 1, 0}, 0.4f));
-    pose.setRotation(kRForeArm, cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 1, 0}, -0.4f));
+    pose.setRotation(kLUpperArm, cyktest::authoredRotation(cyskalyr::Vec3{0, 0, 1}, -1.1f));
+    pose.setRotation(kRUpperArm, cyktest::authoredRotation(cyskalyr::Vec3{0, 0, 1}, 1.1f));
+    pose.setRotation(kLForeArm, cyktest::authoredRotation(cyskalyr::Vec3{0, 1, 0}, 0.4f));
+    pose.setRotation(kRForeArm, cyktest::authoredRotation(cyskalyr::Vec3{0, 1, 0}, -0.4f));
 }
 
 float interiorAngle(const ModelPose& m, cysokl::u32 a, cysokl::u32 b, cysokl::u32 c) {
-    const cyskalyr::Vec3 u = cyskalyr::normalizeOr(m.position(a) - m.position(b), kNormalizeFallback, kEpsilon);
-    const cyskalyr::Vec3 v = cyskalyr::normalizeOr(m.position(c) - m.position(b), kNormalizeFallback, kEpsilon);
+    const cyskalyr::Vec3 u = cyskalyr::normalizeOr(m.position(a) - m.position(b), kNormalizeFallback, kLengthEpsilon);
+    const cyskalyr::Vec3 v = cyskalyr::normalizeOr(m.position(c) - m.position(b), kNormalizeFallback, kLengthEpsilon);
     return cyskalyr::acos(cyskalyr::clamp(dot(u, v), -1.0f, 1.0f));
 }
 
@@ -60,34 +60,34 @@ void testTwoBone(const Skeleton& skel) {
         stancePose(skel, pose);
         localToModel(skel, pose, model);
         const cyskalyr::Vec3 hip = model.position(kLThigh);
-        const cyskalyr::Vec3 dir = cyskalyr::normalizeOr(cyskalyr::Vec3{rng.range(-1, 1), rng.range(-1.0f, 0.2f), rng.range(-1, 1)}, kNormalizeFallback, kEpsilon);
+        const cyskalyr::Vec3 dir = cyskalyr::normalizeOr(cyskalyr::Vec3{rng.range(-1, 1), rng.range(-1.0f, 0.2f), rng.range(-1, 1)}, kNormalizeFallback, kUnitEpsilon);
         TwoBoneIkSettings s;
-        s.target = hip + dir * rng.range(0.25f, 0.85f);
+        s.target = hip + cyktest::fromAuthoredPoint(dir * rng.range(0.25f, 0.85f));
         const IkResult r = solveTwoBoneIk(skel, pose, model, kLThigh, kLCalf, kLFoot, s);
         worst = std::max(worst, r.error);
         CYK_CHECK(r.reachable);
     }
-    std::printf("  200 reachable targets: max end error = %.3g m\n", worst);
-    CYK_CHECK(worst < 1.0e-4f);
+    std::printf("  200 reachable targets: max end error = %.3g cm\n", worst);
+    CYK_CHECK(worst < 1.0e-2f);  // cm
     // Pole: knee plane faces the pole.
     stancePose(skel, pose);
     localToModel(skel, pose, model);
     const cyskalyr::Vec3 hip = model.position(kLThigh);
     TwoBoneIkSettings s;
-    s.target = hip + cyskalyr::Vec3{0.1f, -0.6f, 0.1f};
+    s.target = hip + cyktest::authoredPoint(0.1f, -0.6f, 0.1f);
     s.usePole = true;
-    s.pole = hip + cyskalyr::Vec3{0.6f, -0.3f, 0.4f};
+    s.pole = hip + cyktest::authoredPoint(0.6f, -0.3f, 0.4f);
     const IkResult rp = solveTwoBoneIk(skel, pose, model, kLThigh, kLCalf, kLFoot, s);
-    const cyskalyr::Vec3 n = cyskalyr::normalizeOr(s.target - hip, kNormalizeFallback, kEpsilon);
-    const cyskalyr::Vec3 kneeDir = cyskalyr::normalizeOr(projectOnPlane(model.position(kLCalf) - hip, n), kNormalizeFallback, kEpsilon);
-    const cyskalyr::Vec3 poleDir = cyskalyr::normalizeOr(projectOnPlane(s.pole - hip, n), kNormalizeFallback, kEpsilon);
-    CYK_CHECK(rp.error < 1.0e-4f);
+    const cyskalyr::Vec3 n = cyskalyr::normalizeOr(s.target - hip, kNormalizeFallback, kLengthEpsilon);
+    const cyskalyr::Vec3 kneeDir = cyskalyr::normalizeOr(projectOnPlane(model.position(kLCalf) - hip, n), kNormalizeFallback, kLengthEpsilon);
+    const cyskalyr::Vec3 poleDir = cyskalyr::normalizeOr(projectOnPlane(s.pole - hip, n), kNormalizeFallback, kLengthEpsilon);
+    CYK_CHECK(rp.error < 1.0e-2f);
     CYK_CHECK(cyskalyr::acos(cyskalyr::clamp(dot(kneeDir, poleDir), -1.0f, 1.0f)) < 2.0e-3f);
     // Hinge limits: target at the hip (fold) -> interior angle >= min.
     stancePose(skel, pose);
     localToModel(skel, pose, model);
     s = TwoBoneIkSettings{};
-    s.target = hip + cyskalyr::Vec3{0.0f, -0.01f, 0.0f};
+    s.target = hip + cyktest::authoredPoint(0.0f, -0.01f, 0.0f);
     s.minMidAngle = 0.5f;
     (void)solveTwoBoneIk(skel, pose, model, kLThigh, kLCalf, kLFoot, s);
     CYK_CHECK(interiorAngle(model, kLThigh, kLCalf, kLFoot) >= 0.5f - 1.0e-3f);
@@ -95,27 +95,27 @@ void testTwoBone(const Skeleton& skel) {
     stancePose(skel, pose);
     localToModel(skel, pose, model);
     s = TwoBoneIkSettings{};
-    s.target = hip + cyskalyr::Vec3{0.0f, -2.0f, 0.5f};
+    s.target = hip + cyktest::authoredPoint(0.0f, -2.0f, 0.5f);
     s.maxMidAngle = kPi - 0.05f;
     const IkResult ru = solveTwoBoneIk(skel, pose, model, kLThigh, kLCalf, kLFoot, s);
     CYK_CHECK(!ru.reachable);
     CYK_CHECK(interiorAngle(model, kLThigh, kLCalf, kLFoot) <= kPi - 0.05f + 1.0e-3f);
-    CYK_CHECK(cyskalyr::acos(cyskalyr::clamp(dot(cyskalyr::normalizeOr(model.position(kLFoot) - hip, kNormalizeFallback, kEpsilon), cyskalyr::normalizeOr(s.target - hip, kNormalizeFallback, kEpsilon)), -1.0f, 1.0f)) < 1e-3f);
+    CYK_CHECK(cyskalyr::acos(cyskalyr::clamp(dot(cyskalyr::normalizeOr(model.position(kLFoot) - hip, kNormalizeFallback, kLengthEpsilon), cyskalyr::normalizeOr(s.target - hip, kNormalizeFallback, kLengthEpsilon)), -1.0f, 1.0f)) < 1e-3f);
     // Soft IK keeps a bend near full extension.
     stancePose(skel, pose);
     localToModel(skel, pose, model);
     s = TwoBoneIkSettings{};
-    s.target = hip + cyskalyr::Vec3{0.0f, -0.899f, 0.0f};
-    s.softness = 0.05f;
+    s.target = hip + cyktest::authoredPoint(0.0f, -0.899f, 0.0f);
+    s.softness = 5.0f;  // cm
     (void)solveTwoBoneIk(skel, pose, model, kLThigh, kLCalf, kLFoot, s);
     CYK_CHECK(interiorAngle(model, kLThigh, kLCalf, kLFoot) < kPi - 0.1f);
     // End alignment.
     stancePose(skel, pose);
     localToModel(skel, pose, model);
     s = TwoBoneIkSettings{};
-    s.target = hip + cyskalyr::Vec3{0.05f, -0.7f, 0.2f};
+    s.target = hip + cyktest::authoredPoint(0.05f, -0.7f, 0.2f);
     s.alignEnd = true;
-    s.endRotation = cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 1, 0}, 0.7f);
+    s.endRotation = cyktest::authoredRotation(cyskalyr::Vec3{0, 1, 0}, 0.7f);
     (void)solveTwoBoneIk(skel, pose, model, kLThigh, kLCalf, kLFoot, s);
     CYK_CHECK(cyskalyr::rotationAngle((modelRotation(model, kLFoot)) * cyskalyr::conjugate(s.endRotation)) < 1e-3f);
 }
@@ -130,8 +130,8 @@ void testAim(const Skeleton& skel) {
     stancePose(skel, pose);
     localToModel(skel, pose, model);
     AimIkSettings s;
-    s.target = model.position(kHead) + cyskalyr::Vec3{1.2f, 0.6f, 2.0f};
-    s.eyeOffset = {0, 0.08f, 0.1f};
+    s.target = model.position(kHead) + cyktest::authoredPoint(1.2f, 0.6f, 2.0f);
+    s.eyeOffset = cyktest::authoredPoint(0, 0.08f, 0.1f);
     const IkResult r = solveAimIk(skel, pose, model, chain, dist, s);
     std::printf("  aim error = %.4f deg\n", r.error * 180.0f / kPi);
     CYK_CHECK(r.error < 0.5f * kPi / 180.0f);
@@ -142,11 +142,11 @@ void testAim(const Skeleton& skel) {
     // Cone limit: a target behind the character.
     stancePose(skel, pose);
     localToModel(skel, pose, model);
-    const cyskalyr::Vec3 fwd0 = rotate(modelRotation(model, kHead), cyskalyr::Vec3{0, 0, 1});
-    s.target = model.position(kHead) + cyskalyr::Vec3{0.5f, 0.0f, -2.0f};
+    const cyskalyr::Vec3 fwd0 = rotate(modelRotation(model, kHead), cyktest::authoredDirection(0, 0, 1));
+    s.target = model.position(kHead) + cyktest::authoredPoint(0.5f, 0.0f, -2.0f);
     s.maxAngle = 1.0f;
     (void)solveAimIk(skel, pose, model, chain, dist, s);
-    const cyskalyr::Vec3 fwd = rotate(modelRotation(model, kHead), cyskalyr::Vec3{0, 0, 1});
+    const cyskalyr::Vec3 fwd = rotate(modelRotation(model, kHead), cyktest::authoredDirection(0, 0, 1));
     CYK_CHECK(cyskalyr::acos(cyskalyr::clamp(dot(fwd, fwd0), -1.0f, 1.0f)) <= 1.0f + 2.0e-3f);
 }
 
@@ -159,21 +159,21 @@ void testFabrik(const Skeleton& skel) {
     stancePose(skel, pose);
     localToModel(skel, pose, model);
     FabrikSettings s;
-    s.target = model.position(kLClavicle) + cyskalyr::Vec3{0.35f, -0.3f, 0.35f};
+    s.target = model.position(kLClavicle) + cyktest::authoredPoint(0.35f, -0.3f, 0.35f);
     const IkResult r = solveFabrik(skel, pose, model, chain, s);
-    std::printf("  reachable: error %.3g m in %u iterations\n", r.error, r.iterations);
-    CYK_CHECK(r.error < 1.0e-3f);
+    std::printf("  reachable: error %.3g cm in %u iterations\n", r.error, r.iterations);
+    CYK_CHECK(r.error < 0.1f);  // cm
     // Cone limits 0.6 rad per joint.
     stancePose(skel, pose);
     localToModel(skel, pose, model);
     const float limits[] = {0.6f, 0.6f, 0.6f, 0.6f, 0.6f};
     s.coneLimits = limits;
-    s.target = model.position(kLClavicle) + cyskalyr::Vec3{0.3f, 0.1f, 0.45f};
+    s.target = model.position(kLClavicle) + cyktest::authoredPoint(0.3f, 0.1f, 0.45f);
     (void)solveFabrik(skel, pose, model, chain, s);
     float worst = 0.0f;
     for (int i = 1; i + 1 < 5; ++i) {
-        const cyskalyr::Vec3 a = cyskalyr::normalizeOr(model.position(chain[i]) - model.position(chain[i - 1]), kNormalizeFallback, kEpsilon);
-        const cyskalyr::Vec3 b = cyskalyr::normalizeOr(model.position(chain[i + 1]) - model.position(chain[i]), kNormalizeFallback, kEpsilon);
+        const cyskalyr::Vec3 a = cyskalyr::normalizeOr(model.position(chain[i]) - model.position(chain[i - 1]), kNormalizeFallback, kLengthEpsilon);
+        const cyskalyr::Vec3 b = cyskalyr::normalizeOr(model.position(chain[i + 1]) - model.position(chain[i]), kNormalizeFallback, kLengthEpsilon);
         worst = std::max(worst, cyskalyr::acos(cyskalyr::clamp(dot(a, b), -1.0f, 1.0f)));
     }
     std::printf("  cone-limited max joint angle = %.3f rad (limit 0.6)\n", worst);
@@ -182,11 +182,11 @@ void testFabrik(const Skeleton& skel) {
     stancePose(skel, pose);
     localToModel(skel, pose, model);
     s = FabrikSettings{};
-    s.target = model.position(kLClavicle) + cyskalyr::Vec3{3.0f, 0.0f, 0.0f};
+    s.target = model.position(kLClavicle) + cyktest::authoredPoint(3.0f, 0.0f, 0.0f);
     const IkResult ru = solveFabrik(skel, pose, model, chain, s);
     CYK_CHECK(!ru.reachable);
-    const cyskalyr::Vec3 d = cyskalyr::normalizeOr(s.target - model.position(kLClavicle), kNormalizeFallback, kEpsilon);
-    CYK_CHECK(dot(cyskalyr::normalizeOr(model.position(kLFinger) - model.position(kLClavicle), kNormalizeFallback, kEpsilon), d) > 0.9999f);
+    const cyskalyr::Vec3 d = cyskalyr::normalizeOr(s.target - model.position(kLClavicle), kNormalizeFallback, kLengthEpsilon);
+    CYK_CHECK(dot(cyskalyr::normalizeOr(model.position(kLFinger) - model.position(kLClavicle), kNormalizeFallback, kLengthEpsilon), d) > 0.9999f);
 }
 
 void testFullBody(const Skeleton& skel) {
@@ -201,8 +201,8 @@ void testFullBody(const Skeleton& skel) {
     FbikEffector e[4];
     e[0] = {kLThigh, kLCalf, kLFoot, lFoot, 1.0f, 1.0f, false, {}};
     e[1] = {kRThigh, kRCalf, kRFoot, rFoot, 1.0f, 1.0f, false, {}};
-    e[2] = {kLUpperArm, kLForeArm, kLHand, model.position(kLUpperArm) + cyskalyr::Vec3{0.05f, -0.1f, 0.68f}, 1.0f, 1.0f, false, {}};
-    e[3] = {kRUpperArm, kRForeArm, kRHand, model.position(kRUpperArm) + cyskalyr::Vec3{-0.05f, -0.1f, 0.68f}, 1.0f, 1.0f, false, {}};
+    e[2] = {kLUpperArm, kLForeArm, kLHand, model.position(kLUpperArm) + cyktest::authoredPoint(0.05f, -0.1f, 0.68f), 1.0f, 1.0f, false, {}};
+    e[3] = {kRUpperArm, kRForeArm, kRHand, model.position(kRUpperArm) + cyktest::authoredPoint(-0.05f, -0.1f, 0.68f), 1.0f, 1.0f, false, {}};
     const float armReach = distance(model.position(kLUpperArm), model.position(kLForeArm)) +
                            distance(model.position(kLForeArm), model.position(kLHand));
     CYK_CHECK(length(e[2].target - model.position(kLUpperArm)) > armReach);
@@ -216,16 +216,16 @@ void testFullBody(const Skeleton& skel) {
     for (const FbikEffector& f : e) {
         worst = std::max(worst, distance(model.position(f.endBone), f.target));
     }
-    std::printf("  max effector error %.4f m after %u iterations, pelvis moved %.3f m\n", worst, r.iterations,
+    std::printf("  max effector error %.4f cm after %u iterations, pelvis moved %.3f cm\n", worst, r.iterations,
                 distance(model.position(kPelvis), pelvisBefore));
-    CYK_CHECK(worst < 0.01f);
-    CYK_CHECK(distance(model.position(kPelvis), pelvisBefore) > 0.02f);
+    CYK_CHECK(worst < 1.0f);  // cm
+    CYK_CHECK(distance(model.position(kPelvis), pelvisBefore) > 2.0f);
 }
 
 // --- Terrain providers ------------------------------------------------------------
 struct PlaneProvider final : ITerrainRaycastProvider {
     cyskalyr::Vec3 point{};
-    cyskalyr::Vec3 normal{0, 1, 0};
+    cyskalyr::Vec3 normal{0, 0, 1};
     bool raycast(cyskalyr::Vec3 o, cyskalyr::Vec3 d, float maxDist, RaycastHit& hit) const override {
         const float den = dot(d, normal);
         if (cyskalyr::abs(den) < 1.0e-6f) {
@@ -242,22 +242,23 @@ struct PlaneProvider final : ITerrainRaycastProvider {
     }
 };
 
-/// Vertical raycasts on a staircase: steps of `rise` every `run` meters along +X (x >= 0).
+/// Vertical raycasts on a staircase: steps of `rise` every `run` cm toward the character's left
+/// (-Y, the authored +X), for -y >= 0.
 struct StairsProvider final : ITerrainRaycastProvider {
-    float rise = 0.18f;
-    float run = 0.30f;
-    float heightAt(float x) const { return x < 0.0f ? 0.0f : (cyskalyr::floor(x / run) + 1.0f) * rise; }
+    float rise = 18.0f;
+    float run = 30.0f;
+    float heightAt(float left) const { return left < 0.0f ? 0.0f : (cyskalyr::floor(left / run) + 1.0f) * rise; }
     bool raycast(cyskalyr::Vec3 o, cyskalyr::Vec3 d, float maxDist, RaycastHit& hit) const override {
-        if (d.y > -0.999f) {
+        if (d.z > -0.999f) {
             return false;
         }
-        const float h = heightAt(o.x);
-        const float t = o.y - h;
+        const float h = heightAt(-o.y);
+        const float t = o.z - h;
         if (t < 0.0f || t > maxDist) {
             return false;
         }
-        hit.position = {o.x, h, o.z};
-        hit.normal = {0, 1, 0};
+        hit.position = {o.x, o.y, h};
+        hit.normal = {0, 0, 1};
         hit.distance = t;
         return true;
     }
@@ -271,7 +272,7 @@ struct FootLockRig {
 
 void setupFootLock(const Skeleton& skel, FootLockRig& rig) {
     CYK_CHECK(rig.pose.create(skel) == Status::Ok && rig.model.create(skel) == Status::Ok);
-    const FootDesc feet[] = {{kLThigh, kLCalf, kLFoot, 0.05f}, {kRThigh, kRCalf, kRFoot, 0.05f}};
+    const FootDesc feet[] = {{kLThigh, kLCalf, kLFoot, 5.0f}, {kRThigh, kRCalf, kRFoot, 5.0f}};
     FootLockSettings s;
     CYK_CHECK(rig.lock.create(skel, feet, kPelvis, s) == Status::Ok);
     stancePose(skel, rig.pose);
@@ -284,15 +285,15 @@ void testFootLock(const Skeleton& skel) {
         FootLockRig rig;
         setupFootLock(skel, rig);
         StairsProvider stairs;
-        // Left foot (x = +0.1) above the first step, right foot (x = -0.1) on the ground.
+        // Left foot (10 cm to the left, -Y) above the first step, right foot on the ground.
         const cyskalyr::Transform world{};
         rig.lock.update(kDt, world, &stairs, rig.pose, rig.model);
         const cyskalyr::Vec3 l = rig.model.position(kLFoot);
         const cyskalyr::Vec3 r = rig.model.position(kRFoot);
-        std::printf("  left ankle y=%.4f (expect 0.23), right ankle y=%.4f (expect 0.05), pelvis offset %.4f\n", l.y, r.y,
+        std::printf("  left ankle z=%.3f (expect 23), right ankle z=%.3f (expect 5), pelvis offset %.3f cm\n", l.z, r.z,
                     rig.lock.pelvisOffset());
-        CYK_CHECK_NEAR(l.y, 0.23f, 0.003f);
-        CYK_CHECK_NEAR(r.y, 0.05f, 0.003f);
+        CYK_CHECK_NEAR(l.z, 23.0f, 0.3f);
+        CYK_CHECK_NEAR(r.z, 5.0f, 0.3f);
         CYK_CHECK(rig.lock.foot(0).grounded && rig.lock.foot(1).grounded);
         CYK_CHECK(rig.lock.pelvisOffset() <= 0.0f);
     }
@@ -311,11 +312,11 @@ void testFootLock(const Skeleton& skel) {
         bool stayed = true;
         cyktest::AllocationProbe probe;
         for (int i = 1; i <= 20; ++i) {
-            world.translation = {0.0f, 0.0f, 0.002f * static_cast<float>(i)};  // slow slide (0.12 m/s)
+            world.translation = cyktest::authoredPoint(0.0f, 0.0f, 0.002f * static_cast<float>(i));  // slow slide (12 cm/s)
             rig.pose.copyFrom(animated);
             localToModel(skel, rig.pose, rig.model);
             rig.lock.update(kDt, world, &ground, rig.pose, rig.model);
-            stayed &= distance(transformPoint(world, rig.model.position(kLFoot)), lockedL) < 0.002f;
+            stayed &= distance(transformPoint(world, rig.model.position(kLFoot)), lockedL) < 0.2f;
         }
         CYK_CHECK(stayed);
         CYK_CHECK(probe.count() == 0);
@@ -326,32 +327,32 @@ void testFootLock(const Skeleton& skel) {
         setupFootLock(skel, rig);
         PlaneProvider wall;
         wall.point = {0, 0, 0};
-        wall.normal = {1, 0, 0};
+        wall.normal = cyktest::authoredDirection(1, 0, 0);
         cyskalyr::Transform world;
-        world.rotation = cyskalyr::Quat::fromTo(cyskalyr::Vec3{0, 1, 0}, cyskalyr::Vec3{1, 0, 0});
-        world.translation = {0.0f, 2.0f, 0.0f};
+        world.rotation = cyskalyr::Quat::fromTo(cyskalyr::Vec3::up(), wall.normal);
+        world.translation = cyktest::authoredPoint(0.0f, 2.0f, 0.0f);
         rig.lock.update(kDt, world, &wall, rig.pose, rig.model);
         const cyskalyr::Vec3 l = transformPoint(world, rig.model.position(kLFoot));
         const cyskalyr::Vec3 r = transformPoint(world, rig.model.position(kRFoot));
-        std::printf("  wall: ankle x = %.4f / %.4f (expect 0.05)\n", l.x, r.x);
-        CYK_CHECK_NEAR(l.x, 0.05f, 0.003f);
-        CYK_CHECK_NEAR(r.x, 0.05f, 0.003f);
+        std::printf("  wall: ankle height above the wall = %.3f / %.3f cm (expect 5)\n", dot(l, wall.normal), dot(r, wall.normal));
+        CYK_CHECK_NEAR(dot(l, wall.normal), 5.0f, 0.3f);
+        CYK_CHECK_NEAR(dot(r, wall.normal), 5.0f, 0.3f);
     }
     {
         FootLockRig rig;
         setupFootLock(skel, rig);
         PlaneProvider ceiling;
-        ceiling.point = {0, 3.0f, 0};
-        ceiling.normal = {0, -1, 0};
+        ceiling.point = cyktest::authoredPoint(0, 3.0f, 0);
+        ceiling.normal = cyktest::authoredDirection(0, -1, 0);
         cyskalyr::Transform world;
-        world.rotation = cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, kPi);
-        world.translation = {0.0f, 3.0f, 0.0f};
+        world.rotation = cyktest::authoredRotation(cyskalyr::Vec3{0, 0, 1}, kPi);
+        world.translation = cyktest::authoredPoint(0.0f, 3.0f, 0.0f);
         rig.lock.update(kDt, world, &ceiling, rig.pose, rig.model);
         const cyskalyr::Vec3 l = transformPoint(world, rig.model.position(kLFoot));
-        std::printf("  ceiling: ankle y = %.4f (expect 2.95)\n", l.y);
-        CYK_CHECK_NEAR(l.y, 2.95f, 0.003f);
+        std::printf("  ceiling: ankle z = %.3f cm (expect 295)\n", l.z);
+        CYK_CHECK_NEAR(l.z, 295.0f, 0.3f);
         // Sole orientation: foot up axis follows the ceiling normal.
-        const cyskalyr::Vec3 footUp = rotate(world.rotation * modelRotation(rig.model, kLFoot), cyskalyr::Vec3{0, 1, 0});
+        const cyskalyr::Vec3 footUp = rotate(world.rotation * modelRotation(rig.model, kLFoot), cyktest::authoredDirection(0, 1, 0));
         CYK_CHECK(dot(footUp, ceiling.normal) > 0.9f);
     }
     CYK_SECTION("foot lock: 20 deg slope, sole aligned to the normal");
@@ -360,15 +361,15 @@ void testFootLock(const Skeleton& skel) {
         setupFootLock(skel, rig);
         const cyskalyr::Quat bindFootRot = modelRotation(rig.model, kLFoot);
         PlaneProvider slope;
-        slope.normal = cyskalyr::normalizeOr(cyskalyr::Vec3{0.0f, cyskalyr::cos(0.35f), cyskalyr::sin(0.35f)}, kNormalizeFallback, kEpsilon);
+        slope.normal = cyktest::authoredDirection(0.0f, cyskalyr::cos(0.35f), cyskalyr::sin(0.35f));
         rig.lock.update(kDt, cyskalyr::Transform{}, &slope, rig.pose, rig.model);
-        const cyskalyr::Vec3 footUpBefore = rotate(bindFootRot, cyskalyr::Vec3{0, 1, 0});
-        const cyskalyr::Vec3 footUp = rotate(modelRotation(rig.model, kLFoot), cyskalyr::Vec3{0, 1, 0});
+        const cyskalyr::Vec3 footUpBefore = rotate(bindFootRot, cyktest::authoredDirection(0, 1, 0));
+        const cyskalyr::Vec3 footUp = rotate(modelRotation(rig.model, kLFoot), cyktest::authoredDirection(0, 1, 0));
         const float tilt = cyskalyr::acos(cyskalyr::clamp(dot(footUp, footUpBefore), -1.0f, 1.0f));
         CYK_CHECK_NEAR(tilt, 0.35f, 0.02f);
         const cyskalyr::Vec3 l = rig.model.position(kLFoot);
         const float planeDist = dot(l - slope.point, slope.normal);
-        CYK_CHECK_NEAR(planeDist, 0.05f, 0.004f);
+        CYK_CHECK_NEAR(planeDist, 5.0f, 0.4f);
     }
 }
 
@@ -376,11 +377,11 @@ void testSecondaryMotion() {
     CYK_SECTION("secondary motion: tail lags then settles, deterministic, zero alloc");
     std::vector<BoneDesc> d(6);
     d[0] = {"root", -1, {}, 7};
-    d[1] = {"spine", 0, {{0, 1.0f, 0}, cyskalyr::Quat::identity(), {1, 1, 1}}, 7};
-    d[2] = {"tail1", 1, {{0, 0, -0.2f}, cyskalyr::Quat::identity(), {1, 1, 1}}, 7};
-    d[3] = {"tail2", 2, {{0, 0, -0.2f}, cyskalyr::Quat::identity(), {1, 1, 1}}, 7};
-    d[4] = {"tail3", 3, {{0, 0, -0.2f}, cyskalyr::Quat::identity(), {1, 1, 1}}, 7};
-    d[5] = {"tail4", 4, {{0, 0, -0.2f}, cyskalyr::Quat::identity(), {1, 1, 1}}, 7};
+    d[1] = {"spine", 0, {cyktest::authoredPoint(0, 1.0f, 0), cyskalyr::Quat::identity(), {1, 1, 1}}, 7};
+    d[2] = {"tail1", 1, {cyktest::authoredPoint(0, 0, -0.2f), cyskalyr::Quat::identity(), {1, 1, 1}}, 7};
+    d[3] = {"tail2", 2, {cyktest::authoredPoint(0, 0, -0.2f), cyskalyr::Quat::identity(), {1, 1, 1}}, 7};
+    d[4] = {"tail3", 3, {cyktest::authoredPoint(0, 0, -0.2f), cyskalyr::Quat::identity(), {1, 1, 1}}, 7};
+    d[5] = {"tail4", 4, {cyktest::authoredPoint(0, 0, -0.2f), cyskalyr::Quat::identity(), {1, 1, 1}}, 7};
     Skeleton skel;
     CYK_CHECK(Skeleton::build(d, skel) == Status::Ok);
     auto run = [&](std::vector<float>& out, float& maxLag, float& finalDev) {
@@ -396,7 +397,7 @@ void testSecondaryMotion() {
         cyktest::AllocationProbe probe;
         for (int i = 0; i < 300; ++i) {
             if (i < 30) {
-                world.translation.x += 3.0f * kDt;
+                world.translation = world.translation + cyktest::authoredPoint(3.0f * kDt, 0.0f, 0.0f);
             }
             pose.setBind(skel);
             localToModel(skel, pose, model);
@@ -437,7 +438,7 @@ void testFacial(const Skeleton& skel) {
     FacialRigDesc desc;
     const cysokl::u32 jaw = 17, blinkL = 0, mouthClose = 18;
     desc.correctives = {{jaw, blinkL, mouthClose, 0.5f}};
-    desc.boneDrivers = {{jaw, kHead, {1, 0, 0}, 0.35f}};
+    desc.boneDrivers = {{jaw, kHead, {0, 1, 0}, 0.35f}};
     FacialRig rig;
     CYK_CHECK(rig.create(desc, targets) == Status::Ok);
     CYK_CHECK(rig.channelCount() == kArkitBlendshapeCount);
@@ -487,12 +488,12 @@ std::vector<BoneDesc> giantDescs() {
     for (const cysokl::u32 b : {kLForeArm, kLHand, kRForeArm, kRHand}) {
         d[b].bindLocal.translation = d[b].bindLocal.translation * 1.15f;
     }
-    d[kLUpperArm].bindLocal.rotation = cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, -0.6f);
-    d[kRUpperArm].bindLocal.rotation = cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, 0.6f);
-    d[kLThigh].bindLocal.rotation = cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, 0.1f);
-    d[kRThigh].bindLocal.rotation = cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, -0.1f);
-    d[kLCalf].bindLocal.rotation = cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, -0.1f);
-    d[kRCalf].bindLocal.rotation = cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, 0.1f);
+    d[kLUpperArm].bindLocal.rotation = cyktest::authoredRotation(cyskalyr::Vec3{0, 0, 1}, -0.6f);
+    d[kRUpperArm].bindLocal.rotation = cyktest::authoredRotation(cyskalyr::Vec3{0, 0, 1}, 0.6f);
+    d[kLThigh].bindLocal.rotation = cyktest::authoredRotation(cyskalyr::Vec3{0, 0, 1}, 0.1f);
+    d[kRThigh].bindLocal.rotation = cyktest::authoredRotation(cyskalyr::Vec3{0, 0, 1}, -0.1f);
+    d[kLCalf].bindLocal.rotation = cyktest::authoredRotation(cyskalyr::Vec3{0, 0, 1}, -0.1f);
+    d[kRCalf].bindLocal.rotation = cyktest::authoredRotation(cyskalyr::Vec3{0, 0, 1}, 0.1f);
     return d;
 }
 
@@ -530,20 +531,20 @@ void testRetargeting(const Skeleton& human) {
         worstFoot = std::max(worstFoot, distance(gm.position(kLFoot), sm.position(kLFoot) * k));
         worstFoot = std::max(worstFoot, distance(gm.position(kRFoot), sm.position(kRFoot) * k));
         for (const auto& db : dirBones) {
-            const cyskalyr::Vec3 a = cyskalyr::normalizeOr(sm.position(db[1]) - sm.position(db[0]), kNormalizeFallback, kEpsilon);
-            const cyskalyr::Vec3 b = cyskalyr::normalizeOr(gm.position(db[1]) - gm.position(db[0]), kNormalizeFallback, kEpsilon);
+            const cyskalyr::Vec3 a = cyskalyr::normalizeOr(sm.position(db[1]) - sm.position(db[0]), kNormalizeFallback, kLengthEpsilon);
+            const cyskalyr::Vec3 b = cyskalyr::normalizeOr(gm.position(db[1]) - gm.position(db[0]), kNormalizeFallback, kLengthEpsilon);
             worstDir = std::max(worstDir, cyskalyr::acos(cyskalyr::clamp(dot(a, b), -1.0f, 1.0f)));
         }
     }
-    std::printf("  hips err %.2g m, feet err %.2g m (IK corrected), limb direction err %.3g rad\n", worstHips,
+    std::printf("  hips err %.2g cm, feet err %.2g cm (IK corrected), limb direction err %.3g rad\n", worstHips,
                 worstFoot, worstDir);
-    CYK_CHECK(worstHips < 1.0e-4f);
-    CYK_CHECK(worstFoot < 1.0e-3f);
+    CYK_CHECK(worstHips < 1.0e-2f);  // cm
+    CYK_CHECK(worstFoot < 0.1f);
     CYK_CHECK(worstDir < 2.0e-3f);
     // Root motion scaled.
     sampler.sample(walk, 0.5f, src, false);
     rt.retarget(src, dst);
-    CYK_CHECK_NEAR(dst.translation(kRoot).z, src.translation(kRoot).z * rt.translationScale(), 1e-4f);
+    CYK_CHECK_NEAR(dst.translation(kRoot).x, src.translation(kRoot).x * rt.translationScale(), 1e-2f);
     cyktest::AllocationProbe probe;
     for (int i = 0; i < 200; ++i) {
         rt.retarget(src, dst);

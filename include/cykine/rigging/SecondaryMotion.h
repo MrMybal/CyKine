@@ -29,7 +29,7 @@ public:
     /// Snaps the particles to the animated pose (teleports, first frame).
     void reset(const ModelPose& model, const cyskalyr::Transform& characterWorld);
     void update(float dt, const cyskalyr::Transform& characterWorld, LocalPose& local, ModelPose& model,
-                cyskalyr::Vec3 gravity = {0.0f, -9.81f, 0.0f}, cyskalyr::Vec3 wind = {});
+                cyskalyr::Vec3 gravity = {0.0f, 0.0f, -981.0f}, cyskalyr::Vec3 wind = {});
 
     /// Max angle between simulated and animated directions after the last update.
     float lastMaxDeviation() const { return lastDeviation_; }

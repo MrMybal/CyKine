@@ -61,13 +61,17 @@ Status MotionDatabase::assign(float sampleRate, const float trajectoryTimes[3], 
         const double var = sq[d] / n - m * m;
         stdv[d] = static_cast<float>(cyskalyr::sqrt(var > 0.0 ? var : 0.0));
     }
-    for (const MotionFeatureGroupRange& g : kMotionFeatureGroups) {
+    for (cysokl::u32 group = 0; group < kMotionFeatureGroupCount; ++group) {
+        const MotionFeatureGroupRange& g = kMotionFeatureGroups[group];
         float s = 0.0f;
         for (cysokl::u32 d = g.begin; d < g.begin + g.count; ++d) {
             s += stdv[d];
         }
         s /= static_cast<float>(g.count);
-        s = s > 1.0e-4f ? s : 1.0f;
+        // Floor of the spread of a group: lengths and speeds in cm (groups 0 to 3), unit
+        // directions (group 4). One floor for both would standardise centimetre noise.
+        const float floor = group + 1 == kMotionFeatureGroupCount ? 1.0e-4f : 1.0e-2f;
+        s = s > floor ? s : 1.0f;
         for (cysokl::u32 d = g.begin; d < g.begin + g.count; ++d) {
             scale[d] = s;
         }

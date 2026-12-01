@@ -29,7 +29,7 @@ struct TwoBoneIkSettings {
     float weight = 1.0f;
     bool usePole = false;
     cyskalyr::Vec3 pole{};                 // model-space point the middle joint should face
-    float softness = 0.0f;       // soft IK distance (meters) near full extension
+    float softness = 0.0f;       // soft IK distance (cm) near full extension
     float minMidAngle = 0.02f;   // interior angle limits at the middle joint (radians)
     float maxMidAngle = kPi - 0.002f;
     bool alignEnd = false;
@@ -48,7 +48,7 @@ IkResult solveTwoBoneIk(const Skeleton& skeleton, LocalPose& local, ModelPose& m
 // --- Aim / Look-At -----------------------------------------------------------------
 struct AimIkSettings {
     cyskalyr::Vec3 target{};
-    cyskalyr::Vec3 forwardAxis{0, 0, 1};  // aiming axis in the tip bone's local frame
+    cyskalyr::Vec3 forwardAxis{1, 0, 0};  // aiming axis in the tip bone's local frame
     cyskalyr::Vec3 eyeOffset{};           // aim origin offset in the tip bone's local frame
     float weight = 1.0f;
     float maxAngle = kPi;       // cone limit around the animated aim direction
@@ -65,7 +65,7 @@ struct FabrikSettings {
     cyskalyr::Vec3 target{};
     float weight = 1.0f;
     cysokl::u32 maxIterations = 32;
-    float tolerance = 1.0e-4f;
+    float tolerance = 1.0e-2f;  // cm
     /// Optional cone limit per joint (radians between consecutive segments); size = chain.size().
     std::span<const float> coneLimits{};
 };
@@ -92,7 +92,7 @@ struct FullBodyIkSettings {
     float bodyStiffness = 0.2f;  // 0 = pelvis follows pulls freely, 1 = pelvis fixed
     float chestWeight = 0.5f;
     cysokl::u32 iterations = 16;
-    float tolerance = 1.0e-3f;
+    float tolerance = 0.1f;     // cm
 };
 
 IkResult solveFullBodyIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model,

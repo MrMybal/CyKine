@@ -105,12 +105,12 @@ void features(FeatureContext& ctx, const Skeleton& skeleton, const AnimClip& cli
     for (cysokl::u32 i = 0; i < kMotionTrajectoryPoints; ++i) {
         traj[i] = rootDelta(ctx.sampler, clip, time, s.trajectoryTimes[i]);
         out[k++] = traj[i].translation.x;
-        out[k++] = traj[i].translation.z;
+        out[k++] = traj[i].translation.y;
     }
     for (cysokl::u32 i = 0; i < kMotionTrajectoryPoints; ++i) {
-        const cyskalyr::Vec3 dir = rotate(traj[i].rotation, cyskalyr::Vec3{0, 0, 1});
+        const cyskalyr::Vec3 dir = rotate(traj[i].rotation, cyskalyr::Vec3::forward());
         out[k++] = dir.x;
-        out[k++] = dir.z;
+        out[k++] = dir.y;
     }
 }
 

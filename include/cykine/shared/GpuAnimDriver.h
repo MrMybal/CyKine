@@ -74,7 +74,7 @@ struct CYK_ALIGN16 GpuVatAtlasDesc {
     uint32_t clipCount;
     uint32_t clipTableByteOffset;  // GpuAtlasClip[clipCount]
     uint32_t frameDataByteOffset;  // records: ((frameOffset + frame) * vertexCount + vertex) * 8
-    float positionScale;           // delta dequantization scale (meters)
+    float positionScale;           // delta dequantization scale (cm)
     uint32_t encoding;             // kVatEncoding*
     uint32_t totalFrames;
     uint32_t reserved;

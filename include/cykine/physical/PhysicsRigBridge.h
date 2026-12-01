@@ -31,9 +31,9 @@ enum class PhysicsBodyMode : cysokl::u8 {
 struct JointDriveTarget {
     cyskalyr::Quat targetLocalRotation{};  // parent-relative target (the animated / IK pose)
     cyskalyr::Vec3 targetAngularVelocity{};
-    float stiffness = 0.0f;      // N.m / rad
-    float damping = 0.0f;        // N.m.s / rad
-    float maxTorque = 0.0f;      // N.m
+    float stiffness = 0.0f;      // kg.cm^2 / s^2 / rad (1 N.m / rad = 1e4)
+    float damping = 0.0f;        // kg.cm^2 / s / rad
+    float maxTorque = 0.0f;      // kg.cm^2 / s^2 (1 N.m = 1e4)
     float physicsWeight = 1.0f;  // 0 = kinematic, 1 = fully simulated
 };
 
@@ -62,7 +62,7 @@ public:
 /// Reference PD controller (for bridges applying torques manually):
 /// tau = k * log(target * current^-1) - d * (omega - omegaTarget), clamped to maxTorque.
 inline cyskalyr::Vec3 computePdTorque(cyskalyr::Quat current, cyskalyr::Vec3 angularVelocity, const JointDriveTarget& drive) {
-    const cyskalyr::Quat err = cyskalyr::normalizeOr(drive.targetLocalRotation * conjugate(alignHemisphere(current, drive.targetLocalRotation)), cyskalyr::Quat::identity(), kEpsilon);
+    const cyskalyr::Quat err = cyskalyr::normalizeOr(drive.targetLocalRotation * conjugate(alignHemisphere(current, drive.targetLocalRotation)), cyskalyr::Quat::identity(), kUnitEpsilon);
     const cyskalyr::Vec3 tau = cyskalyr::rotationVector(err) * drive.stiffness - (angularVelocity - drive.targetAngularVelocity) * drive.damping;
     const float m = length(tau);
     return (drive.maxTorque > 0.0f && m > drive.maxTorque) ? tau * (drive.maxTorque / m) : tau;

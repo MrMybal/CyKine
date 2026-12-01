@@ -16,6 +16,11 @@ lui, **CySokl 0.2**), retrouvée par `find_dependency` ; le consommateur ajoute 
 `CMAKE_PREFIX_PATH`, dans la même variante (statique ou partagée) pour tout le processus. En plus :
 Threads sous POSIX, `Cyphys` si le pont est construit.
 
+Repère et unités : ceux de Cyngine, +X avant, +Y droite, +Z haut (main gauche), 1 unité = 1 cm,
+radians, secondes ; couples, raideurs et amortissements angulaires en kg·cm² (1 N·m = 1e4). Les
+assets glTF sont convertis à l'import par `cyskalyr::kGltfFrame` ; `GltfImportSettings::unitScale`
+est le nombre de mètres par unité du fichier.
+
 Palier SIMD : celui de Cyngine, `cysokl::activeCpuBackend()`, commun à CySokl, CySkalyr et CyKine.
 On le borne avec `CYSOKL_MAX_CPU_BACKEND` ou `cykine::setSimdLevel()` ; la variable `CYKINE_SIMD`
 n'existe plus. `cykine::libraryFloatEnvironmentIsStrict()` vaut faux si CyKine a été compilé avec

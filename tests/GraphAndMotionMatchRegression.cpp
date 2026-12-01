@@ -342,7 +342,7 @@ void testStateMachineGraph(const Skeleton& skel, const ClipSet& set) {
                 }
             }
             if (forward != nullptr) {
-                *forward += g.rootMotionDelta().translation.z;
+                *forward += g.rootMotionDelta().translation.x;  // +X forward, cm
             }
             if (valid != nullptr) {
                 *valid = *valid && poseValid(pose);
@@ -361,9 +361,9 @@ void testStateMachineGraph(const Skeleton& skel, const ClipSet& set) {
     cysokl::u32 steps = 0;
     float forward = 0.0f;
     run(2.0f, &steps, &forward, &valid);
-    std::printf("  locomotion 2 s @1.4 m/s: footsteps=%u forward=%.3f m\n", steps, forward);
+    std::printf("  locomotion 2 s @1.4 m/s: footsteps=%u forward=%.1f cm\n", steps, forward);
     CYK_CHECK(steps >= 3 && steps <= 5);
-    CYK_CHECK_NEAR(forward, 2.8f, 0.1f);
+    CYK_CHECK_NEAR(forward, 280.0f, 10.0f);
     g.fireTrigger(rig.jump);
     run(kDt, nullptr, nullptr, &valid);
     CYK_CHECK(g.currentState(0) == 2);
@@ -476,20 +476,22 @@ void testMotionMatching(const Skeleton& skel, const ClipSet& set) {
     }
     CYK_CHECK(same);
 
-    // Trajectory features: walk entries predict ~1.4 m forward at +1 s.
+    // Trajectory features: walk entries predict ~140 cm forward (+X, dimension 19) at +1 s.
     const cysokl::u32 we = db.clipFirstEntry(1) + 5;
-    const float rawZ = db.feature(we, 20) * db.scale()[20] + db.mean()[20];
-    CYK_CHECK_NEAR(rawZ, 1.4f, 0.05f);
+    const float rawForward = db.feature(we, 19) * db.scale()[19] + db.mean()[19];
+    CYK_CHECK_NEAR(rawForward, 140.0f, 5.0f);
 
     struct Case {
         cyskalyr::Vec2 velocity;
         cysokl::u32 expected;
         const char* name;
     };
-    const Case cases[] = {{{0, 1.4f}, 1, "walk forward"},
-                          {{0, 4.0f}, 4, "run forward"},
-                          {{1.4f, 0}, 2, "strafe +X"},
-                          {{-1.4f, 0}, 3, "strafe -X"},
+    // Desired velocities in character space (x forward, y right, cm/s). The strafe clips are
+    // authored along glTF's +X (the character's left), i.e. -Y here.
+    const Case cases[] = {{{140.0f, 0}, 1, "walk forward"},
+                          {{400.0f, 0}, 4, "run forward"},
+                          {{0, -140.0f}, 2, "strafe left"},
+                          {{0, 140.0f}, 3, "strafe right"},
                           {{0, 0}, 0, "idle"}};
     MotionMatchSettings mms;
     mms.useDatabaseWeights = false;
@@ -500,12 +502,12 @@ void testMotionMatching(const Skeleton& skel, const ClipSet& set) {
         MotionMatchingController ctl;
         CYK_CHECK(ctl.create(skel, db, locoClips, mms, 0) == Status::Ok);
         for (int i = 0; i < 180; ++i) {
-            ctl.update(kDt, c.velocity, cyskalyr::Vec2{0, 1});
+            ctl.update(kDt, c.velocity, cyskalyr::Vec2{1, 0});
             ctl.evaluate(pose);
         }
         const cysokl::u32 jumpsBefore = ctl.jumpCount();
         for (int i = 0; i < 120; ++i) {
-            ctl.update(kDt, c.velocity, cyskalyr::Vec2{0, 1});
+            ctl.update(kDt, c.velocity, cyskalyr::Vec2{1, 0});
             ctl.evaluate(pose);
         }
         std::printf("  %-13s -> clip %u (%s) jumps(last 2s)=%u\n", c.name, ctl.currentClip(),

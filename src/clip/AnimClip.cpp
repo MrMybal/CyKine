@@ -30,7 +30,7 @@ inline cyskalyr::Quat decodeRotation(const AnimClipData& d, const BoneTrackForma
     for (cysokl::u32 i = 0; i < 4; ++i) {
         comps[i] = (i == largest) ? l : c[j++];
     }
-    return cyskalyr::normalizeOr(cyskalyr::Quat{comps[0], comps[1], comps[2], comps[3]}, cyskalyr::Quat::identity(), kEpsilon);
+    return cyskalyr::normalizeOr(cyskalyr::Quat{comps[0], comps[1], comps[2], comps[3]}, cyskalyr::Quat::identity(), kUnitEpsilon);
 }
 
 inline cyskalyr::Vec3 decodeRanged(const AnimClipData& d, cysokl::u32 bitOffset, cysokl::u32 bits, const float* range, cysokl::u32 frame) {
@@ -52,7 +52,7 @@ cyskalyr::Transform RawAnimClip::sampleBone(const Skeleton& skeleton, cysokl::u3
     }
     const RawBoneTrack& tr = tracks[bone];
     if (!tr.rotations.empty()) {
-        t.rotation = cyskalyr::normalizeOr(tr.rotations[tr.rotations.size() == 1 ? 0 : frame], cyskalyr::Quat::identity(), kEpsilon);
+        t.rotation = cyskalyr::normalizeOr(tr.rotations[tr.rotations.size() == 1 ? 0 : frame], cyskalyr::Quat::identity(), kUnitEpsilon);
     }
     if (!tr.translations.empty()) {
         t.translation = tr.translations[tr.translations.size() == 1 ? 0 : frame];

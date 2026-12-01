@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+#include <cyskalyr/conventions/CoordinateSystems.h>
+
 #include "cykine/clip/AnimClip.h"
 #include "cykine/skeleton/Skeleton.h"
 
@@ -46,14 +48,30 @@ enum HumanBone : cysokl::u32 {
     kHumanBoneCount
 };
 
-/// Y-up, +Z forward humanoid of `height` meters (1.80 m reference proportions).
+/// The rig and its clips are authored like an imported asset: in glTF's frame (+Y up, +Z forward,
+/// right-handed, metres), then converted once by cyskalyr::kGltfFrame into the Cyngine frame
+/// (+X forward, +Y right, +Z up, left-handed, cm). Every value the tests read is in the Cyngine frame.
+inline cyskalyr::Vec3 fromAuthoredPoint(const cyskalyr::Vec3& p) { return cyskalyr::pointFromFrame(cyskalyr::kGltfFrame, p); }
+inline cyskalyr::Quat fromAuthoredRotation(const cyskalyr::Quat& q) { return cyskalyr::rotationFromFrame(cyskalyr::kGltfFrame, q); }
+inline cyskalyr::Vec3 fromAuthoredScale(const cyskalyr::Vec3& s) { return cyskalyr::scaleFromFrame(cyskalyr::kGltfFrame, s); }
+/// Shorthands for values written in the authored frame inside the tests: a point or an offset in
+/// metres, a unit direction (a polar vector), and a rotation about an authored axis.
+inline cyskalyr::Vec3 authoredPoint(float x, float y, float z) { return fromAuthoredPoint(cyskalyr::Vec3{x, y, z}); }
+inline cyskalyr::Vec3 authoredDirection(float x, float y, float z) {
+    return cyskalyr::directionFromFrame(cyskalyr::kGltfFrame, cyskalyr::Vec3{x, y, z});
+}
+inline cyskalyr::Quat authoredRotation(const cyskalyr::Vec3& axis, float angle) {
+    return fromAuthoredRotation(cyskalyr::Quat::fromAxisAngle(axis, angle));
+}
+
+/// Humanoid of `height` metres (1.80 m reference proportions), +Z up / +X forward once converted.
 inline std::vector<BoneDesc> humanoidDescs(float height = 1.80f) {
     const float s = height / 1.80f;
     auto bone = [&](const char* name, cysokl::i32 parent, cyskalyr::Vec3 t, cysokl::u8 lod = 7) {
         BoneDesc d;
         d.name = name;
         d.parent = parent;
-        d.bindLocal.translation = t * s;
+        d.bindLocal.translation = fromAuthoredPoint(t * s);
         d.maxLod = lod;
         return d;
     };
@@ -97,9 +115,9 @@ struct LocomotionParams {
     std::string name = "walk";
     float duration = 2.0f;       // one full cycle (two steps)
     float sampleRate = 30.0f;
-    cyskalyr::Vec3 velocity{0, 0, 1.4f};   // root velocity (m/s) in character space
+    cyskalyr::Vec3 velocity{0, 0, 1.4f};   // root velocity (m/s), authored frame (glTF: +Z forward)
     float stride = 0.5f;         // thigh swing amplitude (rad)
-    float bounce = 0.03f;        // pelvis vertical bob (m)
+    float bounce = 0.03f;        // pelvis vertical bob (m, authored)
     float armSwing = 0.3f;
     float turnRate = 0.0f;       // yaw rad/s (root)
     bool animateScale = false;
@@ -107,7 +125,23 @@ struct LocomotionParams {
     float jitter = 0.0f;         // deterministic pseudo-noise amplitude (rad)
 };
 
-/// Procedural locomotion cycle with root motion on the `root` bone.
+/// Converts every key of a clip authored in glTF's frame (see fromAuthoredPoint).
+inline RawAnimClip fromAuthoredClip(RawAnimClip c) {
+    for (RawBoneTrack& t : c.tracks) {
+        for (cyskalyr::Vec3& v : t.translations) {
+            v = fromAuthoredPoint(v);
+        }
+        for (cyskalyr::Quat& q : t.rotations) {
+            q = fromAuthoredRotation(q);
+        }
+        for (cyskalyr::Vec3& v : t.scales) {
+            v = fromAuthoredScale(v);
+        }
+    }
+    return c;
+}
+
+/// Procedural locomotion cycle with root motion on the `root` bone (authored, then converted).
 inline RawAnimClip makeLocomotionClip(const Skeleton& skeleton, const LocomotionParams& p) {
     RawAnimClip c;
     c.name = p.name;
@@ -185,7 +219,7 @@ inline RawAnimClip makeLocomotionClip(const Skeleton& skeleton, const Locomotion
     c.notifies.push_back({NotifyId("HitWindow"), p.duration * 0.4f, p.duration * 0.2f, 7u});
     c.syncMarkers.push_back({SyncMarkerId("LeftFootDown"), p.duration * 0.25f});
     c.syncMarkers.push_back({SyncMarkerId("RightFootDown"), p.duration * 0.75f});
-    return c;
+    return fromAuthoredClip(std::move(c));
 }
 
 /// Raw key-frame interpolation (reference for compressed sampling tests).
@@ -210,7 +244,7 @@ struct Rng {
     }
     float range(float a, float b) { return a + (b - a) * next01(); }
     cyskalyr::Quat quat() {
-        return cyskalyr::normalizeOr(cyskalyr::Quat{range(-1, 1), range(-1, 1), range(-1, 1), range(-1, 1)}, cyskalyr::Quat::identity(), kEpsilon);
+        return cyskalyr::normalizeOr(cyskalyr::Quat{range(-1, 1), range(-1, 1), range(-1, 1), range(-1, 1)}, cyskalyr::Quat::identity(), kUnitEpsilon);
     }
 };
 

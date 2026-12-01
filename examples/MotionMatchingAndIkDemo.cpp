@@ -21,19 +21,19 @@ using namespace cyktest;
 namespace {
 
 struct Stairs final : ITerrainRaycastProvider {
-    /// 6 steps of 17 cm (30 cm deep) starting at z = 2 m, then a landing.
-    static float heightAt(float z) {
-        return z < 2.0f ? 0.0f : std::min(cyskalyr::floor((z - 2.0f) / 0.3f) + 1.0f, 6.0f) * 0.17f;
+    /// 6 steps of 17 cm (30 cm deep) starting 200 cm ahead (+X), then a landing.
+    static float heightAt(float x) {
+        return x < 200.0f ? 0.0f : std::min(cyskalyr::floor((x - 200.0f) / 30.0f) + 1.0f, 6.0f) * 17.0f;
     }
     bool raycast(cyskalyr::Vec3 o, cyskalyr::Vec3 d, float maxDist, RaycastHit& hit) const override {
-        if (d.y > -0.99f) {
+        if (d.z > -0.99f) {
             return false;
         }
-        const float h = heightAt(o.z);
-        if (o.y - h < 0.0f || o.y - h > maxDist) {
+        const float h = heightAt(o.x);
+        if (o.z - h < 0.0f || o.z - h > maxDist) {
             return false;
         }
-        hit = {{o.x, h, o.z}, {0, 1, 0}, o.y - h};
+        hit = {{o.x, o.y, h}, {0, 0, 1}, o.z - h};
         return true;
     }
 };
@@ -85,7 +85,7 @@ int main() {
     MotionMatchingController mm;
     (void)mm.create(skel, db, ptrs, mms, 0);
 
-    const FootDesc feet[] = {{kLThigh, kLCalf, kLFoot, 0.05f}, {kRThigh, kRCalf, kRFoot, 0.05f}};
+    const FootDesc feet[] = {{kLThigh, kLCalf, kLFoot, 5.0f}, {kRThigh, kRCalf, kRFoot, 5.0f}};
     FootLock footLock;
     (void)footLock.create(skel, feet, kPelvis, FootLockSettings{});
     Stairs stairs;
@@ -99,18 +99,19 @@ int main() {
     const float dt = 1.0f / 60.0f;
     for (int frame = 0; frame < 600; ++frame) {
         const float t = static_cast<float>(frame) * dt;
+        // Desired velocity in character space (x forward, y right, cm/s).
         cyskalyr::Vec2 desired{0, 0};
-        if (t > 1.0f && t < 4.0f) desired = {0, 1.4f};
-        if (t >= 4.0f && t < 6.0f) desired = {0, 4.0f};
-        if (t >= 6.0f && t < 8.0f) desired = {1.4f, 0};
-        mm.update(dt, desired, {0, 1});
+        if (t > 1.0f && t < 4.0f) desired = {140.0f, 0};
+        if (t >= 4.0f && t < 6.0f) desired = {400.0f, 0};
+        if (t >= 6.0f && t < 8.0f) desired = {0, -140.0f};  // strafe left
+        mm.update(dt, desired, {1, 0});
         mm.evaluate(pose);
         // Integrate root motion in world space.
         const cyskalyr::Transform delta = mm.rootMotionDelta();
         world.translation += rotate(world.rotation, delta.translation);
-        world.rotation = cyskalyr::normalizeOr(world.rotation * delta.rotation, cyskalyr::Quat::identity(), kEpsilon);
+        world.rotation = cyskalyr::normalizeOr(world.rotation * delta.rotation, cyskalyr::Quat::identity(), kUnitEpsilon);
         // Minimal character controller: the root follows the ground under it.
-        world.translation.y = Stairs::heightAt(world.translation.z);
+        world.translation.z = Stairs::heightAt(world.translation.x);
         localToModel(skel, pose, model);
         footLock.update(dt, world, &stairs, pose, model);
         if (mm.currentClip() != lastClip) {
@@ -121,8 +122,8 @@ int main() {
         if (frame % 60 == 0) {
             const cyskalyr::Vec3 l = transformPoint(world, model.position(kLFoot));
             const cyskalyr::Vec3 r = transformPoint(world, model.position(kRFoot));
-            std::printf("t=%.2fs  root z=%.2f  ankles y=(%.3f, %.3f) locked=(%d, %d) pelvis offset %.3f\n", t,
-                        world.translation.z, l.y, r.y, footLock.foot(0).locked, footLock.foot(1).locked,
+            std::printf("t=%.2fs  root x=%.1f cm  ankles z=(%.2f, %.2f) cm locked=(%d, %d) pelvis offset %.2f cm\n", t,
+                        world.translation.x, l.z, r.z, footLock.foot(0).locked, footLock.foot(1).locked,
                         footLock.pelvisOffset());
         }
     }

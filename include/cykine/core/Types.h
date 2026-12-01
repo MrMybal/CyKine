@@ -23,10 +23,16 @@ namespace cykine {
 inline constexpr float kPi = 3.14159265358979323846f;
 inline constexpr float kTwoPi = 6.28318530717958647692f;
 inline constexpr float kHalfPi = 1.57079632679489661923f;
-inline constexpr float kEpsilon = 1.0e-6f;
+/// Tolerances, one per quantity (they change differently with the unit of length):
+/// a length below which a vector has no direction (also used for speeds),
+inline constexpr float kLengthEpsilon = 1.0e-4f;  // cm (1e-6 m)
+/// a duration below which a time step is treated as zero (seconds),
+inline constexpr float kDurationEpsilon = 1.0e-6f;
+/// and a dimensionless one: norms of unit vectors and quaternions, sums of weights.
+inline constexpr float kUnitEpsilon = 1.0e-6f;
 
-/// Fallback direction of a vector too short to normalize (the up axis of the current frame).
-inline constexpr cyskalyr::Vec3 kNormalizeFallback{0.0f, 1.0f, 0.0f};
+/// Fallback direction of a vector too short to normalize: up (+Z).
+inline constexpr cyskalyr::Vec3 kNormalizeFallback{0.0f, 0.0f, 1.0f};
 
 // ---------------------------------------------------------------------------
 // Quaternion helpers CySkalyr has no counterpart for.

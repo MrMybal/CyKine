@@ -40,22 +40,22 @@ float modelPoseError(const Skeleton& skel, const LocalPose& a, const std::vector
 }
 
 void testCompression(const Skeleton& skel, const RawAnimClip& raw, const char* label, AnimClip& outClip) {
-    CompressionSettings settings;  // 0.5 mm
+    CompressionSettings settings;  // 0.05 cm (0.5 mm)
     CompressionReport report;
     const Status s = compressClip(skel, raw, settings, outClip, &report);
     CYK_CHECK(s == Status::Ok);
     std::printf("  %-10s raw=%zu B compressed=%zu B ratio=%.2fx maxErr=%.4f mm iters=%u avgRotBits=%.1f "
                 "tracks(bind/const/anim)=%u/%u/%u\n",
-                label, report.rawBytes, report.compressedBytes, report.ratio, report.maxErrorMeters * 1000.0f,
+                label, report.rawBytes, report.compressedBytes, report.ratio, report.maxErrorMeters * 10.0f,
                 report.iterations, report.averageRotationBits, report.bindTracks, report.constantTracks,
                 report.animatedTracks);
-    CYK_CHECK(report.maxErrorMeters < 0.001f);
+    CYK_CHECK(report.maxErrorMeters < 0.1f);  // cm
     CYK_CHECK(report.ratio > 5.0f);
     CYK_CHECK(report.bindTracks > 0);
     CYK_CHECK(report.constantTracks > 0);
     // Independent verification at every key frame.
     const float keyErr = measureClipError(skel, raw, outClip, settings.virtualVertexDistance);
-    CYK_CHECK(keyErr < 0.001f);
+    CYK_CHECK(keyErr < 0.1f);
     // Between key frames (sampler interpolation vs raw interpolation).
     ClipSampler sampler;
     CYK_CHECK(sampler.create(skel) == Status::Ok);
@@ -71,8 +71,8 @@ void testCompression(const Skeleton& skel, const RawAnimClip& raw, const char* l
         }
         midErr = std::max(midErr, modelPoseError(skel, pose, ref, settings.virtualVertexDistance));
     }
-    std::printf("  %-10s mid-frame max error = %.4f mm\n", label, midErr * 1000.0f);
-    CYK_CHECK(midErr < 0.001f);
+    std::printf("  %-10s mid-frame max error = %.4f mm\n", label, midErr * 10.0f);
+    CYK_CHECK(midErr < 0.1f);
 }
 
 void testCurves(const Skeleton& skel, const RawAnimClip& raw, const AnimClip& clip) {
@@ -290,16 +290,18 @@ void testRootMotion(const Skeleton& skel, const AnimClip& clip, const cyktest::L
     ClipSampler sampler;
     CYK_CHECK(sampler.create(skel) == Status::Ok);
     const cyskalyr::Transform d = sampler.rootMotionDelta(clip, 0.2f, 0.7f, false);
-    CYK_CHECK_NEAR(d.translation.z, p.velocity.z * 0.5f, 2e-3f);
-    CYK_CHECK_NEAR(d.translation.y, 0.0f, 1e-6f);
+    // Forward root motion: the authored +Z velocity (m/s) is +X in cm/s once converted.
+    const cyskalyr::Vec3 velocity = cyktest::fromAuthoredPoint(p.velocity);
+    CYK_CHECK_NEAR(d.translation.x, velocity.x * 0.5f, 0.2f);
+    CYK_CHECK_NEAR(d.translation.z, 0.0f, 1e-4f);
     const cyskalyr::Transform w = sampler.rootMotionDelta(clip, 1.8f, 0.3f, true);
-    CYK_CHECK_NEAR(w.translation.z, p.velocity.z * 0.5f, 2e-3f);
+    CYK_CHECK_NEAR(w.translation.x, velocity.x * 0.5f, 0.2f);
     LocalPose pose;
     CYK_CHECK(pose.create(skel) == Status::Ok);
     sampler.sample(clip, 1.3f, pose, true);
-    CYK_CHECK_NEAR(pose.translation(cyktest::kRoot).z, 0.0f, 1e-4f);
+    CYK_CHECK_NEAR(pose.translation(cyktest::kRoot).x, 0.0f, 1e-2f);
     sampler.sample(clip, 1.3f, pose, false);
-    CYK_CHECK_NEAR(pose.translation(cyktest::kRoot).z, p.velocity.z * 1.3f, 2e-3f);
+    CYK_CHECK_NEAR(pose.translation(cyktest::kRoot).x, velocity.x * 1.3f, 0.2f);
 }
 
 void testZeroAllocation(const Skeleton& skel, const AnimClip& clip) {
@@ -364,7 +366,7 @@ int main() {
     runParams.turnRate = 0.5f;
     const RawAnimClip run = cyktest::makeLocomotionClip(skel, runParams);
 
-    CYK_SECTION("compression (tolerance 0.5 mm, ratio > 5x)");
+    CYK_SECTION("compression (tolerance 0.05 cm, ratio > 5x)");
     AnimClip walkClip, runClip;
     testCompression(skel, walk, "walk", walkClip);
     testCompression(skel, run, "run+scale", runClip);

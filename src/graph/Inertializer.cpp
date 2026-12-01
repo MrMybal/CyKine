@@ -34,7 +34,7 @@ void Inertializer::computeOffsets(const LocalPose& from, const LocalPose& to, cy
     const cyskalyr::Vec3 dt = from.translation(bone) - to.translation(bone);
     const cyskalyr::Quat qf = from.rotation(bone);
     const cyskalyr::Quat qt = to.rotation(bone);
-    const cyskalyr::Vec3 dr = cyskalyr::rotationVector(cyskalyr::normalizeOr(qf * conjugate(qt), cyskalyr::Quat::identity(), kEpsilon));
+    const cyskalyr::Vec3 dr = cyskalyr::rotationVector(cyskalyr::normalizeOr(qf * conjugate(qt), cyskalyr::Quat::identity(), kUnitEpsilon));
     out[0] = dt.x;
     out[1] = dt.y;
     out[2] = dt.z;
@@ -76,7 +76,7 @@ void Inertializer::start(const LocalPose& prevOutput, const LocalPose& prevPrevO
                          const LocalPose* targetPrev, float dt, float blendTime, InertialCurve curve) {
     // The offset origin is the current frame n: offset = extrapolated source(n) - target(n), so the
     // first output equals the source continued at its own velocity (C0 + C1 by construction).
-    const float invDt = dt > kEpsilon ? 1.0f / dt : 0.0f;
+    const float invDt = dt > kDurationEpsilon ? 1.0f / dt : 0.0f;
     for (cysokl::u32 b = 0; b < boneCount_; ++b) {
         const cyskalyr::Vec3 tPrev = prevOutput.translation(b);
         const cyskalyr::Vec3 tPrevPrev = prevPrevOutput.translation(b);
@@ -86,16 +86,16 @@ void Inertializer::start(const LocalPose& prevOutput, const LocalPose& prevPrevO
         const cyskalyr::Quat qTarget = alignHemisphere(target.rotation(b), qPrev);
         // Source extrapolation (one frame at constant velocity).
         const cyskalyr::Vec3 tExtrap = tPrev + (tPrev - tPrevPrev);
-        const cyskalyr::Quat qExtrap = cyskalyr::normalizeOr((qPrev * conjugate(qPrevPrev)) * qPrev, cyskalyr::Quat::identity(), kEpsilon);
+        const cyskalyr::Quat qExtrap = cyskalyr::normalizeOr((qPrev * conjugate(qPrevPrev)) * qPrev, cyskalyr::Quat::identity(), kUnitEpsilon);
         // Offsets at n and n-1 (target at n-1 when available, else target at n).
         const cyskalyr::Vec3 tTargetPrev = targetPrev != nullptr ? targetPrev->translation(b) : tTarget;
         const cyskalyr::Quat qTargetPrev = targetPrev != nullptr ? alignHemisphere(targetPrev->rotation(b), qTarget) : qTarget;
         const cyskalyr::Vec3 x0t = tExtrap - tTarget;
         const cyskalyr::Vec3 xPrevT = tPrev - tTargetPrev;
-        const cyskalyr::Quat offNow = cyskalyr::normalizeOr(qExtrap * conjugate(qTarget), cyskalyr::Quat::identity(), kEpsilon);
-        const cyskalyr::Quat offPrev = cyskalyr::normalizeOr(qPrev * conjugate(qTargetPrev), cyskalyr::Quat::identity(), kEpsilon);
+        const cyskalyr::Quat offNow = cyskalyr::normalizeOr(qExtrap * conjugate(qTarget), cyskalyr::Quat::identity(), kUnitEpsilon);
+        const cyskalyr::Quat offPrev = cyskalyr::normalizeOr(qPrev * conjugate(qTargetPrev), cyskalyr::Quat::identity(), kUnitEpsilon);
         const cyskalyr::Vec3 x0r = cyskalyr::rotationVector(offNow);
-        const cyskalyr::Vec3 v0r = cyskalyr::rotationVector(cyskalyr::normalizeOr(offNow * conjugate(offPrev), cyskalyr::Quat::identity(), kEpsilon)) * invDt;
+        const cyskalyr::Vec3 v0r = cyskalyr::rotationVector(cyskalyr::normalizeOr(offNow * conjugate(offPrev), cyskalyr::Quat::identity(), kUnitEpsilon)) * invDt;
         const cyskalyr::Vec3 v0t = (x0t - xPrevT) * invDt;
         const float x0[6] = {x0t.x, x0t.y, x0t.z, x0r.x, x0r.y, x0r.z};
         const float v0[6] = {v0t.x, v0t.y, v0t.z, v0r.x, v0r.y, v0r.z};
@@ -138,7 +138,7 @@ void Inertializer::apply(const LocalPose& target, float dt, LocalPose& out) {
         const cyskalyr::Vec3 xr{evalChannel(k + 3 * kCoeffs, t), evalChannel(k + 4 * kCoeffs, t), evalChannel(k + 5 * kCoeffs, t)};
         cyskalyr::Transform x = target.get(b);
         x.translation = x.translation + xt;
-        x.rotation = cyskalyr::normalizeOr(cyskalyr::fromRotationVector(xr) * x.rotation, cyskalyr::Quat::identity(), kEpsilon);
+        x.rotation = cyskalyr::normalizeOr(cyskalyr::fromRotationVector(xr) * x.rotation, cyskalyr::Quat::identity(), kUnitEpsilon);
         out.set(b, x);
     }
     elapsed_ += dt;

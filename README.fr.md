@@ -19,7 +19,7 @@ d'animation de foules GPU unifiée de **Cyngine** — C++20 + Slang standalone, 
   pilotés par le même `GpuAnimDriver` de 32 octets ; atlas BAT/VAT cuits depuis les mêmes clips ;
   promotion à la demande `GpuVat → GpuBat → FullPhysicalRig` avec une discontinuité < 1 mm.
 
-`CyKine::Core` repose sur la base commune de Cyngine : **CySkalyr 0.10** (mathématiques) et
+Repère : +X avant, +Y droite, +Z haut (main gauche), 1 unité = 1 cm. `CyKine::Core` repose sur la base commune de Cyngine : **CySkalyr 0.10** (mathématiques) et
 **CySokl 0.2** (types de base, détection du CPU), trouvés par `find_package(CySkalyr 0.10)`.
 Cibles optionnelles : `CyKine::Gltf`
 (cgltf vendorisé, MIT), `CyKine::CyphysBridge` (Cyphys::Runtime, OFF par défaut).

@@ -163,7 +163,7 @@ void blendPosesWeighted(std::span<const LocalPose* const> poses, std::span<const
     for (cysokl::usize i = 0; i < poses.size(); ++i) {
         total += weights[i];
     }
-    const float inv = total > kEpsilon ? 1.0f / total : 0.0f;
+    const float inv = total > kUnitEpsilon ? 1.0f / total : 0.0f;
     for (cysokl::usize i = 0; i < poses.size(); ++i) {
         k.accumulatePose(poses[i]->data(), poses[0]->data(), out.data(), out.stride(), weights[i] * inv);
     }
@@ -177,7 +177,7 @@ void makeAdditive(const LocalPose& pose, const LocalPose& reference, LocalPose& 
         const cyskalyr::Transform p = pose.get(i);
         const cyskalyr::Transform r = reference.get(i);
         cyskalyr::Transform d;
-        d.rotation = cyskalyr::normalizeOr(conjugate(r.rotation) * p.rotation, cyskalyr::Quat::identity(), kEpsilon);
+        d.rotation = cyskalyr::normalizeOr(conjugate(r.rotation) * p.rotation, cyskalyr::Quat::identity(), kUnitEpsilon);
         d.translation = p.translation - r.translation;
         d.scale = cyskalyr::Vec3{p.scale.x / r.scale.x, p.scale.y / r.scale.y, p.scale.z / r.scale.z};
         out.set(i, d);

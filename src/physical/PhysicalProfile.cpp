@@ -73,31 +73,37 @@ void PhysicalProfile::scaleAll(float stiffnessScale, float dampingScale) {
     }
 }
 
+namespace {
+/// The presets are written in SI (N.m / rad, N.m.s / rad, N.m) and stored in kg.cm^2 units:
+/// 1 N.m = 1 kg.m^2/s^2 = 1e4 kg.cm^2/s^2 (the same factor for the stiffness and the damping).
+constexpr float kNewtonMetre = 1.0e4f;
+}  // namespace
+
 PhysicalProfile PhysicalProfile::makeActive(const Skeleton& skeleton) {
     PhysicalProfile p;
-    (void)p.create(skeleton, BoneDrive{600.0f, 60.0f, 900.0f, 1.0f});
-    p.setRegionDrive(BodyRegion::Spine, {900.0f, 90.0f, 1200.0f, 1.0f});
-    p.setRegionDrive(BodyRegion::Chest, {800.0f, 80.0f, 1100.0f, 1.0f});
-    p.setRegionDrive(BodyRegion::Neck, {300.0f, 30.0f, 300.0f, 1.0f});
-    p.setRegionDrive(BodyRegion::Head, {200.0f, 20.0f, 200.0f, 1.0f});
-    p.setRegionDrive(BodyRegion::LeftHand, {80.0f, 8.0f, 80.0f, 1.0f});
-    p.setRegionDrive(BodyRegion::RightHand, {80.0f, 8.0f, 80.0f, 1.0f});
-    p.setRegionDrive(BodyRegion::LeftArm, {250.0f, 25.0f, 300.0f, 1.0f});
-    p.setRegionDrive(BodyRegion::RightArm, {250.0f, 25.0f, 300.0f, 1.0f});
-    p.setRegionDrive(BodyRegion::LeftLeg, {1200.0f, 120.0f, 1500.0f, 1.0f});
-    p.setRegionDrive(BodyRegion::RightLeg, {1200.0f, 120.0f, 1500.0f, 1.0f});
+    (void)p.create(skeleton, BoneDrive{600.0f * kNewtonMetre, 60.0f * kNewtonMetre, 900.0f * kNewtonMetre, 1.0f});
+    p.setRegionDrive(BodyRegion::Spine, {900.0f * kNewtonMetre, 90.0f * kNewtonMetre, 1200.0f * kNewtonMetre, 1.0f});
+    p.setRegionDrive(BodyRegion::Chest, {800.0f * kNewtonMetre, 80.0f * kNewtonMetre, 1100.0f * kNewtonMetre, 1.0f});
+    p.setRegionDrive(BodyRegion::Neck, {300.0f * kNewtonMetre, 30.0f * kNewtonMetre, 300.0f * kNewtonMetre, 1.0f});
+    p.setRegionDrive(BodyRegion::Head, {200.0f * kNewtonMetre, 20.0f * kNewtonMetre, 200.0f * kNewtonMetre, 1.0f});
+    p.setRegionDrive(BodyRegion::LeftHand, {80.0f * kNewtonMetre, 8.0f * kNewtonMetre, 80.0f * kNewtonMetre, 1.0f});
+    p.setRegionDrive(BodyRegion::RightHand, {80.0f * kNewtonMetre, 8.0f * kNewtonMetre, 80.0f * kNewtonMetre, 1.0f});
+    p.setRegionDrive(BodyRegion::LeftArm, {250.0f * kNewtonMetre, 25.0f * kNewtonMetre, 300.0f * kNewtonMetre, 1.0f});
+    p.setRegionDrive(BodyRegion::RightArm, {250.0f * kNewtonMetre, 25.0f * kNewtonMetre, 300.0f * kNewtonMetre, 1.0f});
+    p.setRegionDrive(BodyRegion::LeftLeg, {1200.0f * kNewtonMetre, 120.0f * kNewtonMetre, 1500.0f * kNewtonMetre, 1.0f});
+    p.setRegionDrive(BodyRegion::RightLeg, {1200.0f * kNewtonMetre, 120.0f * kNewtonMetre, 1500.0f * kNewtonMetre, 1.0f});
     return p;
 }
 
 PhysicalProfile PhysicalProfile::makeLimp(const Skeleton& skeleton) {
     PhysicalProfile p;
-    (void)p.create(skeleton, BoneDrive{0.0f, 4.0f, 0.0f, 1.0f});
+    (void)p.create(skeleton, BoneDrive{0.0f * kNewtonMetre, 4.0f * kNewtonMetre, 0.0f * kNewtonMetre, 1.0f});
     return p;
 }
 
 PhysicalProfile PhysicalProfile::makeAnimated(const Skeleton& skeleton) {
     PhysicalProfile p;
-    (void)p.create(skeleton, BoneDrive{2000.0f, 200.0f, 4000.0f, 0.0f});
+    (void)p.create(skeleton, BoneDrive{2000.0f * kNewtonMetre, 200.0f * kNewtonMetre, 4000.0f * kNewtonMetre, 0.0f});
     return p;
 }
 
@@ -130,7 +136,7 @@ void PhysicalProfile::buildDrives(const IPhysicsRigBridge& bridge, const LocalPo
                 q = target.rotation(static_cast<cysokl::u32>(a)) * q;
             }
         }
-        t.targetLocalRotation = cyskalyr::normalizeOr(q, cyskalyr::Quat::identity(), kEpsilon);
+        t.targetLocalRotation = cyskalyr::normalizeOr(q, cyskalyr::Quat::identity(), kUnitEpsilon);
         t.targetAngularVelocity = {};
         t.stiffness = d.stiffness * s;
         // Critical-damping-like scaling keeps the joint response stable when stiffness drops.

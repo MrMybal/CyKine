@@ -31,17 +31,17 @@ using namespace cyktest;
 namespace {
 
 constexpr float kDt = 1.0f / 60.0f;
-constexpr float kGravity = 9.81f;
+constexpr float kGravity = 981.0f;  // cm/s^2
 
 void stancePose(const Skeleton& skel, LocalPose& pose) {
     pose.setBind(skel);
     for (cysokl::u32 side = 0; side < 2; ++side) {
-        pose.setRotation(side == 0 ? kLThigh : kRThigh, cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{1, 0, 0}, -0.15f));
-        pose.setRotation(side == 0 ? kLCalf : kRCalf, cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{1, 0, 0}, 0.30f));
-        pose.setRotation(side == 0 ? kLFoot : kRFoot, cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{1, 0, 0}, -0.15f));
+        pose.setRotation(side == 0 ? kLThigh : kRThigh, cyktest::authoredRotation(cyskalyr::Vec3{1, 0, 0}, -0.15f));
+        pose.setRotation(side == 0 ? kLCalf : kRCalf, cyktest::authoredRotation(cyskalyr::Vec3{1, 0, 0}, 0.30f));
+        pose.setRotation(side == 0 ? kLFoot : kRFoot, cyktest::authoredRotation(cyskalyr::Vec3{1, 0, 0}, -0.15f));
     }
-    pose.setRotation(kLUpperArm, cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, -1.1f));
-    pose.setRotation(kRUpperArm, cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, 1.1f));
+    pose.setRotation(kLUpperArm, cyktest::authoredRotation(cyskalyr::Vec3{0, 0, 1}, -1.1f));
+    pose.setRotation(kRUpperArm, cyktest::authoredRotation(cyskalyr::Vec3{0, 0, 1}, 1.1f));
 }
 
 float boneMass(cysokl::u32 bone) {
@@ -97,7 +97,7 @@ public:
             float I = 0.0f;
             for (cysokl::u32 k = bone; k < skel.boneCount(); ++k) {
                 if (skel.isAncestorOrSelf(bone, k)) {
-                    I += boneMass(k) * (cyskalyr::lengthSquared(model_.position(k) - p) + 0.01f);
+                    I += boneMass(k) * (cyskalyr::lengthSquared(model_.position(k) - p) + 100.0f);  // kg.cm^2
                 }
             }
             inertia_[b] = I;
@@ -162,7 +162,7 @@ public:
         setKinematicTargets(t, 0.0f);
         applyKinematic();
     }
-    cyskalyr::Vec3 gravity() const override { return {0, -kGravity, 0}; }
+    cyskalyr::Vec3 gravity() const override { return {0, 0, -kGravity}; }
 
     // --- Simulation ---------------------------------------------------------
     void step(float dt) {
@@ -215,9 +215,9 @@ private:
             const cyskalyr::Quat q = pose_.rotation(bone);
             const float I = inertia_[b];
             const float k = motors_ ? d.stiffness : 0.0f;
-            const float c = motors_ ? d.damping : 2.0f;
+            const float c = motors_ ? d.damping : 2.0e4f;  // passive damping, kg.cm^2/s
             const cyskalyr::Quat target = alignHemisphere(d.targetLocalRotation, q);
-            const cyskalyr::Vec3 e = cyskalyr::rotationVector(cyskalyr::normalizeOr(target * conjugate(q), cyskalyr::Quat::identity(), kEpsilon));
+            const cyskalyr::Vec3 e = cyskalyr::rotationVector(cyskalyr::normalizeOr(target * conjugate(q), cyskalyr::Quat::identity(), kUnitEpsilon));
             // Stable (implicit) PD: w' = (w + h/I (k e)) / (1 + h c / I + h^2 k / I).
             cyskalyr::Vec3 w = (omega_[b] + (e * k + d.targetAngularVelocity * c) * (h / I)) / (1.0f + h * c / I + h * h * k / I);
             const cyskalyr::Vec3 tau = (w - omega_[b]) * (I / h);
@@ -225,7 +225,7 @@ private:
                 w = omega_[b] + tau * (d.maxTorque / length(tau)) * (h / I);
             }
             omega_[b] = w;
-            cyskalyr::Quat nq = cyskalyr::normalizeOr(cyskalyr::fromRotationVector(w * h) * q, cyskalyr::Quat::identity(), kEpsilon);
+            cyskalyr::Quat nq = cyskalyr::normalizeOr(cyskalyr::fromRotationVector(w * h) * q, cyskalyr::Quat::identity(), kUnitEpsilon);
             if (d.physicsWeight < 1.0f) {
                 nq = nlerp(nq, target, 1.0f - d.physicsWeight);
             }
@@ -244,7 +244,7 @@ private:
         }
         localToModel(*skel_, scratchPose_, scratchModel_);
         for (int f = 0; f < 2; ++f) {
-            if (pinned_[f] && motors_ && dynamic_[legs[f][2] - 1] != 0 && scratchModel_.position(legs[f][2]).y > 0.075f) {
+            if (pinned_[f] && motors_ && dynamic_[legs[f][2] - 1] != 0 && scratchModel_.position(legs[f][2]).z > 7.5f) {
                 pinned_[f] = false;
             }
         }
@@ -255,12 +255,12 @@ private:
             TwoBoneIkSettings ik;
             ik.target = pin_[f];
             ik.usePole = true;
-            ik.pole = model_.position(legs[f][1]) + cyskalyr::Vec3{0, 0, 0.5f};
+            ik.pole = model_.position(legs[f][1]) + cyskalyr::Vec3{50.0f, 0, 0};  // 50 cm forward
             const IkResult r = solveTwoBoneIk(*skel_, pose_, model_, legs[f][0], legs[f][1], legs[f][2], ik);
             for (const cysokl::u32 bone : legs[f]) {
                 omega_[bone - 1] = {};  // the contact constraint absorbs the leg joint velocities
             }
-            if (r.error > 0.03f) {
+            if (r.error > 3.0f) {
                 pinned_[f] = false;  // cannot hold the contact: let the foot go
             }
         }
@@ -287,11 +287,11 @@ private:
             for (int f = 0; f < 2; ++f) {
                 fp[f] = model_.position(feet[f]);
                 fr[f] = cyskalyr::decompose(model_[feet[f]]).transform.rotation;
-                const bool contact = fp[f].y < 0.07f;
+                const bool contact = fp[f].z < 7.0f;
                 if (contact && !pinned_[f]) {
                     pinned_[f] = true;
                     pin_[f] = fp[f];
-                } else if (!contact && fp[f].y > 0.09f) {
+                } else if (!contact && fp[f].z > 9.0f) {
                     pinned_[f] = false;
                 }
                 planted[f] = pinned_[f] ? 1 : 0;
@@ -300,17 +300,17 @@ private:
                 }
             }
             SupportPolygon poly;
-            buildSupportPolygon(fp, fr, planted, 0.24f, 0.10f, 0.06f, {0, 1, 0}, poly);
+            buildSupportPolygon(fp, fr, planted, 24.0f, 10.0f, 6.0f, cyskalyr::Vec3::up(), poly);
             const cyskalyr::Vec3 c = com();
-            const float hgt = std::max(c.y, 0.2f);
+            const float hgt = std::max(c.z, 20.0f);
             const float w0 = cyskalyr::sqrt(kGravity / hgt);
-            const cyskalyr::Vec3 ch{c.x, 0.05f, c.z};
-            const cyskalyr::Vec3 cp = ch + cyskalyr::Vec3{comVel_.x, 0, comVel_.z} / w0;
+            const cyskalyr::Vec3 ch{c.x, c.y, 5.0f};
+            const cyskalyr::Vec3 cp = ch + cyskalyr::Vec3{comVel_.x, comVel_.y, 0} / w0;
             const cyskalyr::Vec2 cop2 = poly.closestPoint(poly.project(cp));
             const cyskalyr::Vec3 cop = poly.count > 0 ? poly.unproject(cop2) : ch;
-            const cyskalyr::Vec3 acc = (ch - cyskalyr::Vec3{cop.x, 0.05f, cop.z}) * (w0 * w0);
-            comVel_ += cyskalyr::Vec3{acc.x, 0, acc.z} * h;
-            pelvis.translation += cyskalyr::Vec3{comVel_.x, 0, comVel_.z} * h;
+            const cyskalyr::Vec3 acc = (ch - cyskalyr::Vec3{cop.x, cop.y, 5.0f}) * (w0 * w0);
+            comVel_ += cyskalyr::Vec3{acc.x, acc.y, 0} * h;
+            pelvis.translation += cyskalyr::Vec3{comVel_.x, comVel_.y, 0} * h;
             pose_.set(kPelvis, pelvis);
             localToModel(*skel_, pose_, model_);
             // The pelvis height is carried by the planted legs in their commanded configuration.
@@ -323,27 +323,27 @@ private:
             int count = 0;
             for (int f = 0; f < 2; ++f) {
                 if (pinned_[f]) {
-                    desiredY += pin_[f].y + (pelvis.translation.y - scratchModel_.position(feet[f]).y);
+                    desiredY += pin_[f].z + (pelvis.translation.z - scratchModel_.position(feet[f]).z);
                     ++count;
                 }
             }
             if (count > 0 && motors_) {
-                const float dy = cyskalyr::clamp(desiredY / static_cast<float>(count) - pelvis.translation.y, -2.0f * h, 2.0f * h);
-                pelvis.translation.y += dy;
+                const float dy = cyskalyr::clamp(desiredY / static_cast<float>(count) - pelvis.translation.z, -200.0f * h, 200.0f * h);
+                pelvis.translation.z += dy;
                 pose_.set(kPelvis, pelvis);
                 localToModel(*skel_, pose_, model_);
             }
             pinFeet();
-            const float outside = length(ch - cyskalyr::Vec3{cop.x, 0.05f, cop.z});
-            if (outside > 0.3f || poly.count == 0) {
+            const float outside = length(ch - cyskalyr::Vec3{cop.x, cop.y, 5.0f});
+            if (outside > 30.0f || poly.count == 0) {
                 regime_ = Regime::Toppling;
-                pivot_ = {cop.x, 0.0f, cop.z};
-                cyskalyr::Vec3 dir = cyskalyr::normalizeOr(cyskalyr::Vec3{c.x - pivot_.x, 0, c.z - pivot_.z}, cyskalyr::normalizeOr(cyskalyr::Vec3{comVel_.x, 0, comVel_.z}, kNormalizeFallback, kEpsilon), kEpsilon);
-                axis_ = cyskalyr::normalizeOr(cross(cyskalyr::Vec3{0, 1, 0}, dir), kNormalizeFallback, kEpsilon);
+                pivot_ = {cop.x, cop.y, 0.0f};
+                cyskalyr::Vec3 dir = cyskalyr::normalizeOr(cyskalyr::Vec3{c.x - pivot_.x, c.y - pivot_.y, 0}, cyskalyr::normalizeOr(cyskalyr::Vec3{comVel_.x, comVel_.y, 0}, kNormalizeFallback, kLengthEpsilon), kLengthEpsilon);
+                axis_ = cyskalyr::normalizeOr(cross(cyskalyr::Vec3::up(), dir), kNormalizeFallback, kUnitEpsilon);
                 const cyskalyr::Vec3 r = c - pivot_;
                 lever_ = length(r);
-                theta_ = cyskalyr::asin(cyskalyr::clamp(length(cyskalyr::Vec3{r.x, 0, r.z}) / lever_, 0.0f, 1.0f));
-                thetaDot_ = length(cyskalyr::Vec3{comVel_.x, 0, comVel_.z}) / lever_;
+                theta_ = cyskalyr::asin(cyskalyr::clamp(length(cyskalyr::Vec3{r.x, r.y, 0}) / lever_, 0.0f, 1.0f));
+                thetaDot_ = length(cyskalyr::Vec3{comVel_.x, comVel_.y, 0}) / lever_;
                 pinned_[0] = pinned_[1] = false;
             }
         } else if (regime_ == Regime::Toppling) {
@@ -355,8 +355,8 @@ private:
                 restTimer_ = 0.0f;
             }
             theta_ += dTheta;
-            const cyskalyr::Quat r = cyskalyr::Quat::fromAxisAngle(cyskalyr::normalizeOr(axis_, kNormalizeFallback, kEpsilon), dTheta);
-            pelvis.rotation = cyskalyr::normalizeOr(r * pelvis.rotation, cyskalyr::Quat::identity(), kEpsilon);
+            const cyskalyr::Quat r = cyskalyr::Quat::fromAxisAngle(cyskalyr::normalizeOr(axis_, kNormalizeFallback, kUnitEpsilon), dTheta);
+            pelvis.rotation = cyskalyr::normalizeOr(r * pelvis.rotation, cyskalyr::Quat::identity(), kUnitEpsilon);
             pelvis.translation = pivot_ + rotate(r, pelvis.translation - pivot_);
             pose_.set(kPelvis, pelvis);
             localToModel(*skel_, pose_, model_);
@@ -404,21 +404,21 @@ RawAnimClip makeGetUpClip(const Skeleton& skel, bool faceDown) {
     c.frameCount = 37;
     c.loop = false;
     c.tracks.resize(skel.boneCount());
-    const cyskalyr::Quat lying = cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{1, 0, 0}, faceDown ? kHalfPi : -kHalfPi);
+    const cyskalyr::Quat lying = cyktest::authoredRotation(cyskalyr::Vec3{1, 0, 0}, faceDown ? kHalfPi : -kHalfPi);
     for (cysokl::u32 f = 0; f < c.frameCount; ++f) {
         const float t = static_cast<float>(f) / static_cast<float>(c.frameCount - 1);
         const float u = t * t * (3.0f - 2.0f * t);
         c.tracks[kPelvis].rotations.push_back(slerp(lying, cyskalyr::Quat::identity(), u));
-        c.tracks[kPelvis].translations.push_back({0.0f, cyskalyr::lerp(0.12f, 1.0f, u), 0.0f});
+        c.tracks[kPelvis].translations.push_back(cyktest::authoredPoint(0.0f, cyskalyr::lerp(0.12f, 1.0f, u), 0.0f));
         const float bend = 0.6f * cyskalyr::sin(kPi * t);
-        c.tracks[kLCalf].rotations.push_back(cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{1, 0, 0}, 0.30f + bend));
-        c.tracks[kRCalf].rotations.push_back(cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{1, 0, 0}, 0.30f + bend));
-        c.tracks[kLThigh].rotations.push_back(cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{1, 0, 0}, -0.15f - 0.5f * bend));
-        c.tracks[kRThigh].rotations.push_back(cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{1, 0, 0}, -0.15f - 0.5f * bend));
-        c.tracks[kLUpperArm].rotations.push_back(cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, -1.1f));
-        c.tracks[kRUpperArm].rotations.push_back(cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, 1.1f));
-        c.tracks[kLFoot].rotations.push_back(cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{1, 0, 0}, -0.15f));
-        c.tracks[kRFoot].rotations.push_back(cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{1, 0, 0}, -0.15f));
+        c.tracks[kLCalf].rotations.push_back(cyktest::authoredRotation(cyskalyr::Vec3{1, 0, 0}, 0.30f + bend));
+        c.tracks[kRCalf].rotations.push_back(cyktest::authoredRotation(cyskalyr::Vec3{1, 0, 0}, 0.30f + bend));
+        c.tracks[kLThigh].rotations.push_back(cyktest::authoredRotation(cyskalyr::Vec3{1, 0, 0}, -0.15f - 0.5f * bend));
+        c.tracks[kRThigh].rotations.push_back(cyktest::authoredRotation(cyskalyr::Vec3{1, 0, 0}, -0.15f - 0.5f * bend));
+        c.tracks[kLUpperArm].rotations.push_back(cyktest::authoredRotation(cyskalyr::Vec3{0, 0, 1}, -1.1f));
+        c.tracks[kRUpperArm].rotations.push_back(cyktest::authoredRotation(cyskalyr::Vec3{0, 0, 1}, 1.1f));
+        c.tracks[kLFoot].rotations.push_back(cyktest::authoredRotation(cyskalyr::Vec3{1, 0, 0}, -0.15f));
+        c.tracks[kRFoot].rotations.push_back(cyktest::authoredRotation(cyskalyr::Vec3{1, 0, 0}, -0.15f));
     }
     return c;
 }
@@ -429,8 +429,8 @@ PhysicalCharacterDesc characterDesc() {
     d.chest = kChest;
     d.neck = kNeck;
     d.head = kHead;
-    d.legs[0] = {kLThigh, kLCalf, kLFoot, 0.05f};
-    d.legs[1] = {kRThigh, kRCalf, kRFoot, 0.05f};
+    d.legs[0] = {kLThigh, kLCalf, kLFoot, 5.0f};
+    d.legs[1] = {kRThigh, kRCalf, kRFoot, 5.0f};
     d.leftArm[0] = kLUpperArm;
     d.leftArm[1] = kLForeArm;
     d.leftArm[2] = kLHand;
@@ -489,19 +489,19 @@ void testPdTracking() {
             worst = std::max(worst, s.rig.jointError(b));
         }
     }
-    std::printf("  max joint tracking error after 1 s: %.4f rad, balance=%u margin=%.3f m\n", worst,
+    std::printf("  max joint tracking error after 1 s: %.4f rad, balance=%u margin=%.1f cm\n", worst,
                 static_cast<unsigned>(s.ctl.balance().status().state), s.ctl.balance().status().margin);
     CYK_CHECK(worst < 0.05f);
     CYK_CHECK(s.ctl.balance().status().state == BalanceState::Balanced);
     // PD helper: clamped torque.
     JointDriveTarget d;
-    d.targetLocalRotation = cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 1, 0}, 1.0f);
+    d.targetLocalRotation = cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3::up(), 1.0f);
     d.stiffness = 1000.0f;
     d.damping = 10.0f;
     d.maxTorque = 50.0f;
     const cyskalyr::Vec3 tau = computePdTorque(cyskalyr::Quat::identity(), cyskalyr::Vec3{}, d);
     CYK_CHECK_NEAR(length(tau), 50.0f, 1e-3f);
-    CYK_CHECK(tau.y > 49.0f);
+    CYK_CHECK(tau.z > 49.0f);
 }
 
 float hitPeak(bool reflexEnabled, float* scaleChest, float* scaleNeck, float* scaleFoot, float* recovered) {
@@ -516,7 +516,7 @@ float hitPeak(bool reflexEnabled, float* scaleChest, float* scaleNeck, float* sc
         s.frame();
     }
     const cyskalyr::Vec3 chest = s.rig.world().position(kChest);
-    s.ctl.onHit(kChest, cyskalyr::Vec3{15.0f, 0.0f, 0.0f}, chest + cyskalyr::Vec3{0, 0.3f, 0});
+    s.ctl.onHit(kChest, cyktest::authoredPoint(15.0f, 0.0f, 0.0f), chest + cyktest::authoredPoint(0, 0.3f, 0));
     float peak = 0.0f;
     for (int i = 0; i < 150; ++i) {
         s.frame();
@@ -560,7 +560,7 @@ void testStumble() {
     }
     const cyskalyr::Vec3 lBefore = s.rig.world().position(kLFoot);
     const cyskalyr::Vec3 rBefore = s.rig.world().position(kRFoot);
-    s.ctl.onHit(kPelvis, cyskalyr::Vec3{40.0f, 0.0f, 0.0f}, s.rig.world().position(kPelvis));
+    s.ctl.onHit(kPelvis, cyktest::authoredPoint(40.0f, 0.0f, 0.0f), s.rig.world().position(kPelvis));  // toward the left (-Y)
     bool stumbled = false;
     bool fell = false;
     for (int i = 0; i < 180; ++i) {
@@ -578,7 +578,7 @@ void testStumble() {
     const BalanceStatus& st = s.ctl.balance().status();
     const float spreadBefore = distance(lBefore, rBefore);
     const float spreadAfter = distance(s.rig.world().position(kLFoot), s.rig.world().position(kRFoot));
-    std::printf("  steps=%u final margin=%.3f m com speed=%.3f m/s, feet spread %.3f -> %.3f m, regime=%d\n",
+    std::printf("  steps=%u final margin=%.1f cm com speed=%.2f cm/s, feet spread %.1f -> %.1f cm, regime=%d\n",
                 st.stepsTaken, st.margin, length(st.comVelocity), spreadBefore, spreadAfter,
                 static_cast<int>(s.rig.regime()));
     CYK_CHECK(stumbled);
@@ -586,9 +586,9 @@ void testStumble() {
     CYK_CHECK(st.stepsTaken >= 1);
     CYK_CHECK(st.state == BalanceState::Balanced);
     CYK_CHECK(st.margin >= 0.0f);
-    CYK_CHECK(length(st.comVelocity) < 0.1f);
+    CYK_CHECK(length(st.comVelocity) < 10.0f);  // cm/s
     CYK_CHECK(s.rig.regime() == MockRig::Regime::Standing);
-    CYK_CHECK(s.rig.world().position(kLFoot).x > lBefore.x + 0.05f);  // stepped toward the push
+    CYK_CHECK(s.rig.world().position(kLFoot).y < lBefore.y - 5.0f);  // stepped toward the push (-Y)
 }
 
 void testFallAndGetUp(bool forward) {
@@ -599,8 +599,8 @@ void testFallAndGetUp(bool forward) {
     for (int i = 0; i < 10; ++i) {
         s.frame();
     }
-    const cyskalyr::Vec3 dir{0, 0, forward ? 1.0f : -1.0f};
-    s.ctl.onHit(kChest, dir * 260.0f, s.rig.world().position(kChest));
+    const cyskalyr::Vec3 dir = cyskalyr::Vec3::forward() * (forward ? 1.0f : -1.0f);
+    s.ctl.onHit(kChest, dir * 26000.0f, s.rig.world().position(kChest));  // 260 kg.m/s
     bool catchFall = false, headProtect = false, handsAhead = false, wentLimp = false, started = false;
     float popMax = 0.0f, stepMax = 0.0f;
     std::vector<cyskalyr::Vec3> prev = s.displayedWorld();
@@ -619,7 +619,7 @@ void testFallAndGetUp(bool forward) {
             catchFall = true;
             headProtect |= r.headProtect && s.ctl.reflexes().stiffnessScale(kHead) > 1.5f;
             const cyskalyr::Vec3 sh = s.rig.world().position(kLUpperArm);
-            handsAhead |= dot(r.leftHandTarget - sh, dir) > 0.3f;
+            handsAhead |= dot(r.leftHandTarget - sh, dir) > 30.0f;
         }
         wentLimp |= s.ctl.transition().state() == RagdollState::FullRagdoll;
         const std::vector<cyskalyr::Vec3> cur = s.displayedWorld();
@@ -647,9 +647,9 @@ void testFallAndGetUp(bool forward) {
     }
     (void)probe;
     std::printf("  catchFall=%d headProtect=%d handsAhead=%d limp=%d getUp=%d side=%s pop=%.4f mm max 2nd difference "
-                "during get-up=%.4f m state=%s allocs(update)=%llu\n",
+                "during get-up=%.4f cm state=%s allocs(update)=%llu\n",
                 catchFall, headProtect, handsAhead, wentLimp, started,
-                side == GetUpSide::FaceDown ? "FaceDown" : "FaceUp", popMax * 1000.0f, stepMax,
+                side == GetUpSide::FaceDown ? "FaceDown" : "FaceUp", popMax * 10.0f, stepMax,
                 toString(s.ctl.transition().state()), static_cast<unsigned long long>(allocsInUpdate));
     if (forward) {
         CYK_CHECK(catchFall);
@@ -659,27 +659,27 @@ void testFallAndGetUp(bool forward) {
     CYK_CHECK(wentLimp);
     CYK_CHECK(started);
     CYK_CHECK(side == (forward ? GetUpSide::FaceDown : GetUpSide::FaceUp));
-    CYK_CHECK(popMax < 0.001f);
-    CYK_CHECK(stepMax < 0.04f);
+    CYK_CHECK(popMax < 0.1f);  // cm
+    CYK_CHECK(stepMax < 4.0f);
     CYK_CHECK(s.ctl.transition().state() == RagdollState::Animated);
     CYK_CHECK(allocsInUpdate == 0);
 }
 
 void testSupportPolygon() {
     CYK_SECTION("support polygon / capture point primitives");
-    const cyskalyr::Vec3 feet[2] = {{0.1f, 0.05f, 0.0f}, {-0.1f, 0.05f, 0.0f}};
+    const cyskalyr::Vec3 feet[2] = {cyktest::authoredPoint(0.1f, 0.05f, 0.0f), cyktest::authoredPoint(-0.1f, 0.05f, 0.0f)};
     const cyskalyr::Quat rots[2] = {cyskalyr::Quat::identity(), cyskalyr::Quat::identity()};
     const cysokl::u8 planted[2] = {1, 1};
     SupportPolygon poly;
-    buildSupportPolygon(feet, rots, planted, 0.24f, 0.10f, 0.06f, {0, 1, 0}, poly);
+    buildSupportPolygon(feet, rots, planted, 24.0f, 10.0f, 6.0f, cyskalyr::Vec3::up(), poly);
     CYK_CHECK(poly.count == 4);
-    CYK_CHECK(poly.signedDistance(poly.project({0, 0.05f, 0.06f})) > 0.0f);
-    CYK_CHECK_NEAR(poly.signedDistance(poly.project({0.35f, 0.05f, 0.06f})), -0.2f, 1e-4f);
-    // Arbitrary gravity (wall walking): up = +X.
-    const cyskalyr::Vec3 wallFeet[2] = {{0.05f, 0.0f, 0.1f}, {0.05f, 0.0f, -0.1f}};
-    buildSupportPolygon(wallFeet, rots, planted, 0.24f, 0.10f, 0.0f, {1, 0, 0}, poly);
+    CYK_CHECK(poly.signedDistance(poly.project(cyktest::authoredPoint(0, 0.05f, 0.06f))) > 0.0f);
+    CYK_CHECK_NEAR(poly.signedDistance(poly.project(cyktest::authoredPoint(0.35f, 0.05f, 0.06f))), -20.0f, 1e-2f);
+    // Arbitrary gravity (wall walking): up = the authored +X.
+    const cyskalyr::Vec3 wallFeet[2] = {cyktest::authoredPoint(0.05f, 0.0f, 0.1f), cyktest::authoredPoint(0.05f, 0.0f, -0.1f)};
+    buildSupportPolygon(wallFeet, rots, planted, 24.0f, 10.0f, 0.0f, cyktest::authoredDirection(1, 0, 0), poly);
     CYK_CHECK(poly.count >= 4);
-    CYK_CHECK(poly.signedDistance(poly.project({0.9f, 0.0f, 0.0f})) > 0.0f);
+    CYK_CHECK(poly.signedDistance(poly.project(cyktest::authoredPoint(0.9f, 0.0f, 0.0f))) > 0.0f);
 }
 
 }  // namespace

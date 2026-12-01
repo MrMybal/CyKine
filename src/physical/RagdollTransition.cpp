@@ -103,7 +103,7 @@ void RagdollTransition::bodiesToLocal(std::span<const PhysicsBodyState> bodies, 
 
 void RagdollTransition::beginGetUp(std::span<const PhysicsBodyState> bodies, const LocalPose& animated,
                                    cyskalyr::Transform& world) {
-    const cyskalyr::Vec3 up = cyskalyr::normalizeOr(rotate(world.rotation, cyskalyr::Vec3{0, 1, 0}), kNormalizeFallback, kEpsilon);
+    const cyskalyr::Vec3 up = cyskalyr::normalizeOr(rotate(world.rotation, cyskalyr::Vec3::up()), kNormalizeFallback, kUnitEpsilon);
     const PhysicsBodyState& pelvis = bodies[static_cast<cysokl::u32>(bodyOfBone_[settings_.pelvis])];
     const PhysicsBodyState& chest = bodies[static_cast<cysokl::u32>(bodyOfBone_[settings_.chest])];
     const PhysicsBodyState& head = bodies[static_cast<cysokl::u32>(bodyOfBone_[settings_.head])];
@@ -122,12 +122,12 @@ void RagdollTransition::beginGetUp(std::span<const PhysicsBodyState> bodies, con
     localToModel(*skeleton_, clipPose_, model_);
     const cyskalyr::Vec3 clipPelvis = model_.position(settings_.pelvis);
     const cyskalyr::Vec3 clipHead = model_.position(settings_.head);
-    const cyskalyr::Quat upRot = cyskalyr::Quat::fromTo(cyskalyr::Vec3{0, 1, 0}, up);
-    const cyskalyr::Vec3 dirClip = rotate(upRot, cyskalyr::normalizeOr(projectOnPlane(clipHead - clipPelvis, {0, 1, 0}), cyskalyr::Vec3{0, 0, 1}, kEpsilon));
-    const cyskalyr::Vec3 dirPhys = cyskalyr::normalizeOr(projectOnPlane(head.position - pelvis.position, up), dirClip, kEpsilon);
+    const cyskalyr::Quat upRot = cyskalyr::Quat::fromTo(cyskalyr::Vec3::up(), up);
+    const cyskalyr::Vec3 dirClip = rotate(upRot, cyskalyr::normalizeOr(projectOnPlane(clipHead - clipPelvis, cyskalyr::Vec3::up()), cyskalyr::Vec3::forward(), kLengthEpsilon));
+    const cyskalyr::Vec3 dirPhys = cyskalyr::normalizeOr(projectOnPlane(head.position - pelvis.position, up), dirClip, kLengthEpsilon);
     cyskalyr::Transform aligned;
-    aligned.rotation = cyskalyr::normalizeOr(cyskalyr::Quat::fromTo(dirClip, dirPhys) * upRot, cyskalyr::Quat::identity(), kEpsilon);
-    const cyskalyr::Vec3 clipPelvisGround = rotate(aligned.rotation, projectOnPlane(clipPelvis, {0, 1, 0}));
+    aligned.rotation = cyskalyr::normalizeOr(cyskalyr::Quat::fromTo(dirClip, dirPhys) * upRot, cyskalyr::Quat::identity(), kUnitEpsilon);
+    const cyskalyr::Vec3 clipPelvisGround = rotate(aligned.rotation, projectOnPlane(clipPelvis, cyskalyr::Vec3::up()));
     aligned.translation = projectOnPlane(pelvis.position - clipPelvisGround, up) + up * dot(world.translation, up);
     world = aligned;
     // Seed the inertializer with the exact physical pose expressed in the new root frame.
@@ -285,7 +285,7 @@ void PhysicalAnimationController::update(float dt, const LocalPose& animated, cy
     bridge_->readBodies(bodies_);
     const cyskalyr::Vec3 gravity = bridge_->gravity();
     const float g = length(gravity);
-    const cyskalyr::Vec3 up = g > 0.0f ? gravity * (-1.0f / g) : cyskalyr::Vec3{0, 1, 0};
+    const cyskalyr::Vec3 up = g > 0.0f ? gravity * (-1.0f / g) : cyskalyr::Vec3::up();
     cyskalyr::Vec3 comVel{};
     const cyskalyr::Vec3 com = computeCenterOfMass(bodies_, &comVel);
     const cyskalyr::Transform toModel = cyskalyr::inverse(world);
@@ -306,7 +306,7 @@ void PhysicalAnimationController::update(float dt, const LocalPose& animated, cy
     const ReflexOutput& reflex = reflexes_.update(dt, balance_.status(), up,
                                                   bodies_[static_cast<cysokl::u32>(shoulderBody_[0])].position,
                                                   bodies_[static_cast<cysokl::u32>(shoulderBody_[1])].position,
-                                                  rotate(world.rotation, cyskalyr::Vec3{0, 0, 1}));
+                                                  rotate(world.rotation, cyskalyr::Vec3::forward()));
 
     // Target pose = animation, re-rooted on the physical pelvis, + IK (steps / catch-fall) + head reflex.
     target_.copyFrom(animated);
@@ -330,7 +330,7 @@ void PhysicalAnimationController::update(float dt, const LocalPose& animated, cy
                                         distance((skeleton_->bindModel(leg.knee)).translation(), (skeleton_->bindModel(leg.ankle)).translation());
                 const float lateral = length(projectOnPlane(landing - hip, upModel));
                 const float reach = 0.97f * legLength;
-                const float need = cyskalyr::sqrt(std::max(reach * reach - lateral * lateral, 0.09f));
+                const float need = cyskalyr::sqrt(std::max(reach * reach - lateral * lateral, 900.0f)  /* (30 cm)^2 */);
                 const float drop = cyskalyr::clamp(dot(hip - landing, upModel) - need, 0.0f, settings_.maxPelvisDrop);
                 if (drop > 0.0f) {
                     setModelPosition(*skeleton_, target_, model_, desc_.pelvis, model_.position(desc_.pelvis) - upModel * drop);
@@ -343,7 +343,7 @@ void PhysicalAnimationController::update(float dt, const LocalPose& animated, cy
                 const FootDesc& leg = desc_.legs[f];
                 const cyskalyr::Vec3 knee = model_.position(leg.knee);
                 ik.usePole = true;
-                ik.pole = knee + rotate(toModel.rotation, rotate(world.rotation, cyskalyr::Vec3{0, 0, 1})) * 0.5f;
+                ik.pole = knee + rotate(toModel.rotation, rotate(world.rotation, cyskalyr::Vec3::forward())) * 50.0f;
                 (void)solveTwoBoneIk(*skeleton_, target_, model_, leg.hip, leg.knee, leg.ankle, ik);
             }
         }
@@ -357,7 +357,7 @@ void PhysicalAnimationController::update(float dt, const LocalPose& animated, cy
             }
         }
         if (reflex.headProtect) {
-            target_.setRotation(desc_.head, cyskalyr::normalizeOr(target_.rotation(desc_.head) * reflex.headOffset, cyskalyr::Quat::identity(), kEpsilon));
+            target_.setRotation(desc_.head, cyskalyr::normalizeOr(target_.rotation(desc_.head) * reflex.headOffset, cyskalyr::Quat::identity(), kUnitEpsilon));
         }
     }
 
@@ -370,7 +370,7 @@ void PhysicalAnimationController::update(float dt, const LocalPose& animated, cy
             const cysokl::u32 bone = bridge_->bodyBone(b);
             const cyskalyr::Quat q0 = previousTarget_.rotation(bone);
             const cyskalyr::Quat q1 = alignHemisphere(target_.rotation(bone), q0);
-            drives_[b].targetAngularVelocity = cyskalyr::rotationVector(cyskalyr::normalizeOr(q1 * conjugate(q0), cyskalyr::Quat::identity(), kEpsilon)) * (1.0f / dt);
+            drives_[b].targetAngularVelocity = cyskalyr::rotationVector(cyskalyr::normalizeOr(q1 * conjugate(q0), cyskalyr::Quat::identity(), kUnitEpsilon)) * (1.0f / dt);
         }
     }
     previousTarget_.copyFrom(target_);

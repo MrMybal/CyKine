@@ -5,6 +5,7 @@
 // from a GLB container.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include <cysokl/types/Primitives.h>
+#include <cyskalyr/conventions/CoordinateSystems.h>
 #include <cyskalyr/core/Math.h>
 #include <cstdio>
 #include <cstring>
@@ -16,6 +17,14 @@
 #include "cykine/cook/ClipCompressor.h"
 #include "cykine/io/GltfAnimImporter.h"
 #include "cykine/tiers/Skinning.h"
+
+namespace {
+/// Values of the test file (glTF frame, metres) as the importer must return them (Cyngine frame, cm).
+cyskalyr::Vec3 fromFile(float x, float y, float z) { return cyskalyr::pointFromFrame(cyskalyr::kGltfFrame, cyskalyr::Vec3{x, y, z}); }
+cyskalyr::Quat fromFile(const cyskalyr::Vec3& axis, float angle) {
+    return cyskalyr::rotationFromFrame(cyskalyr::kGltfFrame, cyskalyr::Quat::fromAxisAngle(axis, angle));
+}
+}  // namespace
 
 using namespace cykine;
 
@@ -142,9 +151,9 @@ void checkResult(const GltfImportResult& r, const char* label) {
     const cysokl::i32 root = s.findBone("root"), mid = s.findBone("mid"), tip = s.findBone("tip");
     CYK_CHECK(root >= 0 && mid >= 0 && tip >= 0);
     CYK_CHECK(s.parent(static_cast<cysokl::u32>(mid)) == root && s.parent(static_cast<cysokl::u32>(tip)) == mid);
-    CYK_CHECK_NEAR((s.bindModel(static_cast<cysokl::u32>(tip))).translation().y, 2.0f, 1e-6f);
+    CYK_CHECK_NEAR((s.bindModel(static_cast<cysokl::u32>(tip))).translation().z, 200.0f, 1e-4f);  // glTF y = 2 m
     const cyskalyr::Mat3x4 id = ((s.bindModel(static_cast<cysokl::u32>(mid))) * (s.inverseBindModel(static_cast<cysokl::u32>(mid))));
-    CYK_CHECK_NEAR(id.at(1, 3), 0.0f, 1e-6f);
+    CYK_CHECK_NEAR(id.at(2, 3), 0.0f, 1e-4f);
     CYK_CHECK(r.clips.size() == 1);
     const RawAnimClip& c = r.clips[0];
     CYK_CHECK(c.name == "wave");
@@ -152,12 +161,12 @@ void checkResult(const GltfImportResult& r, const char* label) {
     CYK_CHECK_NEAR(c.duration(), 1.0f, 1e-5f);
     const RawBoneTrack& tm = c.tracks[static_cast<cysokl::u32>(mid)];
     CYK_CHECK(tm.rotations.size() == 31);
-    CYK_CHECK_NEAR(cyskalyr::rotationAngle(tm.rotations[15] * cyskalyr::conjugate(cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, 0.5f))), 0.0f, 1e-4f);
-    CYK_CHECK_NEAR(cyskalyr::rotationAngle(tm.rotations[6] * cyskalyr::conjugate(cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, 0.2f))), 0.0f, 1e-4f);
+    CYK_CHECK_NEAR(cyskalyr::rotationAngle(tm.rotations[15] * cyskalyr::conjugate(fromFile(cyskalyr::Vec3{0, 0, 1}, 0.5f))), 0.0f, 1e-4f);
+    CYK_CHECK_NEAR(cyskalyr::rotationAngle(tm.rotations[6] * cyskalyr::conjugate(fromFile(cyskalyr::Vec3{0, 0, 1}, 0.2f))), 0.0f, 1e-4f);
     const RawBoneTrack& tr = c.tracks[static_cast<cysokl::u32>(root)];
     CYK_CHECK(tr.translations.size() == 31);
-    CYK_CHECK_NEAR(tr.translations[12].z, 0.0f, 1e-6f);  // STEP: t = 0.4 -> key 0
-    CYK_CHECK_NEAR(tr.translations[18].z, 0.5f, 1e-6f);  // t = 0.6 -> key 1
+    CYK_CHECK_NEAR(tr.translations[12].x, 0.0f, 1e-4f);  // STEP: t = 0.4 -> key 0 (glTF z = forward = +X)
+    CYK_CHECK_NEAR(tr.translations[18].x, 50.0f, 1e-4f);  // t = 0.6 -> key 1
     CYK_CHECK(c.tracks[static_cast<cysokl::u32>(tip)].rotations.empty());
     CYK_CHECK(c.curves.size() == 1 && c.curves[0].name == "smile");
     CYK_CHECK_NEAR(c.curves[0].values[15], 0.5f, 1e-6f);
@@ -167,7 +176,7 @@ void checkResult(const GltfImportResult& r, const char* label) {
     CYK_CHECK_NEAR(r.mesh.weights[2][1], 0.5f, 1e-6f);
     CYK_CHECK(r.morphTargets.count() == 1 && r.morphTargetNames[0] == "smile");
     CYK_CHECK(r.morphTargets.target(0).vertices.size() == 1 && r.morphTargets.target(0).vertices[0] == 1);
-    CYK_CHECK_NEAR(r.morphTargets.target(0).positionDeltas[0].z, 0.1f, 1e-6f);
+    CYK_CHECK_NEAR(r.morphTargets.target(0).positionDeltas[0].x, 10.0f, 1e-4f);  // glTF z = 0.1 m
 }
 
 void testPipeline(const GltfImportResult& r) {
@@ -186,9 +195,10 @@ void testPipeline(const GltfImportResult& r) {
     buildDualQuatPalette(model.span(), r.skeleton.inverseBindModels(), dq);
     std::vector<cyskalyr::Vec3> p(3), n(3);
     skinDualQuat(r.mesh, dq, p, n);
-    // v1 = (0.1, 1.5, 0) rotated by 1 rad around Z about the mid joint (0, 1, 0), root moved by z = 1.
-    const cyskalyr::Vec3 expected = cyskalyr::Vec3{0, 1, 1.0f} + rotate(cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, 1}, 1.0f), cyskalyr::Vec3{0.1f, 0.5f, 0.0f});
-    CYK_CHECK_NEAR(distance(p[1], expected), 0.0f, 1e-3f);
+    // v1 = (0.1, 1.5, 0) rotated by 1 rad around Z about the mid joint (0, 1, 0), root moved by z = 1
+    // (all in the file's frame and metres), converted to the Cyngine frame.
+    const cyskalyr::Vec3 expected = fromFile(0, 1, 1.0f) + rotate(fromFile(cyskalyr::Vec3{0, 0, 1}, 1.0f), fromFile(0.1f, 0.5f, 0.0f));
+    CYK_CHECK_NEAR(distance(p[1], expected), 0.0f, 0.1f);  // cm (1 mm)
     float curve = 0.0f;
     sampler.sampleCurves(clip, 0.25f, &curve, 1);
     CYK_CHECK_NEAR(curve, 0.25f, 1e-3f);

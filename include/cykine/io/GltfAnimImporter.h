@@ -20,7 +20,8 @@ namespace cykine {
 
 struct GltfImportSettings {
     float sampleRate = 30.0f;     // resampling rate of every animation
-    float unitScale = 1.0f;       // applied to translations / positions (e.g. 0.01 for centimeters)
+    float unitScale = 1.0f;       // metres per unit of the file (0.01 for a file in centimetres); the
+                                  // importer then converts metres to the Cyngine frame (cm, kGltfFrame)
     cysokl::u32 skinIndex = 0;       // skin defining the skeleton
     bool importMesh = true;       // first primitive skinned by the skin
     bool importMorphTargets = true;

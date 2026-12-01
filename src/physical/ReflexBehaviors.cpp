@@ -43,7 +43,7 @@ void ReflexBehaviors::onHit(cysokl::u32 bone, cyskalyr::Vec3 impulse) {
     Hit& h = hits_[nextHit_];
     nextHit_ = (nextHit_ + 1) % kMaxActiveHits;
     h.age = 0.0f;
-    h.strength = cyskalyr::clamp(0.5f + 0.1f * length(impulse), 0.5f, 1.0f);
+    h.strength = cyskalyr::clamp(0.5f + 0.001f * length(impulse), 0.5f, 1.0f);  // impulse in kg.cm/s
     h.count = 0;
     // Breadth-first walk in a fixed buffer (no allocation).
     for (cysokl::u8& v : visit_) {
@@ -98,7 +98,7 @@ const ReflexOutput& ReflexBehaviors::update(float dt, const BalanceStatus& balan
     output_.headProtect = output_.catchFall;
     output_.headOffset = cyskalyr::Quat::identity();
     if (output_.catchFall) {
-        const cyskalyr::Vec3 dir = cyskalyr::lengthSquared(balance.fallDirection) > 0.0f ? balance.fallDirection : cyskalyr::normalizeOr(projectOnPlane(forward, up), kNormalizeFallback, kEpsilon);
+        const cyskalyr::Vec3 dir = cyskalyr::lengthSquared(balance.fallDirection) > 0.0f ? balance.fallDirection : cyskalyr::normalizeOr(projectOnPlane(forward, up), kNormalizeFallback, kUnitEpsilon);
         const float groundH = dot(balance.polygon.origin, up);
         auto target = [&](cyskalyr::Vec3 shoulder) {
             cyskalyr::Vec3 t = shoulder + dir * settings_.catchReach;
@@ -116,9 +116,9 @@ const ReflexOutput& ReflexBehaviors::update(float dt, const BalanceStatus& balan
         scale_[bones_.neck] *= settings_.headProtectStiffness;
         scale_[bones_.head] *= settings_.headProtectStiffness;
         // Backward fall -> chin tuck (pitch toward the chest); forward fall -> turn the head aside.
-        const bool backward = dot(dir, cyskalyr::normalizeOr(projectOnPlane(forward, up), kNormalizeFallback, kEpsilon)) < 0.0f;
-        output_.headOffset = backward ? cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{1, 0, 0}, settings_.tuckAngle)
-                                      : cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 1, 0}, settings_.tuckAngle);
+        const bool backward = dot(dir, cyskalyr::normalizeOr(projectOnPlane(forward, up), kNormalizeFallback, kUnitEpsilon)) < 0.0f;
+        output_.headOffset = backward ? cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 1, 0}, settings_.tuckAngle)
+                                      : cyskalyr::Quat::fromAxisAngle(cyskalyr::Vec3{0, 0, -1}, settings_.tuckAngle);
     }
     output_.stiffnessScale = scale_.data();
     return output_;

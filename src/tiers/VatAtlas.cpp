@@ -73,7 +73,7 @@ void VatAtlas::evaluateVertex(const gpu::GpuAnimDriver& driver, cysokl::u32 vert
         delta = delta + (db - delta) * driver.blendAlpha;
         normal = normal + (nb - normal) * driver.blendAlpha;
     }
-    normal = cyskalyr::normalizeOr(normal, cyskalyr::Vec3{0, 1, 0}, kEpsilon);
+    normal = cyskalyr::normalizeOr(normal, cyskalyr::Vec3::up(), kUnitEpsilon);
 }
 
 void VatAtlas::evaluateVertices(const gpu::GpuAnimDriver& driver, std::span<const cyskalyr::Vec3> rest,

@@ -78,7 +78,7 @@ void skinLinear(const SkinnedMesh& mesh, std::span<const cyskalyr::Mat3x4> palet
         }
         outPositions[v] = p;
         if (v < outNormals.size()) {
-            outNormals[v] = cyskalyr::normalizeOr(nn, cyskalyr::Vec3{0, 1, 0}, kEpsilon);
+            outNormals[v] = cyskalyr::normalizeOr(nn, cyskalyr::Vec3::up(), kUnitEpsilon);
         }
     }
 }

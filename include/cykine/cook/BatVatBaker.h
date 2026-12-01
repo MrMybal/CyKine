@@ -25,14 +25,14 @@ struct BatVatBakeSettings {
     float sampleRate = 30.0f;               // base frames per second (first and last frame inclusive)
     bool adaptiveRate = true;               // raise the rate of fast clips (see header comment)
     float maxSampleRate = 240.0f;
-    float interpolationTolerance = 0.0005f; // meters (VAT vertex lerp vs BAT dual quaternion lerp)
+    float interpolationTolerance = 0.05f;   // cm (VAT vertex lerp vs BAT dual quaternion lerp)
 };
 
 struct BakeReport {
     cysokl::usize gpuBytes = 0;
     cysokl::u32 totalFrames = 0;
-    float maxQuantizationError = 0.0f;   // meters (joint positions for BAT, vertices for VAT)
-    float maxInterpolationError = 0.0f;  // meters, BAT vs VAT between baked frames (unquantized)
+    float maxQuantizationError = 0.0f;   // cm (joint positions for BAT, vertices for VAT)
+    float maxInterpolationError = 0.0f;  // cm, BAT vs VAT between baked frames (unquantized)
     float maxSampleRate = 0.0f;          // highest per-clip rate selected
 };
 

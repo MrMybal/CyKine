@@ -2,12 +2,12 @@
 // SIMD friendly) built by CyKine::Cook (MotionDbBuilder).
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 //
-// Feature vector (27 dims, character / root-reference space, Y up, +Z forward):
+// Feature vector (27 dims, character / root-reference space, +Z up, +X forward, cm):
 //   [0..5]   left / right foot positions
 //   [6..11]  left / right foot velocities
 //   [12..14] hip (pelvis) velocity
-//   [15..20] future root trajectory positions (xz) at t + {0.2, 0.5, 1.0} s
-//   [21..26] future root facing directions (xz) at the same times
+//   [15..20] future root trajectory positions (xy) at t + {0.2, 0.5, 1.0} s
+//   [21..26] future root facing directions (xy) at the same times
 #pragma once
 
 #include <cysokl/types/Primitives.h>

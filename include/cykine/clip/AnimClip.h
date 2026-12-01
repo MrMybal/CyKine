@@ -25,8 +25,8 @@ class LocalPose;
 
 enum class RootMotionMode : cysokl::u8 {
     None = 0,
-    Translation = 1,        // horizontal (XZ) root translation extracted
-    TranslationAndYaw = 2,  // XZ translation + yaw around +Y extracted
+    Translation = 1,        // horizontal (XY) root translation extracted
+    TranslationAndYaw = 2,  // XY translation + yaw around +Z extracted
 };
 
 /// Timed event. duration == 0 -> instant event, > 0 -> window (begin/end).

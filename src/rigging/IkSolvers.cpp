@@ -9,6 +9,8 @@ namespace cykine {
 namespace {
 
 constexpr cysokl::u32 kMaxChain = 64;
+/// Tolerance on the magnitude of a cross product of two lengths (an area).
+constexpr float kAreaEpsilon = 1.0e-2f;  // cm^2 (1e-6 m^2)
 
 inline float safeAcos(float v) { return cyskalyr::acos(cyskalyr::clamp(v, -1.0f, 1.0f)); }
 
@@ -22,9 +24,9 @@ inline cyskalyr::Vec3 limitDirection(cyskalyr::Vec3 from, cyskalyr::Vec3 to, flo
     }
     cyskalyr::Vec3 axis = cross(from, to);
     if (cyskalyr::lengthSquared(axis) < 1.0e-12f) {
-        axis = cyskalyr::normalizeOr(cyskalyr::anyPerpendicular(from), cyskalyr::Vec3{1.0f, 0.0f, 0.0f}, kEpsilon);
+        axis = cyskalyr::normalizeOr(cyskalyr::anyPerpendicular(from), cyskalyr::Vec3{1.0f, 0.0f, 0.0f}, kUnitEpsilon);
     }
-    return rotate(cyskalyr::Quat::fromAxisAngle(cyskalyr::normalizeOr(axis, kNormalizeFallback, kEpsilon), maxAngle), from);
+    return rotate(cyskalyr::Quat::fromAxisAngle(cyskalyr::normalizeOr(axis, kNormalizeFallback, kUnitEpsilon), maxAngle), from);
 }
 
 struct SavedRotations {
@@ -62,7 +64,7 @@ void updateModelSubtree(const Skeleton& skeleton, const LocalPose& local, ModelP
 void setModelRotation(const Skeleton& skeleton, LocalPose& local, ModelPose& model, cysokl::u32 bone, cyskalyr::Quat modelRot) {
     const cysokl::i16 p = skeleton.parent(bone);
     const cyskalyr::Quat parentRot = p < 0 ? cyskalyr::Quat::identity() : modelRotation(model, static_cast<cysokl::u32>(p));
-    local.setRotation(bone, cyskalyr::normalizeOr(conjugate(parentRot) * modelRot, cyskalyr::Quat::identity(), kEpsilon));
+    local.setRotation(bone, cyskalyr::normalizeOr(conjugate(parentRot) * modelRot, cyskalyr::Quat::identity(), kUnitEpsilon));
     updateModelSubtree(skeleton, local, model, bone);
 }
 
@@ -94,36 +96,44 @@ IkResult solveTwoBoneIk(const Skeleton& skeleton, LocalPose& local, ModelPose& m
             lat = soft;
         }
     }
-    lat = cyskalyr::clamp(lat, 1.0e-5f, full - 1.0e-5f);
-    const cyskalyr::Vec3 u = cyskalyr::normalizeOr(c - a, cyskalyr::Vec3{0, -1, 0}, kEpsilon);
+    lat = cyskalyr::clamp(lat, 1.0e-3f, full - 1.0e-3f);
+    const cyskalyr::Vec3 u = cyskalyr::normalizeOr(c - a, cyskalyr::Vec3::down(), kLengthEpsilon);
     float midAngle = safeAcos((lat * lat - lab * lab - lcb * lcb) / (-2.0f * lab * lcb));
     midAngle = cyskalyr::clamp(midAngle, s.minMidAngle, s.maxMidAngle);
-    const float latEff = cyskalyr::sqrt(std::max(lab * lab + lcb * lcb - 2.0f * lab * lcb * cyskalyr::cos(midAngle), 1.0e-10f));
-    const float ac_ab_0 = safeAcos(dot(u, cyskalyr::normalizeOr(b - a, kNormalizeFallback, kEpsilon)));
-    const float ba_bc_0 = safeAcos(dot(cyskalyr::normalizeOr(a - b, kNormalizeFallback, kEpsilon), cyskalyr::normalizeOr(c - b, kNormalizeFallback, kEpsilon)));
+    const float latEff = cyskalyr::sqrt(std::max(lab * lab + lcb * lcb - 2.0f * lab * lcb * cyskalyr::cos(midAngle), 1.0e-6f));  // cm^2
+    const float ac_ab_0 = safeAcos(dot(u, cyskalyr::normalizeOr(b - a, kNormalizeFallback, kLengthEpsilon)));
+    const float ba_bc_0 = safeAcos(dot(cyskalyr::normalizeOr(a - b, kNormalizeFallback, kLengthEpsilon), cyskalyr::normalizeOr(c - b, kNormalizeFallback, kLengthEpsilon)));
     const float ac_ab_1 = safeAcos((lcb * lcb - lab * lab - latEff * latEff) / (-2.0f * lab * latEff));
+    // axis0 is the cross product of two lengths (an area), except on the last fallback, where one
+    // factor is a unit vector (a length): each has its own tolerance.
     cyskalyr::Vec3 axis0 = cross(c - a, b - a);
-    if (cyskalyr::lengthSquared(axis0) < 1.0e-10f) {
-        axis0 = s.usePole ? cross(c - a, s.pole - a) : cross(c - a, cyskalyr::normalizeOr(cyskalyr::anyPerpendicular(u), cyskalyr::Vec3{1.0f, 0.0f, 0.0f}, kEpsilon));
+    float axis0Epsilon = kAreaEpsilon;
+    if (cyskalyr::lengthSquared(axis0) < 1.0e-2f) {  // squared area: cm^4 (1e-10 m^4)
+        if (s.usePole) {
+            axis0 = cross(c - a, s.pole - a);
+        } else {
+            axis0 = cross(c - a, cyskalyr::normalizeOr(cyskalyr::anyPerpendicular(u), cyskalyr::Vec3{1.0f, 0.0f, 0.0f}, kUnitEpsilon));
+            axis0Epsilon = kLengthEpsilon;
+        }
     }
-    axis0 = cyskalyr::normalizeOr(axis0, cyskalyr::Vec3{1, 0, 0}, kEpsilon);
+    axis0 = cyskalyr::normalizeOr(axis0, cyskalyr::Vec3::right(), axis0Epsilon);
     // 1. bend at the root, 2. set the middle interior angle (both about axis0).
     setModelRotation(skeleton, local, model, rootBone,
-                     cyskalyr::Quat::fromAxisAngle(cyskalyr::normalizeOr(axis0, kNormalizeFallback, kEpsilon), ac_ab_1 - ac_ab_0) * modelRotation(model, rootBone));
+                     cyskalyr::Quat::fromAxisAngle(cyskalyr::normalizeOr(axis0, kNormalizeFallback, kUnitEpsilon), ac_ab_1 - ac_ab_0) * modelRotation(model, rootBone));
     setModelRotation(skeleton, local, model, midBone,
-                     cyskalyr::Quat::fromAxisAngle(cyskalyr::normalizeOr(axis0, kNormalizeFallback, kEpsilon), midAngle - ba_bc_0) * modelRotation(model, midBone));
+                     cyskalyr::Quat::fromAxisAngle(cyskalyr::normalizeOr(axis0, kNormalizeFallback, kUnitEpsilon), midAngle - ba_bc_0) * modelRotation(model, midBone));
     // 3. swing the whole chain so that the end lies on the target line.
     const cyskalyr::Vec3 cNow = pos(model, endBone);
     setModelRotation(skeleton, local, model, rootBone,
-                     cyskalyr::Quat::fromTo(cyskalyr::normalizeOr(cNow - a, kNormalizeFallback, kEpsilon), cyskalyr::normalizeOr(t - a, u, kEpsilon)) * modelRotation(model, rootBone));
+                     cyskalyr::Quat::fromTo(cyskalyr::normalizeOr(cNow - a, kNormalizeFallback, kLengthEpsilon), cyskalyr::normalizeOr(t - a, u, kLengthEpsilon)) * modelRotation(model, rootBone));
     // 4. pole: twist the chain plane around the root->target axis.
     if (s.usePole) {
-        const cyskalyr::Vec3 n = cyskalyr::normalizeOr(t - a, u, kEpsilon);
+        const cyskalyr::Vec3 n = cyskalyr::normalizeOr(t - a, u, kLengthEpsilon);
         const cyskalyr::Vec3 knee = projectOnPlane(pos(model, midBone) - a, n);
         const cyskalyr::Vec3 pole = projectOnPlane(s.pole - a, n);
-        if (cyskalyr::lengthSquared(knee) > 1.0e-10f && cyskalyr::lengthSquared(pole) > 1.0e-10f) {
+        if (cyskalyr::lengthSquared(knee) > 1.0e-6f && cyskalyr::lengthSquared(pole) > 1.0e-6f) {
             setModelRotation(skeleton, local, model, rootBone,
-                             cyskalyr::Quat::fromTo(cyskalyr::normalizeOr(knee, kNormalizeFallback, kEpsilon), cyskalyr::normalizeOr(pole, kNormalizeFallback, kEpsilon)) * modelRotation(model, rootBone));
+                             cyskalyr::Quat::fromTo(cyskalyr::normalizeOr(knee, kNormalizeFallback, kLengthEpsilon), cyskalyr::normalizeOr(pole, kNormalizeFallback, kLengthEpsilon)) * modelRotation(model, rootBone));
         }
     }
     if (s.alignEnd) {
@@ -148,7 +158,7 @@ IkResult solveAimIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model
         saved.q[i] = local.rotation(chain[i]);
     }
     const cysokl::u32 tip = chain[n - 1];
-    const cyskalyr::Vec3 fwd0 = cyskalyr::normalizeOr(rotate(modelRotation(model, tip), s.forwardAxis), kNormalizeFallback, kEpsilon);
+    const cyskalyr::Vec3 fwd0 = cyskalyr::normalizeOr(rotate(modelRotation(model, tip), s.forwardAxis), kNormalizeFallback, kUnitEpsilon);
     float total = 0.0f;
     float share[kMaxChain];
     for (cysokl::u32 i = 0; i < n; ++i) {
@@ -160,8 +170,8 @@ IkResult solveAimIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model
         for (cysokl::u32 k = 0; k < n; ++k) {
             const cyskalyr::Quat tipRot = modelRotation(model, tip);
             const cyskalyr::Vec3 eye = pos(model, tip) + rotate(tipRot, s.eyeOffset);
-            const cyskalyr::Vec3 fwd = cyskalyr::normalizeOr(rotate(tipRot, s.forwardAxis), kNormalizeFallback, kEpsilon);
-            cyskalyr::Vec3 desired = cyskalyr::normalizeOr(s.target - eye, fwd, kEpsilon);
+            const cyskalyr::Vec3 fwd = cyskalyr::normalizeOr(rotate(tipRot, s.forwardAxis), kNormalizeFallback, kUnitEpsilon);
+            cyskalyr::Vec3 desired = cyskalyr::normalizeOr(s.target - eye, fwd, kLengthEpsilon);
             desired = limitDirection(fwd0, desired, s.maxAngle);
             const float f = remaining > 0.0f ? share[k] / remaining : 1.0f;
             remaining -= share[k];
@@ -173,7 +183,7 @@ IkResult solveAimIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model
     blendBack(skeleton, local, model, chain, saved, s.weight);
     const cyskalyr::Quat tipRot = modelRotation(model, tip);
     const cyskalyr::Vec3 eye = pos(model, tip) + rotate(tipRot, s.eyeOffset);
-    r.error = safeAcos(dot(cyskalyr::normalizeOr(rotate(tipRot, s.forwardAxis), kNormalizeFallback, kEpsilon), cyskalyr::normalizeOr(s.target - eye, kNormalizeFallback, kEpsilon)));
+    r.error = safeAcos(dot(cyskalyr::normalizeOr(rotate(tipRot, s.forwardAxis), kNormalizeFallback, kUnitEpsilon), cyskalyr::normalizeOr(s.target - eye, kNormalizeFallback, kLengthEpsilon)));
     return r;
 }
 
@@ -201,14 +211,14 @@ IkResult solveFabrik(const Skeleton& skeleton, LocalPose& local, ModelPose& mode
     const cyskalyr::Vec3 root = p[0];
     const cyskalyr::Vec3 t = s.target;
     // Reference direction for the first segment's cone limit (its animated direction).
-    const cyskalyr::Vec3 baseDir = cyskalyr::normalizeOr(p[1] - p[0], kNormalizeFallback, kEpsilon);
+    const cyskalyr::Vec3 baseDir = cyskalyr::normalizeOr(p[1] - p[0], kNormalizeFallback, kLengthEpsilon);
     const bool hasLimits = s.coneLimits.size() >= n;
     auto constrainForward = [&]() {
         p[0] = root;
         for (cysokl::u32 i = 0; i + 1 < n; ++i) {
-            cyskalyr::Vec3 dir = cyskalyr::normalizeOr(p[i + 1] - p[i], baseDir, kEpsilon);
+            cyskalyr::Vec3 dir = cyskalyr::normalizeOr(p[i + 1] - p[i], baseDir, kLengthEpsilon);
             if (hasLimits) {
-                const cyskalyr::Vec3 prev = i == 0 ? baseDir : cyskalyr::normalizeOr(p[i] - p[i - 1], baseDir, kEpsilon);
+                const cyskalyr::Vec3 prev = i == 0 ? baseDir : cyskalyr::normalizeOr(p[i] - p[i - 1], baseDir, kLengthEpsilon);
                 dir = limitDirection(prev, dir, s.coneLimits[i]);
             }
             p[i + 1] = p[i] + dir * len[i];
@@ -217,7 +227,7 @@ IkResult solveFabrik(const Skeleton& skeleton, LocalPose& local, ModelPose& mode
     if (length(t - root) >= total) {
         r.reachable = false;
         for (cysokl::u32 i = 0; i + 1 < n; ++i) {
-            p[i + 1] = p[i] + cyskalyr::normalizeOr(t - p[i], baseDir, kEpsilon) * len[i];
+            p[i + 1] = p[i] + cyskalyr::normalizeOr(t - p[i], baseDir, kLengthEpsilon) * len[i];
         }
         if (hasLimits) {
             constrainForward();
@@ -227,7 +237,7 @@ IkResult solveFabrik(const Skeleton& skeleton, LocalPose& local, ModelPose& mode
             p[n - 1] = t;
             for (cysokl::i32 i = static_cast<cysokl::i32>(n) - 2; i >= 0; --i) {
                 const cysokl::u32 k = static_cast<cysokl::u32>(i);
-                p[k] = p[k + 1] + cyskalyr::normalizeOr(p[k] - p[k + 1], baseDir, kEpsilon) * len[k];
+                p[k] = p[k + 1] + cyskalyr::normalizeOr(p[k] - p[k + 1], baseDir, kLengthEpsilon) * len[k];
             }
             constrainForward();
             ++r.iterations;
@@ -239,11 +249,11 @@ IkResult solveFabrik(const Skeleton& skeleton, LocalPose& local, ModelPose& mode
     for (cysokl::u32 i = 0; i + 1 < n; ++i) {
         const cyskalyr::Vec3 cur = pos(model, chain[i + 1]) - pos(model, chain[i]);
         const cyskalyr::Vec3 want = p[i + 1] - p[i];
-        if (cyskalyr::lengthSquared(cur) < 1.0e-12f || cyskalyr::lengthSquared(want) < 1.0e-12f) {
+        if (cyskalyr::lengthSquared(cur) < 1.0e-8f || cyskalyr::lengthSquared(want) < 1.0e-8f) {
             continue;
         }
         setModelRotation(skeleton, local, model, chain[i],
-                         cyskalyr::Quat::fromTo(cyskalyr::normalizeOr(cur, kNormalizeFallback, kEpsilon), cyskalyr::normalizeOr(want, kNormalizeFallback, kEpsilon)) * modelRotation(model, chain[i]));
+                         cyskalyr::Quat::fromTo(cyskalyr::normalizeOr(cur, kNormalizeFallback, kLengthEpsilon), cyskalyr::normalizeOr(want, kNormalizeFallback, kLengthEpsilon)) * modelRotation(model, chain[i]));
     }
     blendBack(skeleton, local, model, chain, saved, s.weight);
     r.error = distance(pos(model, chain[n - 1]), t);
@@ -267,11 +277,11 @@ IkResult solveFullBodyIk(const Skeleton& skeleton, LocalPose& local, ModelPose& 
             const float reach = (distance(pos(model, e.midBone), a) + distance(pos(model, e.endBone), pos(model, e.midBone))) * 0.995f;
             const cyskalyr::Vec3 d = e.target - a;
             const float dist = length(d);
-            if (dist > reach && dist > 1.0e-6f) {
+            if (dist > reach && dist > 1.0e-4f) {
                 pull += d * ((dist - reach) / dist * e.pull * e.weight);
             }
         }
-        if (cyskalyr::lengthSquared(pull) > 1.0e-12f) {
+        if (cyskalyr::lengthSquared(pull) > 1.0e-8f) {
             const cyskalyr::Vec3 pelvisPos = pos(model, s.pelvis);
             setModelPosition(skeleton, local, model, s.pelvis, pelvisPos + pull * (0.5f * (1.0f - s.bodyStiffness)));
         }
@@ -292,13 +302,13 @@ IkResult solveFullBodyIk(const Skeleton& skeleton, LocalPose& local, ModelPose& 
                     continue;
                 }
                 const cyskalyr::Vec3 desiredRoot = a + d * ((dist - reach) / dist);
-                const cyskalyr::Quat q = cyskalyr::Quat::fromTo(cyskalyr::normalizeOr(a - chestPos, kNormalizeFallback, kEpsilon), cyskalyr::normalizeOr(desiredRoot - chestPos, kNormalizeFallback, kEpsilon));
+                const cyskalyr::Quat q = cyskalyr::Quat::fromTo(cyskalyr::normalizeOr(a - chestPos, kNormalizeFallback, kLengthEpsilon), cyskalyr::normalizeOr(desiredRoot - chestPos, kNormalizeFallback, kLengthEpsilon));
                 const float w = e.weight * e.pull;
                 acc = {acc.x + q.x * w, acc.y + q.y * w, acc.z + q.z * w, acc.w + q.w * w};
                 wsum += w;
             }
             if (wsum > 0.0f) {
-                const cyskalyr::Quat q = slerp(cyskalyr::Quat::identity(), cyskalyr::normalizeOr(acc, cyskalyr::Quat::identity(), kEpsilon), s.chestWeight * 0.5f);
+                const cyskalyr::Quat q = slerp(cyskalyr::Quat::identity(), cyskalyr::normalizeOr(acc, cyskalyr::Quat::identity(), kUnitEpsilon), s.chestWeight * 0.5f);
                 setModelRotation(skeleton, local, model, s.chest, q * modelRotation(model, s.chest));
             }
         }

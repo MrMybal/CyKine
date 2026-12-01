@@ -112,7 +112,7 @@ void testKinematicAndDrives() {
         float err = 0.0f;
         const cysokl::u32 arm = s.rig.bodyBone(5) == kLUpperArm ? 5u : 0u;
         const cyskalyr::Quat parentRot = bodies[2].rotation;  // chest
-        const cyskalyr::Quat local = cyskalyr::normalizeOr(conjugate(parentRot) * bodies[arm].rotation, cyskalyr::Quat::identity(), kEpsilon);
+        const cyskalyr::Quat local = cyskalyr::normalizeOr(conjugate(parentRot) * bodies[arm].rotation, cyskalyr::Quat::identity(), kUnitEpsilon);
         err = cyskalyr::rotationAngle(local * cyskalyr::conjugate(s.pose.rotation(kLUpperArm)));
         (pass == 0 ? errDriven : errLimp) = err;
         // Kinematic pelvis stayed where it was asked.
