@@ -5,7 +5,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <span>
 #include <vector>
 
@@ -16,7 +16,7 @@
 
 namespace cykine {
 
-enum class AnimTier : uint8_t {
+enum class AnimTier : cysokl::u8 {
     FullPhysicalRig = 0,  // CPU graph + IK + physics + morphs
     CpuSkeletonLod = 1,   // CPU reduced skeleton + update rate optimization
     GpuBat = 2,           // GPU bone atlas, no CPU skeleton
@@ -30,39 +30,39 @@ struct TierSettings {
     float cpuLodDistance = 25.0f;    // closer -> CpuSkeletonLod
     float batDistance = 80.0f;       // closer -> GpuBat, farther -> GpuVat
     float hysteresis = 2.0f;         // meters
-    uint32_t tierUpdateSlices = 8;   // distance tests amortized over N frames (round robin)
+    cysokl::u32 tierUpdateSlices = 8;   // distance tests amortized over N frames (round robin)
 };
 
 struct AgentDesc {
-    uint32_t clip = 0;
+    cysokl::u32 clip = 0;
     float speed = 1.0f;
     bool loop = true;
-    uint32_t atlasId = 0;
+    cysokl::u32 atlasId = 0;
     Vec3 position{};
     AnimTier tier = AnimTier::GpuVat;
     float startTime = 0.0f;  // normalized
-    uint32_t customData = 0;
+    cysokl::u32 customData = 0;
 };
 
 class AnimTierManager {
 public:
     /// clipDurations: duration (seconds) of each atlas clip index.
-    Status create(uint32_t maxAgents, std::span<const float> clipDurations, const TierSettings& settings = {});
+    Status create(cysokl::u32 maxAgents, std::span<const float> clipDurations, const TierSettings& settings = {});
 
     /// Returns the agent id or -1 when full (no allocation).
-    int32_t addAgent(const AgentDesc& desc);
-    void removeAgent(uint32_t agent);
-    bool alive(uint32_t agent) const { return agent < capacity_ && active_[agent] != 0; }
+    cysokl::i32 addAgent(const AgentDesc& desc);
+    void removeAgent(cysokl::u32 agent);
+    bool alive(cysokl::u32 agent) const { return agent < capacity_ && active_[agent] != 0; }
 
     /// Plays `clip`, crossfading from the current clip over `fadeSeconds` (GPU blendAlpha).
-    void play(uint32_t agent, uint32_t clip, float fadeSeconds, bool loop = true);
-    void setSpeed(uint32_t agent, float speed);
-    void setPosition(uint32_t agent, Vec3 position);
+    void play(cysokl::u32 agent, cysokl::u32 clip, float fadeSeconds, bool loop = true);
+    void setSpeed(cysokl::u32 agent, float speed);
+    void setPosition(cysokl::u32 agent, Vec3 position);
     /// Raw tier assignment (used by OnDemandPromoter).
-    void setTier(uint32_t agent, AnimTier tier);
-    AnimTier tier(uint32_t agent) const { return static_cast<AnimTier>(tier_[agent]); }
+    void setTier(cysokl::u32 agent, AnimTier tier);
+    AnimTier tier(cysokl::u32 agent) const { return static_cast<AnimTier>(tier_[agent]); }
     /// Tier suggested by the camera distance at the last updateTiers().
-    AnimTier desiredTier(uint32_t agent) const { return static_cast<AnimTier>(desired_[agent]); }
+    AnimTier desiredTier(cysokl::u32 agent) const { return static_cast<AnimTier>(desired_[agent]); }
 
     /// Advances every timer / crossfade (SIMD), writes the drivers and evaluates the
     /// desired tiers of one round-robin slice of agents. Zero allocation.
@@ -71,35 +71,35 @@ public:
     void refreshDesiredTiers(Vec3 camera);
 
     std::span<const gpu::GpuAnimDriver> drivers() const { return {drivers_.data(), capacity_}; }
-    const gpu::GpuAnimDriver& driver(uint32_t agent) const { return drivers_[agent]; }
-    uint32_t capacity() const { return capacity_; }
-    uint32_t agentCount() const { return agentCount_; }
-    float clipDuration(uint32_t clip) const { return clipDurations_[clip]; }
-    float speed(uint32_t agent) const { return speed_[agent]; }
-    uint32_t tierCount(AnimTier tier) const { return tierCounts_[static_cast<uint32_t>(tier)]; }
+    const gpu::GpuAnimDriver& driver(cysokl::u32 agent) const { return drivers_[agent]; }
+    cysokl::u32 capacity() const { return capacity_; }
+    cysokl::u32 agentCount() const { return agentCount_; }
+    float clipDuration(cysokl::u32 clip) const { return clipDurations_[clip]; }
+    float speed(cysokl::u32 agent) const { return speed_[agent]; }
+    cysokl::u32 tierCount(AnimTier tier) const { return tierCounts_[static_cast<cysokl::u32>(tier)]; }
 
 private:
-    void writeDriver(uint32_t agent);
-    float rateFor(uint32_t clip, float speed) const;
-    void addFading(uint32_t agent);
-    void countTier(uint8_t tier, int delta) { tierCounts_[tier] = static_cast<uint32_t>(static_cast<int>(tierCounts_[tier]) + delta); }
+    void writeDriver(cysokl::u32 agent);
+    float rateFor(cysokl::u32 clip, float speed) const;
+    void addFading(cysokl::u32 agent);
+    void countTier(cysokl::u8 tier, int delta) { tierCounts_[tier] = static_cast<cysokl::u32>(static_cast<int>(tierCounts_[tier]) + delta); }
 
     TierSettings settings_{};
-    uint32_t capacity_ = 0;
-    uint32_t stride_ = 0;
-    uint32_t agentCount_ = 0;
+    cysokl::u32 capacity_ = 0;
+    cysokl::u32 stride_ = 0;
+    cysokl::u32 agentCount_ = 0;
     std::vector<float> clipDurations_;
     AlignedArray<float> timeA_, timeB_, rateA_, rateB_, loopA_, loopB_, alpha_, alphaRate_, zeroMask_;
     AlignedArray<float> posX_, posY_, posZ_, speed_;
-    AlignedArray<uint32_t> clipA_, clipB_, atlas_, custom_, freeList_;
-    AlignedArray<uint8_t> tier_, desired_, active_;
+    AlignedArray<cysokl::u32> clipA_, clipB_, atlas_, custom_, freeList_;
+    AlignedArray<cysokl::u8> tier_, desired_, active_;
     AlignedArray<gpu::GpuAnimDriver> drivers_;
-    AlignedArray<uint32_t> fading_;   // compact list of crossfading agents
-    AlignedArray<uint8_t> inFading_;
-    uint32_t fadingCount_ = 0;
-    uint32_t freeCount_ = 0;
-    uint32_t sliceCursor_ = 0;
-    uint32_t tierCounts_[4] = {0, 0, 0, 0};
+    AlignedArray<cysokl::u32> fading_;   // compact list of crossfading agents
+    AlignedArray<cysokl::u8> inFading_;
+    cysokl::u32 fadingCount_ = 0;
+    cysokl::u32 freeCount_ = 0;
+    cysokl::u32 sliceCursor_ = 0;
+    cysokl::u32 tierCounts_[4] = {0, 0, 0, 0};
 };
 
 }  // namespace cykine

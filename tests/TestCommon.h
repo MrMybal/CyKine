@@ -2,6 +2,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #pragma once
 
+#include <cysokl/types/Primitives.h>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -14,19 +15,19 @@ namespace cyktest {
 
 inline int gFailures = 0;
 inline int gChecks = 0;
-inline std::atomic<uint64_t> gHeapAllocations{0};
+inline std::atomic<cysokl::u64> gHeapAllocations{0};
 
 /// Heap allocations (operator new) + CyKine aligned allocations.
-inline uint64_t allocationCount() { return gHeapAllocations.load() + cykine::alignedAllocationCount(); }
+inline cysokl::u64 allocationCount() { return gHeapAllocations.load() + cykine::alignedAllocationCount(); }
 
 /// Scope measuring allocations performed while alive.
 class AllocationProbe {
 public:
     AllocationProbe() : start_(allocationCount()) {}
-    uint64_t count() const { return allocationCount() - start_; }
+    cysokl::u64 count() const { return allocationCount() - start_; }
 
 private:
-    uint64_t start_;
+    cysokl::u64 start_;
 };
 
 inline void check(bool ok, const char* expr, const char* file, int line) {
@@ -90,35 +91,35 @@ inline int finish(const char* name) {
 #pragma GCC diagnostic ignored "-Wmismatched-new-delete"
 #endif
 
-void* operator new(std::size_t size) {
+void* operator new(cysokl::usize size) {
     ::cyktest::gHeapAllocations.fetch_add(1, std::memory_order_relaxed);
     if (void* p = std::malloc(size == 0 ? 1 : size)) {
         return p;
     }
     throw std::bad_alloc();
 }
-void* operator new[](std::size_t size) { return ::operator new(size); }
-void* operator new(std::size_t size, const std::nothrow_t&) noexcept {
+void* operator new[](cysokl::usize size) { return ::operator new(size); }
+void* operator new(cysokl::usize size, const std::nothrow_t&) noexcept {
     ::cyktest::gHeapAllocations.fetch_add(1, std::memory_order_relaxed);
     return std::malloc(size == 0 ? 1 : size);
 }
-void* operator new[](std::size_t size, const std::nothrow_t& t) noexcept { return ::operator new(size, t); }
+void* operator new[](cysokl::usize size, const std::nothrow_t& t) noexcept { return ::operator new(size, t); }
 void operator delete(void* p) noexcept { std::free(p); }
 void operator delete[](void* p) noexcept { std::free(p); }
-void operator delete(void* p, std::size_t) noexcept { std::free(p); }
-void operator delete[](void* p, std::size_t) noexcept { std::free(p); }
-void* operator new(std::size_t size, std::align_val_t align) {
+void operator delete(void* p, cysokl::usize) noexcept { std::free(p); }
+void operator delete[](void* p, cysokl::usize) noexcept { std::free(p); }
+void* operator new(cysokl::usize size, std::align_val_t align) {
     ::cyktest::gHeapAllocations.fetch_add(1, std::memory_order_relaxed);
-    if (void* p = CYKTEST_ALIGNED_ALLOC(size == 0 ? 1 : size, static_cast<std::size_t>(align))) {
+    if (void* p = CYKTEST_ALIGNED_ALLOC(size == 0 ? 1 : size, static_cast<cysokl::usize>(align))) {
         return p;
     }
     throw std::bad_alloc();
 }
-void* operator new[](std::size_t size, std::align_val_t align) { return ::operator new(size, align); }
+void* operator new[](cysokl::usize size, std::align_val_t align) { return ::operator new(size, align); }
 void operator delete(void* p, std::align_val_t) noexcept { CYKTEST_ALIGNED_FREE(p); }
 void operator delete[](void* p, std::align_val_t) noexcept { CYKTEST_ALIGNED_FREE(p); }
-void operator delete(void* p, std::size_t, std::align_val_t) noexcept { CYKTEST_ALIGNED_FREE(p); }
-void operator delete[](void* p, std::size_t, std::align_val_t) noexcept { CYKTEST_ALIGNED_FREE(p); }
+void operator delete(void* p, cysokl::usize, std::align_val_t) noexcept { CYKTEST_ALIGNED_FREE(p); }
+void operator delete[](void* p, cysokl::usize, std::align_val_t) noexcept { CYKTEST_ALIGNED_FREE(p); }
 
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic pop

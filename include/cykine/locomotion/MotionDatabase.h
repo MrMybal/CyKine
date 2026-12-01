@@ -10,7 +10,7 @@
 //   [21..26] future root facing directions (xz) at the same times
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <span>
 #include <vector>
 
@@ -19,10 +19,10 @@
 
 namespace cykine {
 
-inline constexpr uint32_t kMotionFeatureDims = 27;
-inline constexpr uint32_t kMotionTrajectoryPoints = 3;
+inline constexpr cysokl::u32 kMotionFeatureDims = 27;
+inline constexpr cysokl::u32 kMotionTrajectoryPoints = 3;
 
-enum class MotionFeatureGroup : uint32_t {
+enum class MotionFeatureGroup : cysokl::u32 {
     FootPositions = 0,
     FootVelocities,
     HipVelocity,
@@ -30,11 +30,11 @@ enum class MotionFeatureGroup : uint32_t {
     TrajectoryDirections,
     Count
 };
-inline constexpr uint32_t kMotionFeatureGroupCount = static_cast<uint32_t>(MotionFeatureGroup::Count);
+inline constexpr cysokl::u32 kMotionFeatureGroupCount = static_cast<cysokl::u32>(MotionFeatureGroup::Count);
 
 struct MotionFeatureGroupRange {
-    uint32_t begin;
-    uint32_t count;
+    cysokl::u32 begin;
+    cysokl::u32 count;
 };
 inline constexpr MotionFeatureGroupRange kMotionFeatureGroups[kMotionFeatureGroupCount] = {
     {0, 6}, {6, 6}, {12, 3}, {15, 6}, {21, 6}};
@@ -44,27 +44,27 @@ struct MotionFeatureWeights {
 };
 
 struct MotionDatabaseEntry {
-    uint32_t clip = 0;
-    uint32_t frame = 0;
+    cysokl::u32 clip = 0;
+    cysokl::u32 frame = 0;
     float time = 0.0f;
-    uint32_t valid = 1;  // 0: excluded (non-looping clip end without future trajectory)
+    cysokl::u32 valid = 1;  // 0: excluded (non-looping clip end without future trajectory)
 };
 
 class MotionDatabase {
 public:
-    uint32_t entryCount() const { return static_cast<uint32_t>(entries_.size()); }
-    uint32_t dims() const { return kMotionFeatureDims; }
+    cysokl::u32 entryCount() const { return static_cast<cysokl::u32>(entries_.size()); }
+    cysokl::u32 dims() const { return kMotionFeatureDims; }
     /// Padded row count (multiple of 16) = stride between feature dimensions.
-    uint32_t rowStride() const { return rowStride_; }
+    cysokl::u32 rowStride() const { return rowStride_; }
     float sampleRate() const { return sampleRate_; }
     const float* trajectoryTimes() const { return trajectoryTimes_; }
     const float* featuresDimMajor() const { return features_.data(); }
-    float feature(uint32_t entry, uint32_t dim) const { return features_[static_cast<size_t>(dim) * rowStride_ + entry]; }
-    const MotionDatabaseEntry& entry(uint32_t i) const { return entries_[i]; }
+    float feature(cysokl::u32 entry, cysokl::u32 dim) const { return features_[static_cast<cysokl::usize>(dim) * rowStride_ + entry]; }
+    const MotionDatabaseEntry& entry(cysokl::u32 i) const { return entries_[i]; }
     std::span<const MotionDatabaseEntry> entries() const { return entries_; }
-    uint32_t clipCount() const { return static_cast<uint32_t>(clipFirst_.size()); }
-    uint32_t clipFirstEntry(uint32_t clip) const { return clipFirst_[clip]; }
-    uint32_t clipEntryCount(uint32_t clip) const { return clipCount_[clip]; }
+    cysokl::u32 clipCount() const { return static_cast<cysokl::u32>(clipFirst_.size()); }
+    cysokl::u32 clipFirstEntry(cysokl::u32 clip) const { return clipFirst_[clip]; }
+    cysokl::u32 clipEntryCount(cysokl::u32 clip) const { return clipCount_[clip]; }
     const float* mean() const { return mean_; }
     const float* scale() const { return scale_; }
     const MotionFeatureWeights& defaultWeights() const { return weights_; }
@@ -72,28 +72,28 @@ public:
     /// Raw feature vector -> normalized (same space as featuresDimMajor()).
     void normalize(const float* raw, float* out) const;
     /// Normalized feature row of an entry.
-    void row(uint32_t entry, float* outNormalized) const;
+    void row(cysokl::u32 entry, float* outNormalized) const;
     /// Entry closest in time to (clip, time).
-    uint32_t findEntry(uint32_t clip, float time) const;
+    cysokl::u32 findEntry(cysokl::u32 clip, float time) const;
 
     // Construction (used by MotionDbBuilder / codec).
     Status assign(float sampleRate, const float trajectoryTimes[3], std::vector<MotionDatabaseEntry> entries,
-                  std::vector<uint32_t> clipFirst, std::vector<uint32_t> clipCount, const float* rawFeaturesRowMajor,
+                  std::vector<cysokl::u32> clipFirst, std::vector<cysokl::u32> clipCount, const float* rawFeaturesRowMajor,
                   const MotionFeatureWeights& weights);
     Status assignNormalized(float sampleRate, const float trajectoryTimes[3], std::vector<MotionDatabaseEntry> entries,
-                            std::vector<uint32_t> clipFirst, std::vector<uint32_t> clipCount,
-                            const float* normalizedDimMajor, uint32_t rowStride, const float* mean,
+                            std::vector<cysokl::u32> clipFirst, std::vector<cysokl::u32> clipCount,
+                            const float* normalizedDimMajor, cysokl::u32 rowStride, const float* mean,
                             const float* scale, const MotionFeatureWeights& weights);
 
-    Status encode(std::vector<uint8_t>& out) const;
-    Status decode(std::span<const uint8_t> bytes);
+    Status encode(std::vector<cysokl::u8>& out) const;
+    Status decode(std::span<const cysokl::u8> bytes);
 
 private:
     std::vector<MotionDatabaseEntry> entries_;
-    std::vector<uint32_t> clipFirst_;
-    std::vector<uint32_t> clipCount_;
+    std::vector<cysokl::u32> clipFirst_;
+    std::vector<cysokl::u32> clipCount_;
     AlignedArray<float> features_;
-    uint32_t rowStride_ = 0;
+    cysokl::u32 rowStride_ = 0;
     float sampleRate_ = 30.0f;
     float trajectoryTimes_[kMotionTrajectoryPoints] = {0.2f, 0.5f, 1.0f};
     float mean_[kMotionFeatureDims] = {};

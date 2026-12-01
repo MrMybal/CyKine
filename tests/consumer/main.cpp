@@ -1,4 +1,5 @@
 // Minimal consumer of the installed CyKine package.
+#include <cysokl/types/Primitives.h>
 #include <cstdio>
 
 #include "cykine/CyKine.h"
@@ -19,7 +20,7 @@ int main() {
     raw.name = "spin";
     raw.frameCount = 31;
     raw.tracks.resize(2);
-    for (uint32_t f = 0; f < raw.frameCount; ++f) {
+    for (cysokl::u32 f = 0; f < raw.frameCount; ++f) {
         raw.tracks[1].rotations.push_back(quatFromAxisAngle({0, 1, 0}, 0.1f * static_cast<float>(f)));
     }
     AnimClip clip;

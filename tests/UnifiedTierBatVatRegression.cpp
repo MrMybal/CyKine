@@ -7,6 +7,7 @@
 //    measured discontinuity < 1 mm, no pop afterwards,
 //  * AnimTierManager timers / crossfades / hysteresis, 50k drivers, zero allocation.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
+#include <cysokl/types/Primitives.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -35,13 +36,13 @@ constexpr float kDt = 1.0f / 60.0f;
 /// Capsule rings around every bone segment, smooth weights across joints.
 SkinnedMesh makeMesh(const Skeleton& skel) {
     SkinnedMesh m;
-    for (uint32_t b = 1; b < skel.boneCount(); ++b) {
-        const int16_t parent = skel.parent(b);
+    for (cysokl::u32 b = 1; b < skel.boneCount(); ++b) {
+        const cysokl::i16 parent = skel.parent(b);
         if (parent <= 0) {
             continue;
         }
-        const uint32_t P = static_cast<uint32_t>(parent);
-        const int16_t gp = skel.parent(P);
+        const cysokl::u32 P = static_cast<cysokl::u32>(parent);
+        const cysokl::i16 gp = skel.parent(P);
         const Vec3 p0 = translationOf(skel.bindModel(P));
         const Vec3 p1 = translationOf(skel.bindModel(b));
         const Vec3 axis = normalize(p1 - p0);
@@ -61,8 +62,8 @@ SkinnedMesh makeMesh(const Skeleton& skel) {
                     wG = (0.5f - t) * 0.6f;
                     wP = 1.0f - wG;
                 }
-                m.joints.push_back({static_cast<uint16_t>(P), static_cast<uint16_t>(b),
-                                    static_cast<uint16_t>(gp > 0 ? gp : 0), 0});
+                m.joints.push_back({static_cast<cysokl::u16>(P), static_cast<cysokl::u16>(b),
+                                    static_cast<cysokl::u16>(gp > 0 ? gp : 0), 0});
                 m.weights.push_back({wP, wC, wG, 0.0f});
             }
         }
@@ -142,7 +143,7 @@ struct World {
     }
     std::vector<Vec3> jointsOf(const std::vector<DualQuat>& palette) {
         std::vector<Vec3> j(skel.boneCount());
-        for (uint32_t i = 0; i < skel.boneCount(); ++i) {
+        for (cysokl::u32 i = 0; i < skel.boneCount(); ++i) {
             Quat r;
             Vec3 t;
             fromDualQuat(palette[i], r, t);
@@ -154,13 +155,13 @@ struct World {
 
 float maxDistance(const std::vector<Vec3>& x, const std::vector<Vec3>& y) {
     float m = 0.0f;
-    for (size_t i = 0; i < x.size() && i < y.size(); ++i) {
+    for (cysokl::usize i = 0; i < x.size() && i < y.size(); ++i) {
         m = std::max(m, distance(x[i], y[i]));
     }
     return m;
 }
 
-gpu::GpuAnimDriver driverOf(uint32_t clipA, float tA, uint32_t clipB, float tB, float alpha) {
+gpu::GpuAnimDriver driverOf(cysokl::u32 clipA, float tA, cysokl::u32 clipB, float tB, float alpha) {
     return gpu::GpuAnimDriver{clipA, tA, clipB, tB, alpha, 0, gpu::kDriverTierGpuBat | gpu::kDriverFlagActive, 0};
 }
 
@@ -172,7 +173,7 @@ void testBake(World& w) {
     CYK_CHECK(d.boneCount == w.skel.boneCount());
     CYK_CHECK(d.clipCount == 3);
     CYK_CHECK(d.encoding == gpu::kBatEncodingDualQuatSnorm16);
-    CYK_CHECK(w.bat.recordBytes() == static_cast<size_t>(d.totalFrames) * d.boneCount * 16u);
+    CYK_CHECK(w.bat.recordBytes() == static_cast<cysokl::usize>(d.totalFrames) * d.boneCount * 16u);
     CYK_CHECK(w.bat.gpuBuffer().size() == w.bat.recordBytes() + 16u * d.clipCount);
     CYK_CHECK(d.poseDataByteOffset == 16u * d.clipCount);
     std::printf("  BAT: %u frames x %u bones = %zu bytes, joint quantization error %.4f mm, adaptive rate up to "
@@ -180,13 +181,13 @@ void testBake(World& w) {
                 d.totalFrames, d.boneCount, br.gpuBytes, br.maxQuantizationError * 1000.0f, br.maxSampleRate,
                 br.maxInterpolationError * 1000.0f);
     CYK_CHECK(br.maxInterpolationError <= 0.0005f);
-    for (uint32_t c = 0; c < d.clipCount; ++c) {
+    for (cysokl::u32 c = 0; c < d.clipCount; ++c) {
         std::printf("    clip %u (%s): %u frames @ %.0f Hz\n", c, w.clips[c].name().c_str(), w.bat.clip(c).frameCount,
                     w.bat.clip(c).sampleRate);
     }
     CYK_CHECK(br.maxQuantizationError < 0.0003f);
     // ~100 clips of 1 s at 30 Hz on 40 bones ~= 1.9 MB (plan budget): bytes per bone-frame == 16.
-    CYK_CHECK(w.bat.recordBytes() / (static_cast<size_t>(d.totalFrames) * d.boneCount) == 16u);
+    CYK_CHECK(w.bat.recordBytes() / (static_cast<cysokl::usize>(d.totalFrames) * d.boneCount) == 16u);
     BakeReport vr;
     CYK_CHECK(bakeVatAtlas(w.mesh, w.bat, w.vat, &vr) == Status::Ok);
     std::printf("  VAT: %u frames x %u vertices = %zu bytes, delta quantization error %.4f mm (scale %.3f m)\n",
@@ -195,7 +196,7 @@ void testBake(World& w) {
     CYK_CHECK(w.vat.desc().totalFrames == d.totalFrames);
     CYK_CHECK(vr.maxQuantizationError < 0.0001f);
     // Codec round trips.
-    std::vector<uint8_t> bytes;
+    std::vector<cysokl::u8> bytes;
     CYK_CHECK(w.bat.encode(bytes) == Status::Ok);
     BatAtlas bat2;
     CYK_CHECK(bat2.decode(bytes) == Status::Ok);
@@ -210,7 +211,7 @@ void testBake(World& w) {
     s.tag = kTagBatAtlas;
     CYK_CHECK(w.bat.encode(s.bytes) == Status::Ok);
     asset.sections.push_back(s);
-    std::vector<uint8_t> file;
+    std::vector<cysokl::u8> file;
     CYK_CHECK(writeCykine(asset, file) == Status::Ok);
     CykineAsset loaded;
     CYK_CHECK(readCykine(file, loaded) == Status::Ok && loaded.findSection(kTagBatAtlas) != nullptr);
@@ -220,9 +221,9 @@ void testCpuBatParity(World& w) {
     CYK_SECTION("parity: CPU skeleton pose == GPU BAT reference decode");
     float keyErr = 0.0f, midErr = 0.0f, fadeErr = 0.0f, keyVert = 0.0f;
     std::vector<DualQuat> cpu, gpuPal(w.skel.boneCount());
-    for (uint32_t c = 0; c < 3; ++c) {
+    for (cysokl::u32 c = 0; c < 3; ++c) {
         const gpu::GpuAtlasClip& ac = w.bat.clip(c);
-        for (uint32_t f = 0; f < ac.frameCount; ++f) {
+        for (cysokl::u32 f = 0; f < ac.frameCount; ++f) {
             const float t = static_cast<float>(f) / static_cast<float>(ac.frameCount - 1);
             const gpu::GpuAnimDriver d = driverOf(c, t, c, t, 0.0f);
             w.cpuPalette(d, cpu);
@@ -257,7 +258,7 @@ void testVatBatParity(World& w) {
     Rng rng;
     float worst = 0.0f, fade = 0.0f;
     for (int i = 0; i < 300; ++i) {
-        const uint32_t ca = static_cast<uint32_t>(rng.next01() * 2.99f);
+        const cysokl::u32 ca = static_cast<cysokl::u32>(rng.next01() * 2.99f);
         const gpu::GpuAnimDriver d = driverOf(ca, rng.next01(), ca, 0.0f, 0.0f);
         worst = std::max(worst, maxDistance(w.vatVertices(d), w.batVertices(d)));
         const gpu::GpuAnimDriver f = driverOf(1, 0.3f, 2, 0.3f, rng.next01());
@@ -273,12 +274,12 @@ void testVatBatParity(World& w) {
     CYK_CHECK(mgr.create(4, durations) == Status::Ok);
     AgentDesc ad;
     ad.tier = AnimTier::GpuVat;
-    const uint32_t a = static_cast<uint32_t>(mgr.addAgent(ad));
+    const cysokl::u32 a = static_cast<cysokl::u32>(mgr.addAgent(ad));
     mgr.updateTiers(kDt, {0, 0, 0});
     CYK_CHECK((mgr.driver(a).flags & gpu::kDriverTierMask) == gpu::kDriverTierGpuVat);
     mgr.play(a, 2, 0.2f);
     mgr.updateTiers(kDt, {0, 0, 0});
-    const uint32_t flags = mgr.driver(a).flags;
+    const cysokl::u32 flags = mgr.driver(a).flags;
     CYK_CHECK((flags & gpu::kDriverTierMask) == gpu::kDriverTierGpuBat && (flags & gpu::kDriverFlagVatViaBat) != 0);
     CYK_CHECK(mgr.tier(a) == AnimTier::GpuVat);
     for (int i = 0; i < 20; ++i) {
@@ -289,15 +290,15 @@ void testVatBatParity(World& w) {
 
 /// What the renderer shows: GPU tiers follow the *driver* tier bits (a VAT agent
 /// crossfading is rendered by the BAT path), CPU tiers the promoter slot palette.
-std::vector<Vec3> displayed(World& w, const AnimTierManager& mgr, const OnDemandPromoter& prom, uint32_t agent) {
+std::vector<Vec3> displayed(World& w, const AnimTierManager& mgr, const OnDemandPromoter& prom, cysokl::u32 agent) {
     const AnimTier t = mgr.tier(agent);
     const gpu::GpuAnimDriver& d = mgr.driver(agent);
-    const uint32_t gpuTier = d.flags & gpu::kDriverTierMask;
+    const cysokl::u32 gpuTier = d.flags & gpu::kDriverTierMask;
     if (t == AnimTier::GpuVat || t == AnimTier::GpuBat) {
         return gpuTier == gpu::kDriverTierGpuVat ? w.vatVertices(d) : w.batVertices(d);
     }
-    const int32_t slot = prom.slotOf(agent);
-    const auto dqs = prom.slotDualQuats(static_cast<uint32_t>(slot));
+    const cysokl::i32 slot = prom.slotOf(agent);
+    const auto dqs = prom.slotDualQuats(static_cast<cysokl::u32>(slot));
     return w.skinWith(std::vector<DualQuat>(dqs.begin(), dqs.end()));
 }
 
@@ -315,15 +316,15 @@ void testPromotion(World& w) {
     ad.clip = 1;
     ad.tier = AnimTier::GpuVat;
     ad.position = {0, 0, 200};
-    const int32_t hero = mgr.addAgent(ad);
+    const cysokl::i32 hero = mgr.addAgent(ad);
     CYK_CHECK(hero >= 0);
     for (int i = 0; i < 500; ++i) {
         AgentDesc crowd = ad;
-        crowd.clip = static_cast<uint32_t>(i % 3);
+        crowd.clip = static_cast<cysokl::u32>(i % 3);
         crowd.startTime = static_cast<float>(i) / 500.0f;
         CYK_CHECK(mgr.addAgent(crowd) >= 0);
     }
-    const uint32_t agent = static_cast<uint32_t>(hero);
+    const cysokl::u32 agent = static_cast<cysokl::u32>(hero);
     const Vec3 cam{0, 0, 0};
     auto frame = [&]() {
         mgr.updateTiers(kDt, cam);
@@ -431,7 +432,7 @@ void testTierManager(const World& w) {
     }
     AnimTierManager mgr;
     CYK_CHECK(mgr.create(50000, durations) == Status::Ok);
-    for (uint32_t i = 0; i < 50000; ++i) {
+    for (cysokl::u32 i = 0; i < 50000; ++i) {
         AgentDesc d;
         d.clip = i % 3;
         d.speed = 1.0f;
@@ -460,7 +461,7 @@ void testTierManager(const World& w) {
     CYK_CHECK(mgr.driver(3).clipA == 2 && mgr.driver(3).blendAlpha == 0.0f);
     // Hysteresis: 0 (hero) moves away from the camera.
     TierSettings ts;
-    const uint32_t hero = 0;
+    const cysokl::u32 hero = 0;
     auto at = [&](float z) {
         mgr.setPosition(hero, {0, 0, z});
         mgr.refreshDesiredTiers({0, 0, 0});

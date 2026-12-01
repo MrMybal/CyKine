@@ -9,7 +9,7 @@
 #pragma once
 
 #include <cstddef>
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <span>
 
 #include "cykine/clip/AnimClip.h"
@@ -29,8 +29,8 @@ struct BatVatBakeSettings {
 };
 
 struct BakeReport {
-    size_t gpuBytes = 0;
-    uint32_t totalFrames = 0;
+    cysokl::usize gpuBytes = 0;
+    cysokl::u32 totalFrames = 0;
     float maxQuantizationError = 0.0f;   // meters (joint positions for BAT, vertices for VAT)
     float maxInterpolationError = 0.0f;  // meters, BAT vs VAT between baked frames (unquantized)
     float maxSampleRate = 0.0f;          // highest per-clip rate selected

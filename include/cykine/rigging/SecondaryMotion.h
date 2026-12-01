@@ -4,7 +4,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <span>
 #include <vector>
 
@@ -16,7 +16,7 @@
 namespace cykine {
 
 struct SecondaryChainDesc {
-    std::vector<uint32_t> bones;  // root (animated, pinned) .. tip; consecutive parent/child
+    std::vector<cysokl::u32> bones;  // root (animated, pinned) .. tip; consecutive parent/child
     float stiffness = 0.15f;      // pull toward the animated pose per sub-step [0..1]
     float damping = 0.08f;        // velocity damping per sub-step [0..1]
     float gravityScale = 1.0f;
@@ -40,8 +40,8 @@ private:
         Vec3 previous{};
     };
     struct Chain {
-        uint32_t first = 0;
-        uint32_t count = 0;
+        cysokl::u32 first = 0;
+        cysokl::u32 count = 0;
         float stiffness = 0.0f;
         float damping = 0.0f;
         float gravityScale = 1.0f;
@@ -50,7 +50,7 @@ private:
 
     const Skeleton* skeleton_ = nullptr;
     std::vector<Chain> chains_;
-    std::vector<uint32_t> bones_;
+    std::vector<cysokl::u32> bones_;
     std::vector<float> lengths_;
     std::vector<Particle> particles_;
     std::vector<Vec3> animated_;

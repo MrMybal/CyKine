@@ -4,7 +4,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <span>
 
 #include "cykine/core/Status.h"
@@ -28,12 +28,12 @@ public:
     virtual bool raycast(Vec3 origin, Vec3 direction, float maxDistance, RaycastHit& hit) const = 0;
 };
 
-inline constexpr uint32_t kMaxFootLockFeet = 4;
+inline constexpr cysokl::u32 kMaxFootLockFeet = 4;
 
 struct FootDesc {
-    uint32_t hip = 0;     // thigh
-    uint32_t knee = 0;    // calf
-    uint32_t ankle = 0;   // foot
+    cysokl::u32 hip = 0;     // thigh
+    cysokl::u32 knee = 0;    // calf
+    cysokl::u32 ankle = 0;   // foot
     float ankleHeight = 0.05f;  // ankle height above the sole (meters)
 };
 
@@ -58,7 +58,7 @@ struct FootState {
 
 class FootLock {
 public:
-    Status create(const Skeleton& skeleton, std::span<const FootDesc> feet, uint32_t pelvis,
+    Status create(const Skeleton& skeleton, std::span<const FootDesc> feet, cysokl::u32 pelvis,
                   const FootLockSettings& settings);
     void reset() { initialized_ = false; }
 
@@ -68,16 +68,16 @@ public:
     void update(float dt, const Transform& characterWorld, const ITerrainRaycastProvider* terrain, LocalPose& local,
                 ModelPose& model);
 
-    uint32_t footCount() const { return footCount_; }
-    const FootState& foot(uint32_t i) const { return states_[i]; }
+    cysokl::u32 footCount() const { return footCount_; }
+    const FootState& foot(cysokl::u32 i) const { return states_[i]; }
     float pelvisOffset() const { return pelvisOffset_; }
 
 private:
     const Skeleton* skeleton_ = nullptr;
     FootDesc feet_[kMaxFootLockFeet];
     FootState states_[kMaxFootLockFeet];
-    uint32_t footCount_ = 0;
-    uint32_t pelvis_ = 0;
+    cysokl::u32 footCount_ = 0;
+    cysokl::u32 pelvis_ = 0;
     FootLockSettings settings_{};
     float pelvisOffset_ = 0.0f;
     bool initialized_ = false;

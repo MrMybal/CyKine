@@ -2,11 +2,11 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 
 namespace cykine {
 
-enum class Status : uint32_t {
+enum class Status : cysokl::u32 {
     Ok = 0,
     InvalidArgument,
     OutOfMemory,

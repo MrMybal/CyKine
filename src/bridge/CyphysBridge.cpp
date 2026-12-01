@@ -71,10 +71,10 @@ Status CyphysRigBridge::create(cyphys::PhysicsWorld& world, cyphys::JointManager
         return s;
     }
     localToModel(skeleton, pose, model);
-    std::vector<int32_t> bodyOfBone(skeleton.boneCount(), -1);
+    std::vector<cysokl::i32> bodyOfBone(skeleton.boneCount(), -1);
     bodies_.resize(bones.size());
-    for (size_t i = 0; i < bones.size(); ++i) {
-        const uint32_t bone = bones[i].bone;
+    for (cysokl::usize i = 0; i < bones.size(); ++i) {
+        const cysokl::u32 bone = bones[i].bone;
         if (bone >= skeleton.boneCount()) {
             destroy();
             return Status::InvalidArgument;
@@ -83,16 +83,16 @@ Status CyphysRigBridge::create(cyphys::PhysicsWorld& world, cyphys::JointManager
         b.bone = bone;
         b.mass = bones[i].mass;
         // Parent body = closest simulated ancestor.
-        for (int32_t a = skeleton.parent(bone); a >= 0; a = skeleton.parent(static_cast<uint32_t>(a))) {
-            if (bodyOfBone[static_cast<uint32_t>(a)] >= 0) {
-                b.parent = bodyOfBone[static_cast<uint32_t>(a)];
+        for (cysokl::i32 a = skeleton.parent(bone); a >= 0; a = skeleton.parent(static_cast<cysokl::u32>(a))) {
+            if (bodyOfBone[static_cast<cysokl::u32>(a)] >= 0) {
+                b.parent = bodyOfBone[static_cast<cysokl::u32>(a)];
                 break;
             }
         }
         // Segment toward the first child (bind space) defines the capsule axis (+Y).
         Vec3 segment{0, 0.1f, 0};
-        for (uint32_t c = bone + 1; c < skeleton.boneCount(); ++c) {
-            if (skeleton.parent(c) == static_cast<int16_t>(bone)) {
+        for (cysokl::u32 c = bone + 1; c < skeleton.boneCount(); ++c) {
+            if (skeleton.parent(c) == static_cast<cysokl::i16>(bone)) {
                 segment = skeleton.bindLocal(c).translation;
                 break;
             }
@@ -113,10 +113,10 @@ Status CyphysRigBridge::create(cyphys::PhysicsWorld& world, cyphys::JointManager
         desc.filter.channel = settings.channel;
         desc.userData = bone;
         b.id = world.createBody(desc);
-        bodyOfBone[bone] = static_cast<int32_t>(i);
+        bodyOfBone[bone] = static_cast<cysokl::i32>(i);
         b.drive.targetLocalRotation = pose.rotation(bone);
         if (b.parent >= 0) {
-            const Body& p = bodies_[static_cast<uint32_t>(b.parent)];
+            const Body& p = bodies_[static_cast<cysokl::u32>(b.parent)];
             const Transform parentBody = fromWorldTransform(world.getBodyTransform(p.id));
             const Transform childBody = fromWorldTransform(desc.transform);
             Transform jointWorld;
@@ -141,7 +141,7 @@ Status CyphysRigBridge::create(cyphys::PhysicsWorld& world, cyphys::JointManager
         }
     }
     // Capsule inertias (solid capsule approximated as a cylinder spanning the segment).
-    for (size_t i = 0; i < bodies_.size(); ++i) {
+    for (cysokl::usize i = 0; i < bodies_.size(); ++i) {
         Body& b = bodies_[i];
         const float r = std::max(bones[i].radius, 0.01f);
         const float len = std::max(2.0f * length(b.offset.translation), 2.0f * r);
@@ -166,8 +166,8 @@ Status CyphysRigBridge::create(cyphys::PhysicsWorld& world, cyphys::JointManager
 }
 
 void CyphysRigBridge::readBodies(std::span<PhysicsBodyState> out) const {
-    const size_t n = out.size() < bodies_.size() ? out.size() : bodies_.size();
-    for (size_t i = 0; i < n; ++i) {
+    const cysokl::usize n = out.size() < bodies_.size() ? out.size() : bodies_.size();
+    for (cysokl::usize i = 0; i < n; ++i) {
         const Body& b = bodies_[i];
         const Transform body = fromWorldTransform(world_->getBodyTransform(b.id));
         const Transform bone = compose(body, inverse(b.offset));
@@ -183,9 +183,9 @@ void CyphysRigBridge::readBodies(std::span<PhysicsBodyState> out) const {
 }
 
 void CyphysRigBridge::setKinematicTargets(std::span<const Transform> worldTransforms, float dt) {
-    const size_t n = worldTransforms.size() < bodies_.size() ? worldTransforms.size() : bodies_.size();
+    const cysokl::usize n = worldTransforms.size() < bodies_.size() ? worldTransforms.size() : bodies_.size();
     const float inv = dt > 0.0f ? 1.0f / dt : 0.0f;
-    for (size_t i = 0; i < n; ++i) {
+    for (cysokl::usize i = 0; i < n; ++i) {
         Body& b = bodies_[i];
         if (b.mode != PhysicsBodyMode::Kinematic) {
             continue;
@@ -199,13 +199,13 @@ void CyphysRigBridge::setKinematicTargets(std::span<const Transform> worldTransf
 }
 
 void CyphysRigBridge::writeDrives(std::span<const JointDriveTarget> drives) {
-    const size_t n = drives.size() < bodies_.size() ? drives.size() : bodies_.size();
-    for (size_t i = 0; i < n; ++i) {
+    const cysokl::usize n = drives.size() < bodies_.size() ? drives.size() : bodies_.size();
+    for (cysokl::usize i = 0; i < n; ++i) {
         bodies_[i].drive = drives[i];
     }
 }
 
-void CyphysRigBridge::setBodyMode(uint32_t body, PhysicsBodyMode mode) {
+void CyphysRigBridge::setBodyMode(cysokl::u32 body, PhysicsBodyMode mode) {
     Body& b = bodies_[body];
     if (b.mode == mode) {
         return;
@@ -216,13 +216,13 @@ void CyphysRigBridge::setBodyMode(uint32_t body, PhysicsBodyMode mode) {
                               b.mass);
 }
 
-void CyphysRigBridge::applyImpulse(uint32_t body, Vec3 impulse, Vec3 worldPoint) {
+void CyphysRigBridge::applyImpulse(cysokl::u32 body, Vec3 impulse, Vec3 worldPoint) {
     world_->applyImpulseAtPoint(bodies_[body].id, toCyphys(impulse), toCyphysPos(worldPoint));
 }
 
 void CyphysRigBridge::teleport(std::span<const PhysicsBodyState> states) {
-    const size_t n = states.size() < bodies_.size() ? states.size() : bodies_.size();
-    for (size_t i = 0; i < n; ++i) {
+    const cysokl::usize n = states.size() < bodies_.size() ? states.size() : bodies_.size();
+    for (cysokl::usize i = 0; i < n; ++i) {
         placeBody(bodies_[i], Transform{states[i].rotation, states[i].position, {1, 1, 1}}, states[i].linearVelocity,
                   states[i].angularVelocity);
     }
@@ -239,7 +239,7 @@ void CyphysRigBridge::applyDrives(float dt) {
         if (b.parent < 0 || b.mode != PhysicsBodyMode::Dynamic || b.drive.physicsWeight <= 0.0f) {
             continue;
         }
-        const Body& p = bodies_[static_cast<uint32_t>(b.parent)];
+        const Body& p = bodies_[static_cast<cysokl::u32>(b.parent)];
         const Quat parentRot = boneFrame(p).rotation;
         const Quat childRot = boneFrame(b).rotation;
         const Quat local = normalize(conjugate(parentRot) * childRot);
@@ -266,10 +266,10 @@ void CyphysRigBridge::applyDrives(float dt) {
     }
 }
 
-void CyphysRigBridge::step(cyphys::PhysicsWorld& world, float dt, uint32_t subSteps) {
-    const uint32_t n = subSteps == 0 ? 1u : subSteps;
+void CyphysRigBridge::step(cyphys::PhysicsWorld& world, float dt, cysokl::u32 subSteps) {
+    const cysokl::u32 n = subSteps == 0 ? 1u : subSteps;
     const float h = dt / static_cast<float>(n);
-    for (uint32_t i = 0; i < n; ++i) {
+    for (cysokl::u32 i = 0; i < n; ++i) {
         applyDrives(h);
         world.step(h);
     }

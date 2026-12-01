@@ -15,7 +15,7 @@ Status BlendSpace1D::build(std::span<const BlendSample> samples) {
     samples_.assign(samples.begin(), samples.end());
     std::stable_sort(samples_.begin(), samples_.end(),
                      [](const BlendSample& a, const BlendSample& b) { return a.position.x < b.position.x; });
-    for (size_t i = 1; i < samples_.size(); ++i) {
+    for (cysokl::usize i = 1; i < samples_.size(); ++i) {
         if (samples_[i].position.x == samples_[i - 1].position.x) {
             return Status::InvalidArgument;
         }
@@ -23,8 +23,8 @@ Status BlendSpace1D::build(std::span<const BlendSample> samples) {
     return Status::Ok;
 }
 
-uint32_t BlendSpace1D::evaluate(float x, BlendWeight out[2]) const {
-    const uint32_t n = sampleCount();
+cysokl::u32 BlendSpace1D::evaluate(float x, BlendWeight out[2]) const {
+    const cysokl::u32 n = sampleCount();
     if (n == 0) {
         return 0;
     }
@@ -36,7 +36,7 @@ uint32_t BlendSpace1D::evaluate(float x, BlendWeight out[2]) const {
         out[0] = {n - 1, 1.0f};
         return 1;
     }
-    for (uint32_t i = 0; i + 1 < n; ++i) {
+    for (cysokl::u32 i = 0; i + 1 < n; ++i) {
         const float x0 = samples_[i].position.x;
         const float x1 = samples_[i + 1].position.x;
         if (x >= x0 && x <= x1) {
@@ -91,7 +91,7 @@ Status BlendSpace2D::build(std::span<const BlendSample> samples) {
     samples_.assign(samples.begin(), samples.end());
     triangles_.clear();
     hull_.clear();
-    const uint32_t n = sampleCount();
+    const cysokl::u32 n = sampleCount();
     if (n >= 3) {
         Vec2 mn = samples_[0].position, mx = samples_[0].position;
         for (const BlendSample& s : samples_) {
@@ -109,7 +109,7 @@ Status BlendSpace2D::build(std::span<const BlendSample> samples) {
         pts.push_back({mid.x, mid.y + 20.0f * span});
         pts.push_back({mid.x + 20.0f * span, mid.y - span});
         std::vector<Triangle> tris{{n, n + 1, n + 2}};
-        for (uint32_t i = 0; i < n; ++i) {
+        for (cysokl::u32 i = 0; i < n; ++i) {
             const Vec2 p = pts[i];
             std::vector<Edge> poly;
             std::vector<Triangle> keep;
@@ -161,8 +161,8 @@ Status BlendSpace2D::build(std::span<const BlendSample> samples) {
             }
         }
     } else {
-        for (uint32_t a = 0; a < n; ++a) {
-            for (uint32_t b = a + 1; b < n; ++b) {
+        for (cysokl::u32 a = 0; a < n; ++a) {
+            for (cysokl::u32 b = a + 1; b < n; ++b) {
                 hull_.push_back({a, b});
             }
         }
@@ -170,8 +170,8 @@ Status BlendSpace2D::build(std::span<const BlendSample> samples) {
     return Status::Ok;
 }
 
-uint32_t BlendSpace2D::evaluate(Vec2 p, BlendWeight out[3]) const {
-    const uint32_t n = sampleCount();
+cysokl::u32 BlendSpace2D::evaluate(Vec2 p, BlendWeight out[3]) const {
+    const cysokl::u32 n = sampleCount();
     if (n == 0) {
         return 0;
     }

@@ -25,12 +25,12 @@ constexpr const char* kArkitNames[kArkitBlendshapeCount] = {
 
 }  // namespace
 
-const char* arkitBlendshapeName(uint32_t index) {
+const char* arkitBlendshapeName(cysokl::u32 index) {
     return index < kArkitBlendshapeCount ? kArkitNames[index] : "";
 }
 
 // --- MorphTargetSet -------------------------------------------------------------------
-Status MorphTargetSet::add(MorphTarget target, uint32_t vertexCount) {
+Status MorphTargetSet::add(MorphTarget target, cysokl::u32 vertexCount) {
     if (target.vertices.size() != target.positionDeltas.size() ||
         (!target.normalDeltas.empty() && target.normalDeltas.size() != target.vertices.size())) {
         return Status::InvalidArgument;
@@ -38,7 +38,7 @@ Status MorphTargetSet::add(MorphTarget target, uint32_t vertexCount) {
     if (!targets_.empty() && vertexCount != vertexCount_) {
         return Status::InvalidArgument;
     }
-    for (const uint32_t v : target.vertices) {
+    for (const cysokl::u32 v : target.vertices) {
         if (v >= vertexCount) {
             return Status::InvalidArgument;
         }
@@ -51,27 +51,27 @@ Status MorphTargetSet::add(MorphTarget target, uint32_t vertexCount) {
     return Status::Ok;
 }
 
-int32_t MorphTargetSet::find(CurveId id) const {
-    for (size_t i = 0; i < targets_.size(); ++i) {
+cysokl::i32 MorphTargetSet::find(CurveId id) const {
+    for (cysokl::usize i = 0; i < targets_.size(); ++i) {
         if (targets_[i].id == id) {
-            return static_cast<int32_t>(i);
+            return static_cast<cysokl::i32>(i);
         }
     }
     return -1;
 }
 
 void MorphTargetSet::apply(std::span<const Vec3> base, const float* weights, std::span<Vec3> out, float minWeight) const {
-    const size_t n = std::min(base.size(), out.size());
+    const cysokl::usize n = std::min(base.size(), out.size());
     if (out.data() != base.data()) {
         std::memcpy(out.data(), base.data(), n * sizeof(Vec3));
     }
-    for (size_t t = 0; t < targets_.size(); ++t) {
+    for (cysokl::usize t = 0; t < targets_.size(); ++t) {
         const float w = weights[t];
         if (w < minWeight && w > -minWeight) {
             continue;
         }
         const MorphTarget& m = targets_[t];
-        for (size_t k = 0; k < m.vertices.size(); ++k) {
+        for (cysokl::usize k = 0; k < m.vertices.size(); ++k) {
             if (m.vertices[k] < n) {
                 out[m.vertices[k]] += m.positionDeltas[k] * w;
             }
@@ -79,10 +79,10 @@ void MorphTargetSet::apply(std::span<const Vec3> base, const float* weights, std
     }
 }
 
-Status MorphTargetSet::encode(std::vector<uint8_t>& out) const {
+Status MorphTargetSet::encode(std::vector<cysokl::u8>& out) const {
     BinaryWriter w;
     w.u32(vertexCount_);
-    w.u32(static_cast<uint32_t>(targets_.size()));
+    w.u32(static_cast<cysokl::u32>(targets_.size()));
     for (const MorphTarget& t : targets_) {
         w.str(t.name);
         w.u64(t.id.value);
@@ -94,12 +94,12 @@ Status MorphTargetSet::encode(std::vector<uint8_t>& out) const {
     return Status::Ok;
 }
 
-Status MorphTargetSet::decode(std::span<const uint8_t> bytes) {
+Status MorphTargetSet::decode(std::span<const cysokl::u8> bytes) {
     BinaryReader r(bytes);
-    const uint32_t vc = r.u32();
-    const uint32_t n = r.u32();
+    const cysokl::u32 vc = r.u32();
+    const cysokl::u32 n = r.u32();
     MorphTargetSet set;
-    for (uint32_t i = 0; i < n && r.ok(); ++i) {
+    for (cysokl::u32 i = 0; i < n && r.ok(); ++i) {
         MorphTarget t;
         t.name = r.str();
         t.id = CurveId(r.u64());
@@ -122,7 +122,7 @@ Status MorphTargetSet::decode(std::span<const uint8_t> bytes) {
 Status FacialRig::create(const FacialRigDesc& desc, const MorphTargetSet& targets) {
     std::vector<std::string> names = desc.channels;
     if (names.empty()) {
-        for (uint32_t i = 0; i < kArkitBlendshapeCount; ++i) {
+        for (cysokl::u32 i = 0; i < kArkitBlendshapeCount; ++i) {
             names.emplace_back(kArkitNames[i]);
         }
     }
@@ -130,17 +130,17 @@ Status FacialRig::create(const FacialRigDesc& desc, const MorphTargetSet& target
     for (const std::string& n : names) {
         channelIds_.push_back(CurveId(std::string_view(n)));
     }
-    const uint32_t cc = channelCount();
+    const cysokl::u32 cc = channelCount();
     channels_.assign(cc, 0.0f);
     overrideValue_.assign(cc, 0.0f);
     overrideWeight_.assign(cc, 0.0f);
     targetCount_ = targets.count();
     mappings_ = desc.mappings;
     if (mappings_.empty()) {
-        for (uint32_t c = 0; c < cc; ++c) {
-            const int32_t t = targets.find(channelIds_[c]);
+        for (cysokl::u32 c = 0; c < cc; ++c) {
+            const cysokl::i32 t = targets.find(channelIds_[c]);
             if (t >= 0) {
-                mappings_.push_back({c, static_cast<uint32_t>(t), 1.0f});
+                mappings_.push_back({c, static_cast<cysokl::u32>(t), 1.0f});
             }
         }
     }
@@ -164,24 +164,24 @@ Status FacialRig::create(const FacialRigDesc& desc, const MorphTargetSet& target
     return Status::Ok;
 }
 
-int32_t FacialRig::findChannel(CurveId id) const {
-    for (size_t i = 0; i < channelIds_.size(); ++i) {
+cysokl::i32 FacialRig::findChannel(CurveId id) const {
+    for (cysokl::usize i = 0; i < channelIds_.size(); ++i) {
         if (channelIds_[i] == id) {
-            return static_cast<int32_t>(i);
+            return static_cast<cysokl::i32>(i);
         }
     }
     return -1;
 }
 
-Status FacialRig::bindClip(const AnimClip& clip, std::vector<int32_t>& binding) const {
+Status FacialRig::bindClip(const AnimClip& clip, std::vector<cysokl::i32>& binding) const {
     binding.assign(clip.curveCount(), -1);
-    for (uint32_t c = 0; c < clip.curveCount(); ++c) {
+    for (cysokl::u32 c = 0; c < clip.curveCount(); ++c) {
         binding[c] = findChannel(clip.curveId(c));
     }
     return Status::Ok;
 }
 
-void FacialRig::setOverride(uint32_t channel, float value, float weight) {
+void FacialRig::setOverride(cysokl::u32 channel, float value, float weight) {
     if (channel < channelCount()) {
         overrideValue_[channel] = value;
         overrideWeight_[channel] = saturate(weight);
@@ -194,20 +194,20 @@ void FacialRig::clearOverrides() {
     }
 }
 
-void FacialRig::evaluate(std::span<const float> curveValues, std::span<const int32_t> binding, MorphWeights& out) {
+void FacialRig::evaluate(std::span<const float> curveValues, std::span<const cysokl::i32> binding, MorphWeights& out) {
     for (float& c : channels_) {
         c = 0.0f;
     }
-    const size_t n = std::min(curveValues.size(), binding.size());
-    for (size_t i = 0; i < n; ++i) {
+    const cysokl::usize n = std::min(curveValues.size(), binding.size());
+    for (cysokl::usize i = 0; i < n; ++i) {
         if (binding[i] >= 0) {
-            channels_[static_cast<uint32_t>(binding[i])] = curveValues[i];
+            channels_[static_cast<cysokl::u32>(binding[i])] = curveValues[i];
         }
     }
-    for (uint32_t c = 0; c < channelCount(); ++c) {
+    for (cysokl::u32 c = 0; c < channelCount(); ++c) {
         channels_[c] = saturate(lerp(channels_[c], overrideValue_[c], overrideWeight_[c]));
     }
-    for (uint32_t t = 0; t < out.count(); ++t) {
+    for (cysokl::u32 t = 0; t < out.count(); ++t) {
         out[t] = 0.0f;
     }
     for (const FacsMapping& m : mappings_) {

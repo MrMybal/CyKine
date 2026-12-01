@@ -3,6 +3,7 @@
 // ceiling / slope, secondary motion, FACS + morph targets, retargeting
 // human 1.80 m -> giant 3.20 m (A-pose, longer arms), zero allocation.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
+#include <cysokl/types/Primitives.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -28,10 +29,10 @@ constexpr float kDt = 1.0f / 60.0f;
 
 void stancePose(const Skeleton& skel, LocalPose& pose) {
     pose.setBind(skel);
-    for (uint32_t side = 0; side < 2; ++side) {
-        const uint32_t thigh = side == 0 ? kLThigh : kRThigh;
-        const uint32_t calf = side == 0 ? kLCalf : kRCalf;
-        const uint32_t foot = side == 0 ? kLFoot : kRFoot;
+    for (cysokl::u32 side = 0; side < 2; ++side) {
+        const cysokl::u32 thigh = side == 0 ? kLThigh : kRThigh;
+        const cysokl::u32 calf = side == 0 ? kLCalf : kRCalf;
+        const cysokl::u32 foot = side == 0 ? kLFoot : kRFoot;
         pose.setRotation(thigh, quatFromAxisAngle({1, 0, 0}, -0.15f));
         pose.setRotation(calf, quatFromAxisAngle({1, 0, 0}, 0.30f));
         pose.setRotation(foot, quatFromAxisAngle({1, 0, 0}, -0.15f));
@@ -42,7 +43,7 @@ void stancePose(const Skeleton& skel, LocalPose& pose) {
     pose.setRotation(kRForeArm, quatFromAxisAngle({0, 1, 0}, -0.4f));
 }
 
-float interiorAngle(const ModelPose& m, uint32_t a, uint32_t b, uint32_t c) {
+float interiorAngle(const ModelPose& m, cysokl::u32 a, cysokl::u32 b, cysokl::u32 c) {
     const Vec3 u = normalize(m.position(a) - m.position(b));
     const Vec3 v = normalize(m.position(c) - m.position(b));
     return std::acos(clamp(dot(u, v), -1.0f, 1.0f));
@@ -124,7 +125,7 @@ void testAim(const Skeleton& skel) {
     LocalPose pose;
     ModelPose model;
     CYK_CHECK(pose.create(skel) == Status::Ok && model.create(skel) == Status::Ok);
-    const uint32_t chain[] = {kSpine, kChest, kNeck, kHead};
+    const cysokl::u32 chain[] = {kSpine, kChest, kNeck, kHead};
     const float dist[] = {0.1f, 0.2f, 0.3f, 0.4f};
     stancePose(skel, pose);
     localToModel(skel, pose, model);
@@ -135,7 +136,7 @@ void testAim(const Skeleton& skel) {
     std::printf("  aim error = %.4f deg\n", r.error * 180.0f / kPi);
     CYK_CHECK(r.error < 0.5f * kPi / 180.0f);
     // Every chain bone took part of the rotation.
-    for (const uint32_t b : chain) {
+    for (const cysokl::u32 b : chain) {
         CYK_CHECK(quatAngle(pose.rotation(b)) > 1.0e-3f);
     }
     // Cone limit: a target behind the character.
@@ -154,7 +155,7 @@ void testFabrik(const Skeleton& skel) {
     LocalPose pose;
     ModelPose model;
     CYK_CHECK(pose.create(skel) == Status::Ok && model.create(skel) == Status::Ok);
-    const uint32_t chain[] = {kLClavicle, kLUpperArm, kLForeArm, kLHand, kLFinger};
+    const cysokl::u32 chain[] = {kLClavicle, kLUpperArm, kLForeArm, kLHand, kLFinger};
     stancePose(skel, pose);
     localToModel(skel, pose, model);
     FabrikSettings s;
@@ -420,21 +421,21 @@ void testFacial(const Skeleton& skel) {
     CYK_SECTION("facial rig: ARKit 52 channels, curves, overrides, correctives, morphs, jaw driver");
     CYK_CHECK(std::strcmp(arkitBlendshapeName(17), "jawOpen") == 0);
     CYK_CHECK(std::strcmp(arkitBlendshapeName(51), "tongueOut") == 0);
-    const uint32_t vertexCount = 100;
+    const cysokl::u32 vertexCount = 100;
     MorphTargetSet targets;
-    for (uint32_t i = 0; i < kArkitBlendshapeCount; ++i) {
+    for (cysokl::u32 i = 0; i < kArkitBlendshapeCount; ++i) {
         MorphTarget t;
         t.name = arkitBlendshapeName(i);
         t.vertices = {i, (i + 50) % vertexCount};
         t.positionDeltas = {{0.0f, 0.01f * static_cast<float>(i + 1), 0.0f}, {0.001f, 0.0f, 0.0f}};
         CYK_CHECK(targets.add(std::move(t), vertexCount) == Status::Ok);
     }
-    std::vector<uint8_t> bytes;
+    std::vector<cysokl::u8> bytes;
     CYK_CHECK(targets.encode(bytes) == Status::Ok);
     MorphTargetSet decoded;
     CYK_CHECK(decoded.decode(bytes) == Status::Ok && decoded.count() == kArkitBlendshapeCount);
     FacialRigDesc desc;
-    const uint32_t jaw = 17, blinkL = 0, mouthClose = 18;
+    const cysokl::u32 jaw = 17, blinkL = 0, mouthClose = 18;
     desc.correctives = {{jaw, blinkL, mouthClose, 0.5f}};
     desc.boneDrivers = {{jaw, kHead, {1, 0, 0}, 0.35f}};
     FacialRig rig;
@@ -444,9 +445,9 @@ void testFacial(const Skeleton& skel) {
     p.withCurves = true;
     AnimClip clip;
     CYK_CHECK(compressClip(skel, makeLocomotionClip(skel, p), CompressionSettings{}, clip) == Status::Ok);
-    std::vector<int32_t> binding;
+    std::vector<cysokl::i32> binding;
     CYK_CHECK(rig.bindClip(clip, binding) == Status::Ok);
-    CYK_CHECK(binding.size() == 3 && binding[0] == static_cast<int32_t>(jaw) && binding[1] == 0 && binding[2] == 43);
+    CYK_CHECK(binding.size() == 3 && binding[0] == static_cast<cysokl::i32>(jaw) && binding[1] == 0 && binding[2] == 43);
     ClipSampler sampler;
     CYK_CHECK(sampler.create(skel) == Status::Ok);
     MorphWeights weights;
@@ -483,7 +484,7 @@ void testFacial(const Skeleton& skel) {
 std::vector<BoneDesc> giantDescs() {
     std::vector<BoneDesc> d = humanoidDescs(3.20f);
     // Longer arms (x1.15) and an A-pose bind (arms down 35 deg, legs spread 6 deg).
-    for (const uint32_t b : {kLForeArm, kLHand, kRForeArm, kRHand}) {
+    for (const cysokl::u32 b : {kLForeArm, kLHand, kRForeArm, kRHand}) {
         d[b].bindLocal.translation = d[b].bindLocal.translation * 1.15f;
     }
     d[kLUpperArm].bindLocal.rotation = quatFromAxisAngle({0, 0, 1}, -0.6f);
@@ -517,7 +518,7 @@ void testRetargeting(const Skeleton& human) {
     CYK_CHECK(src.create(human) == Status::Ok && dst.create(giant) == Status::Ok);
     CYK_CHECK(sm.create(human) == Status::Ok && gm.create(giant) == Status::Ok);
     float worstDir = 0.0f, worstFoot = 0.0f, worstHips = 0.0f;
-    const uint32_t dirBones[][2] = {{kSpine, kSpine1}, {kChest, kNeck}, {kLUpperArm, kLForeArm}, {kLForeArm, kLHand},
+    const cysokl::u32 dirBones[][2] = {{kSpine, kSpine1}, {kChest, kNeck}, {kLUpperArm, kLForeArm}, {kLForeArm, kLHand},
                                     {kRUpperArm, kRForeArm}, {kHead, kHeadEnd}};
     for (float t = 0.0f; t < walk.duration(); t += 0.1f) {
         sampler.sample(walk, t, src, false);

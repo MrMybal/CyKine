@@ -4,7 +4,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <span>
 #include <vector>
 
@@ -15,20 +15,20 @@
 namespace cykine {
 
 struct RetargetBonePair {
-    uint32_t source = 0;
-    uint32_t target = 0;
+    cysokl::u32 source = 0;
+    cysokl::u32 target = 0;
 };
 
 /// Optional limb correction: the target end effector follows the scaled source end effector.
 struct RetargetLimb {
-    uint32_t root = 0;  // target skeleton indices
-    uint32_t mid = 0;
-    uint32_t end = 0;
+    cysokl::u32 root = 0;  // target skeleton indices
+    cysokl::u32 mid = 0;
+    cysokl::u32 end = 0;
 };
 
 struct RetargetSettings {
-    uint32_t sourceHips = 0;
-    uint32_t targetHips = 0;
+    cysokl::u32 sourceHips = 0;
+    cysokl::u32 targetHips = 0;
     float translationScale = 0.0f;  // 0 = auto (target hips bind height / source hips bind height)
     /// Compensates different bind poses (T-pose vs A-pose): bone directions
     /// toward the first mapped child are matched instead of bind-relative deltas.
@@ -45,8 +45,8 @@ public:
     void retarget(const LocalPose& sourceLocal, LocalPose& targetLocal);
 
     float translationScale() const { return scale_; }
-    uint32_t mappedCount() const { return mapped_; }
-    int32_t sourceOf(uint32_t targetBone) const { return sourceOf_[targetBone]; }
+    cysokl::u32 mappedCount() const { return mapped_; }
+    cysokl::i32 sourceOf(cysokl::u32 targetBone) const { return sourceOf_[targetBone]; }
     const ModelPose& sourceModel() const { return sourceModel_; }
     const ModelPose& targetModel() const { return targetModel_; }
 
@@ -54,14 +54,14 @@ private:
     const Skeleton* source_ = nullptr;
     const Skeleton* target_ = nullptr;
     RetargetSettings settings_;
-    std::vector<int32_t> sourceOf_;    // per target bone: source bone or -1
+    std::vector<cysokl::i32> sourceOf_;    // per target bone: source bone or -1
     std::vector<Quat> bindOffset_;     // inverse(srcBindModelRot) * tgtBindModelRot
     std::vector<Quat> targetModelRot_;
-    std::vector<int32_t> limbSourceEnd_;
+    std::vector<cysokl::i32> limbSourceEnd_;
     ModelPose sourceModel_;
     ModelPose targetModel_;
     float scale_ = 1.0f;
-    uint32_t mapped_ = 0;
+    cysokl::u32 mapped_ = 0;
 };
 
 }  // namespace cykine

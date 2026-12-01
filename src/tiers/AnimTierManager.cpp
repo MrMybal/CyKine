@@ -18,7 +18,7 @@ const char* toString(AnimTier tier) {
     return "Unknown";
 }
 
-Status AnimTierManager::create(uint32_t maxAgents, std::span<const float> clipDurations, const TierSettings& settings) {
+Status AnimTierManager::create(cysokl::u32 maxAgents, std::span<const float> clipDurations, const TierSettings& settings) {
     if (maxAgents == 0 || clipDurations.empty()) {
         return Status::InvalidArgument;
     }
@@ -37,11 +37,11 @@ Status AnimTierManager::create(uint32_t maxAgents, std::span<const float> clipDu
         ok &= a->resize(stride_);
         a->fill(0.0f);
     }
-    for (AlignedArray<uint32_t>* a : {&clipA_, &clipB_, &atlas_, &custom_, &freeList_, &fading_}) {
+    for (AlignedArray<cysokl::u32>* a : {&clipA_, &clipB_, &atlas_, &custom_, &freeList_, &fading_}) {
         ok &= a->resize(stride_);
         a->fill(0u);
     }
-    for (AlignedArray<uint8_t>* a : {&tier_, &desired_, &active_, &inFading_}) {
+    for (AlignedArray<cysokl::u8>* a : {&tier_, &desired_, &active_, &inFading_}) {
         ok &= a->resize(stride_);
         a->fill(0u);
     }
@@ -51,7 +51,7 @@ Status AnimTierManager::create(uint32_t maxAgents, std::span<const float> clipDu
     }
     drivers_.fill(gpu::GpuAnimDriver{0, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0});
     freeCount_ = maxAgents;
-    for (uint32_t i = 0; i < maxAgents; ++i) {
+    for (cysokl::u32 i = 0; i < maxAgents; ++i) {
         freeList_[i] = maxAgents - 1 - i;
     }
     agentCount_ = 0;
@@ -61,22 +61,22 @@ Status AnimTierManager::create(uint32_t maxAgents, std::span<const float> clipDu
     return Status::Ok;
 }
 
-void AnimTierManager::addFading(uint32_t a) {
+void AnimTierManager::addFading(cysokl::u32 a) {
     if (inFading_[a] == 0) {
         inFading_[a] = 1;
         fading_[fadingCount_++] = a;
     }
 }
 
-float AnimTierManager::rateFor(uint32_t clip, float speed) const {
+float AnimTierManager::rateFor(cysokl::u32 clip, float speed) const {
     return speed / clipDurations_[clip < clipDurations_.size() ? clip : 0];
 }
 
-int32_t AnimTierManager::addAgent(const AgentDesc& d) {
+cysokl::i32 AnimTierManager::addAgent(const AgentDesc& d) {
     if (freeCount_ == 0 || d.clip >= clipDurations_.size()) {
         return -1;
     }
-    const uint32_t a = freeList_[--freeCount_];
+    const cysokl::u32 a = freeList_[--freeCount_];
     active_[a] = 1;
     clipA_[a] = clipB_[a] = d.clip;
     timeA_[a] = timeB_[a] = clamp(d.startTime, 0.0f, 1.0f);
@@ -90,14 +90,14 @@ int32_t AnimTierManager::addAgent(const AgentDesc& d) {
     posX_[a] = d.position.x;
     posY_[a] = d.position.y;
     posZ_[a] = d.position.z;
-    tier_[a] = desired_[a] = static_cast<uint8_t>(d.tier);
+    tier_[a] = desired_[a] = static_cast<cysokl::u8>(d.tier);
     countTier(tier_[a], +1);
     ++agentCount_;
     writeDriver(a);
-    return static_cast<int32_t>(a);
+    return static_cast<cysokl::i32>(a);
 }
 
-void AnimTierManager::removeAgent(uint32_t a) {
+void AnimTierManager::removeAgent(cysokl::u32 a) {
     if (!alive(a)) {
         return;
     }
@@ -109,7 +109,7 @@ void AnimTierManager::removeAgent(uint32_t a) {
     writeDriver(a);
 }
 
-void AnimTierManager::play(uint32_t a, uint32_t clip, float fade, bool loop) {
+void AnimTierManager::play(cysokl::u32 a, cysokl::u32 clip, float fade, bool loop) {
     if (!alive(a) || clip >= clipDurations_.size()) {
         return;
     }
@@ -140,7 +140,7 @@ void AnimTierManager::play(uint32_t a, uint32_t clip, float fade, bool loop) {
     writeDriver(a);
 }
 
-void AnimTierManager::setSpeed(uint32_t a, float speed) {
+void AnimTierManager::setSpeed(cysokl::u32 a, float speed) {
     if (!alive(a)) {
         return;
     }
@@ -149,22 +149,22 @@ void AnimTierManager::setSpeed(uint32_t a, float speed) {
     rateB_[a] = rateFor(clipB_[a], speed);
 }
 
-void AnimTierManager::setPosition(uint32_t a, Vec3 p) {
+void AnimTierManager::setPosition(cysokl::u32 a, Vec3 p) {
     posX_[a] = p.x;
     posY_[a] = p.y;
     posZ_[a] = p.z;
 }
 
-void AnimTierManager::setTier(uint32_t a, AnimTier tier) {
+void AnimTierManager::setTier(cysokl::u32 a, AnimTier tier) {
     if (active_[a] != 0) {
         countTier(tier_[a], -1);
-        countTier(static_cast<uint8_t>(tier), +1);
+        countTier(static_cast<cysokl::u8>(tier), +1);
     }
-    tier_[a] = static_cast<uint8_t>(tier);
+    tier_[a] = static_cast<cysokl::u8>(tier);
     writeDriver(a);
 }
 
-void AnimTierManager::writeDriver(uint32_t a) {
+void AnimTierManager::writeDriver(cysokl::u32 a) {
     gpu::GpuAnimDriver& d = drivers_[a];
     d.clipA = clipA_[a];
     d.timeA = timeA_[a];
@@ -173,9 +173,9 @@ void AnimTierManager::writeDriver(uint32_t a) {
     d.blendAlpha = alpha_[a];
     d.atlasId = atlas_[a];
     d.customData = custom_[a];
-    uint32_t flags = static_cast<uint32_t>(tier_[a]) & gpu::kDriverTierMask;
+    cysokl::u32 flags = static_cast<cysokl::u32>(tier_[a]) & gpu::kDriverTierMask;
     const bool fading = alpha_[a] > 0.0f || alphaRate_[a] > 0.0f;
-    if (tier_[a] == static_cast<uint8_t>(AnimTier::GpuVat) && fading) {
+    if (tier_[a] == static_cast<cysokl::u8>(AnimTier::GpuVat) && fading) {
         // VAT only plays single clips: crossfades are rendered by the BAT path (same driver).
         flags = gpu::kDriverTierGpuBat | gpu::kDriverFlagVatViaBat;
     }
@@ -192,8 +192,8 @@ void AnimTierManager::updateTiers(float dt, Vec3 cam) {
     k.advanceNormalizedTimes(timeB_.data(), rateB_.data(), loopB_.data(), stride_, dt);
     k.advanceNormalizedTimes(alpha_.data(), alphaRate_.data(), zeroMask_.data(), stride_, dt);
     // 2. Crossfades: only the compact list of fading agents.
-    for (uint32_t i = 0; i < fadingCount_;) {
-        const uint32_t a = fading_[i];
+    for (cysokl::u32 i = 0; i < fadingCount_;) {
+        const cysokl::u32 a = fading_[i];
         if (active_[a] != 0 && alpha_[a] < 1.0f && alphaRate_[a] > 0.0f) {
             ++i;
             continue;
@@ -210,37 +210,37 @@ void AnimTierManager::updateTiers(float dt, Vec3 cam) {
         fading_[i] = fading_[--fadingCount_];
         writeDriver(a);
     }
-    for (uint32_t i = 0; i < fadingCount_; ++i) {
+    for (cysokl::u32 i = 0; i < fadingCount_; ++i) {
         writeDriver(fading_[i]);
     }
     // 3. Hot driver fields (times) for everyone.
     gpu::GpuAnimDriver* drivers = drivers_.data();
     const float* ta = timeA_.data();
     const float* tb = timeB_.data();
-    for (uint32_t a = 0; a < capacity_; ++a) {
+    for (cysokl::u32 a = 0; a < capacity_; ++a) {
         drivers[a].timeA = ta[a];
         drivers[a].timeB = inFading_[a] != 0 ? tb[a] : ta[a];
     }
-    for (uint32_t i = 0; i < fadingCount_; ++i) {
+    for (cysokl::u32 i = 0; i < fadingCount_; ++i) {
         drivers[fading_[i]].blendAlpha = alpha_[fading_[i]];
     }
     // 4. Desired tiers by camera distance, amortized over `tierUpdateSlices` frames.
-    const uint32_t slices = settings_.tierUpdateSlices == 0 ? 1u : settings_.tierUpdateSlices;
-    const uint32_t chunk = (capacity_ + slices - 1) / slices;
-    const uint32_t begin = sliceCursor_ * chunk;
-    const uint32_t end = begin + chunk < capacity_ ? begin + chunk : capacity_;
+    const cysokl::u32 slices = settings_.tierUpdateSlices == 0 ? 1u : settings_.tierUpdateSlices;
+    const cysokl::u32 chunk = (capacity_ + slices - 1) / slices;
+    const cysokl::u32 begin = sliceCursor_ * chunk;
+    const cysokl::u32 end = begin + chunk < capacity_ ? begin + chunk : capacity_;
     sliceCursor_ = (sliceCursor_ + 1) % slices;
     const float h = settings_.hysteresis;
     const float t0 = settings_.fullRigDistance, t1 = settings_.cpuLodDistance, t2 = settings_.batDistance;
-    auto bandOf = [&](float d) -> uint8_t { return d < t0 ? 0 : (d < t1 ? 1 : (d < t2 ? 2 : 3)); };
-    for (uint32_t a = begin; a < end; ++a) {
+    auto bandOf = [&](float d) -> cysokl::u8 { return d < t0 ? 0 : (d < t1 ? 1 : (d < t2 ? 2 : 3)); };
+    for (cysokl::u32 a = begin; a < end; ++a) {
         if (active_[a] == 0) {
             continue;
         }
         const float dx = posX_[a] - cam.x, dy = posY_[a] - cam.y, dz = posZ_[a] - cam.z;
         const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
-        const uint8_t cur = desired_[a];
-        const uint8_t raw = bandOf(dist);
+        const cysokl::u8 cur = desired_[a];
+        const cysokl::u8 raw = bandOf(dist);
         if (raw != cur) {
             const float bias = raw > cur ? -h : h;  // leaving a band must cross the threshold by h
             desired_[a] = bandOf(dist + bias) == raw ? raw : cur;
@@ -249,9 +249,9 @@ void AnimTierManager::updateTiers(float dt, Vec3 cam) {
 }
 
 void AnimTierManager::refreshDesiredTiers(Vec3 cam) {
-    const uint32_t saved = settings_.tierUpdateSlices;
+    const cysokl::u32 saved = settings_.tierUpdateSlices;
     settings_.tierUpdateSlices = 1;
-    const uint32_t cursor = sliceCursor_;
+    const cysokl::u32 cursor = sliceCursor_;
     sliceCursor_ = 0;
     updateTiers(0.0f, cam);
     sliceCursor_ = cursor;

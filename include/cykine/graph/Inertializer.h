@@ -9,7 +9,7 @@
 // preserved in every direction (C1 continuity).
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 
 #include "cykine/core/Memory.h"
 #include "cykine/core/Status.h"
@@ -17,11 +17,11 @@
 
 namespace cykine {
 
-enum class InertialCurve : uint8_t { Quintic = 0, Cubic = 1 };
+enum class InertialCurve : cysokl::u8 { Quintic = 0, Cubic = 1 };
 
 class Inertializer {
 public:
-    Status create(uint32_t boneCount);
+    Status create(cysokl::u32 boneCount);
 
     /// Starts a transition at the current frame.
     ///  prevOutput / prevPrevOutput: the two last *output* poses (frames n-1, n-2).
@@ -47,10 +47,10 @@ public:
 
 private:
     void setupChannels(InertialCurve curve, float blendTime);
-    void computeOffsets(const LocalPose& from, const LocalPose& to, uint32_t bone, float out[6]) const;
+    void computeOffsets(const LocalPose& from, const LocalPose& to, cysokl::u32 bone, float out[6]) const;
 
-    static constexpr uint32_t kChannels = 6;  // tx ty tz rx ry rz
-    uint32_t boneCount_ = 0;
+    static constexpr cysokl::u32 kChannels = 6;  // tx ty tz rx ry rz
+    cysokl::u32 boneCount_ = 0;
     // Per channel/bone polynomial: x0, v0, a0/2, C, B, A, T  (7 * kChannels * boneCount)
     AlignedArray<float> coeffs_;
     float elapsed_ = 0.0f;

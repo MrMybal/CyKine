@@ -8,7 +8,7 @@
 namespace cykine {
 namespace {
 
-constexpr uint32_t kCoeffs = 7;  // x0, v0, a0/2, C, B, A, T
+constexpr cysokl::u32 kCoeffs = 7;  // x0, v0, a0/2, C, B, A, T
 constexpr float kMinDuration = 1.0e-3f;
 
 inline float evalChannel(const float* c, float t) {
@@ -20,9 +20,9 @@ inline float evalChannel(const float* c, float t) {
 
 }  // namespace
 
-Status Inertializer::create(uint32_t boneCount) {
+Status Inertializer::create(cysokl::u32 boneCount) {
     boneCount_ = boneCount;
-    if (!coeffs_.resize(static_cast<size_t>(boneCount) * kChannels * kCoeffs)) {
+    if (!coeffs_.resize(static_cast<cysokl::usize>(boneCount) * kChannels * kCoeffs)) {
         return Status::OutOfMemory;
     }
     coeffs_.fill(0.0f);
@@ -30,7 +30,7 @@ Status Inertializer::create(uint32_t boneCount) {
     return Status::Ok;
 }
 
-void Inertializer::computeOffsets(const LocalPose& from, const LocalPose& to, uint32_t bone, float out[6]) const {
+void Inertializer::computeOffsets(const LocalPose& from, const LocalPose& to, cysokl::u32 bone, float out[6]) const {
     const Vec3 dt = from.translation(bone) - to.translation(bone);
     const Quat qf = from.rotation(bone);
     const Quat qt = to.rotation(bone);
@@ -45,8 +45,8 @@ void Inertializer::computeOffsets(const LocalPose& from, const LocalPose& to, ui
 
 void Inertializer::setupChannels(InertialCurve curve, float blendTime) {
     const float tMax = std::max(blendTime, kMinDuration);
-    for (uint32_t i = 0; i < boneCount_ * kChannels; ++i) {
-        float* c = coeffs_.data() + static_cast<size_t>(i) * kCoeffs;
+    for (cysokl::u32 i = 0; i < boneCount_ * kChannels; ++i) {
+        float* c = coeffs_.data() + static_cast<cysokl::usize>(i) * kCoeffs;
         const float x0 = c[0];
         const float v0 = c[1];
         float t = tMax;
@@ -77,7 +77,7 @@ void Inertializer::start(const LocalPose& prevOutput, const LocalPose& prevPrevO
     // The offset origin is the current frame n: offset = extrapolated source(n) - target(n), so the
     // first output equals the source continued at its own velocity (C0 + C1 by construction).
     const float invDt = dt > kEpsilon ? 1.0f / dt : 0.0f;
-    for (uint32_t b = 0; b < boneCount_; ++b) {
+    for (cysokl::u32 b = 0; b < boneCount_; ++b) {
         const Vec3 tPrev = prevOutput.translation(b);
         const Vec3 tPrevPrev = prevPrevOutput.translation(b);
         const Quat qPrev = prevOutput.rotation(b);
@@ -99,8 +99,8 @@ void Inertializer::start(const LocalPose& prevOutput, const LocalPose& prevPrevO
         const Vec3 v0t = (x0t - xPrevT) * invDt;
         const float x0[6] = {x0t.x, x0t.y, x0t.z, x0r.x, x0r.y, x0r.z};
         const float v0[6] = {v0t.x, v0t.y, v0t.z, v0r.x, v0r.y, v0r.z};
-        for (uint32_t c = 0; c < kChannels; ++c) {
-            float* k = coeffs_.data() + (static_cast<size_t>(b) * kChannels + c) * kCoeffs;
+        for (cysokl::u32 c = 0; c < kChannels; ++c) {
+            float* k = coeffs_.data() + (static_cast<cysokl::usize>(b) * kChannels + c) * kCoeffs;
             k[0] = x0[c];
             k[1] = v0[c];
         }
@@ -111,11 +111,11 @@ void Inertializer::start(const LocalPose& prevOutput, const LocalPose& prevPrevO
 
 void Inertializer::startFromPose(const LocalPose& displayed, const LocalPose& target, float blendTime,
                                  InertialCurve curve) {
-    for (uint32_t b = 0; b < boneCount_; ++b) {
+    for (cysokl::u32 b = 0; b < boneCount_; ++b) {
         float x0[6];
         computeOffsets(displayed, target, b, x0);
-        for (uint32_t c = 0; c < kChannels; ++c) {
-            float* k = coeffs_.data() + (static_cast<size_t>(b) * kChannels + c) * kCoeffs;
+        for (cysokl::u32 c = 0; c < kChannels; ++c) {
+            float* k = coeffs_.data() + (static_cast<cysokl::usize>(b) * kChannels + c) * kCoeffs;
             k[0] = x0[c];
             k[1] = 0.0f;
         }
@@ -132,8 +132,8 @@ void Inertializer::apply(const LocalPose& target, float dt, LocalPose& out) {
         return;
     }
     const float t = elapsed_;
-    for (uint32_t b = 0; b < boneCount_; ++b) {
-        const float* k = coeffs_.data() + static_cast<size_t>(b) * kChannels * kCoeffs;
+    for (cysokl::u32 b = 0; b < boneCount_; ++b) {
+        const float* k = coeffs_.data() + static_cast<cysokl::usize>(b) * kChannels * kCoeffs;
         const Vec3 xt{evalChannel(k, t), evalChannel(k + kCoeffs, t), evalChannel(k + 2 * kCoeffs, t)};
         const Vec3 xr{evalChannel(k + 3 * kCoeffs, t), evalChannel(k + 4 * kCoeffs, t), evalChannel(k + 5 * kCoeffs, t)};
         Transform x = target.get(b);

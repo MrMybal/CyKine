@@ -33,24 +33,24 @@ DualQuat8 toDualQuat8(const DualQuat& q) {
     return DualQuat8{{q.real.x, q.real.y, q.real.z, q.real.w}, {q.dual.x, q.dual.y, q.dual.z, q.dual.w}};
 }
 
-Status BatAtlas::assign(uint32_t boneCount, float dualScale, std::vector<gpu::GpuAtlasClip> clips,
-                        std::vector<uint32_t> records) {
+Status BatAtlas::assign(cysokl::u32 boneCount, float dualScale, std::vector<gpu::GpuAtlasClip> clips,
+                        std::vector<cysokl::u32> records) {
     if (boneCount == 0 || clips.empty() || dualScale <= 0.0f) {
         return Status::InvalidArgument;
     }
-    uint32_t total = 0;
+    cysokl::u32 total = 0;
     for (const gpu::GpuAtlasClip& c : clips) {
         if (c.frameCount < 2 || c.frameOffset != total) {
             return Status::InvalidArgument;
         }
         total += c.frameCount;
     }
-    if (records.size() != static_cast<size_t>(total) * boneCount * 4u) {
+    if (records.size() != static_cast<cysokl::usize>(total) * boneCount * 4u) {
         return Status::InvalidArgument;
     }
     desc_ = {};
     desc_.boneCount = boneCount;
-    desc_.clipCount = static_cast<uint32_t>(clips.size());
+    desc_.clipCount = static_cast<cysokl::u32>(clips.size());
     desc_.clipTableByteOffset = 0;
     desc_.poseDataByteOffset = desc_.clipCount * 16u;
     desc_.dualScale = dualScale;
@@ -59,13 +59,13 @@ Status BatAtlas::assign(uint32_t boneCount, float dualScale, std::vector<gpu::Gp
     clips_ = std::move(clips);
     buffer_.resize(clips_.size() * 4 + records.size());
     std::memcpy(buffer_.data(), clips_.data(), clips_.size() * sizeof(gpu::GpuAtlasClip));
-    std::memcpy(buffer_.data() + clips_.size() * 4, records.data(), records.size() * sizeof(uint32_t));
+    std::memcpy(buffer_.data() + clips_.size() * 4, records.data(), records.size() * sizeof(cysokl::u32));
     return Status::Ok;
 }
 
-DualQuat8 BatAtlas::record(uint32_t globalFrame, uint32_t bone) const {
-    const size_t base = desc_.poseDataByteOffset / 4u + (static_cast<size_t>(globalFrame) * desc_.boneCount + bone) * 4u;
-    const uint32_t* w = buffer_.data() + base;
+DualQuat8 BatAtlas::record(cysokl::u32 globalFrame, cysokl::u32 bone) const {
+    const cysokl::usize base = desc_.poseDataByteOffset / 4u + (static_cast<cysokl::usize>(globalFrame) * desc_.boneCount + bone) * 4u;
+    const cysokl::u32* w = buffer_.data() + base;
     const Vec2 rxy = gpupack::unpackSnorm16x2(w[0]);
     const Vec2 rzw = gpupack::unpackSnorm16x2(w[1]);
     const Vec2 dxy = gpupack::unpackSnorm16x2(w[2]);
@@ -74,11 +74,11 @@ DualQuat8 BatAtlas::record(uint32_t globalFrame, uint32_t bone) const {
     return DualQuat8{{rxy.x, rxy.y, rzw.x, rzw.y}, {dxy.x * s, dxy.y * s, dzw.x * s, dzw.y * s}};
 }
 
-DualQuat8 BatAtlas::sampleClip(uint32_t clipIndex, float t, uint32_t bone) const {
+DualQuat8 BatAtlas::sampleClip(cysokl::u32 clipIndex, float t, cysokl::u32 bone) const {
     const gpu::GpuAtlasClip& c = clips_[clipIndex < desc_.clipCount ? clipIndex : 0];
     t = clamp(t, 0.0f, 1.0f);
     const float pos = t * static_cast<float>(c.frameCount - 1);
-    uint32_t f0 = static_cast<uint32_t>(pos);
+    cysokl::u32 f0 = static_cast<cysokl::u32>(pos);
     f0 = f0 > c.frameCount - 2 ? c.frameCount - 2 : f0;
     const float a = pos - static_cast<float>(f0);
     const DualQuat8 q0 = record(c.frameOffset + f0, bone);
@@ -93,7 +93,7 @@ DualQuat8 BatAtlas::sampleClip(uint32_t clipIndex, float t, uint32_t bone) const
     return out;
 }
 
-DualQuat8 BatAtlas::evaluateBone(const gpu::GpuAnimDriver& driver, uint32_t bone) const {
+DualQuat8 BatAtlas::evaluateBone(const gpu::GpuAnimDriver& driver, cysokl::u32 bone) const {
     DualQuat8 q = sampleClip(driver.clipA, driver.timeA, bone);
     if (driver.blendAlpha > 0.0f) {
         const DualQuat8 b = sampleClip(driver.clipB, driver.timeB, bone);
@@ -110,15 +110,15 @@ DualQuat8 BatAtlas::evaluateBone(const gpu::GpuAnimDriver& driver, uint32_t bone
 }
 
 void BatAtlas::evaluatePalette(const gpu::GpuAnimDriver& driver, std::span<DualQuat> out) const {
-    const uint32_t n = out.size() < desc_.boneCount ? static_cast<uint32_t>(out.size()) : desc_.boneCount;
-    for (uint32_t b = 0; b < n; ++b) {
+    const cysokl::u32 n = out.size() < desc_.boneCount ? static_cast<cysokl::u32>(out.size()) : desc_.boneCount;
+    for (cysokl::u32 b = 0; b < n; ++b) {
         out[b] = toDualQuat(evaluateBone(driver, b));
     }
 }
 
 void BatAtlas::evaluatePaletteMatrices(const gpu::GpuAnimDriver& driver, std::span<Mat3x4> out) const {
-    const uint32_t n = out.size() < desc_.boneCount ? static_cast<uint32_t>(out.size()) : desc_.boneCount;
-    for (uint32_t b = 0; b < n; ++b) {
+    const cysokl::u32 n = out.size() < desc_.boneCount ? static_cast<cysokl::u32>(out.size()) : desc_.boneCount;
+    for (cysokl::u32 b = 0; b < n; ++b) {
         Quat r;
         Vec3 t;
         fromDualQuat(toDualQuat(evaluateBone(driver, b)), r, t);
@@ -126,7 +126,7 @@ void BatAtlas::evaluatePaletteMatrices(const gpu::GpuAnimDriver& driver, std::sp
     }
 }
 
-Status BatAtlas::encode(std::vector<uint8_t>& out) const {
+Status BatAtlas::encode(std::vector<cysokl::u8>& out) const {
     BinaryWriter w;
     w.pod(desc_);
     w.podArray(clips_);
@@ -135,18 +135,18 @@ Status BatAtlas::encode(std::vector<uint8_t>& out) const {
     return Status::Ok;
 }
 
-Status BatAtlas::decode(std::span<const uint8_t> bytes) {
+Status BatAtlas::decode(std::span<const cysokl::u8> bytes) {
     BinaryReader r(bytes);
     const gpu::GpuBatAtlasDesc desc = r.pod<gpu::GpuBatAtlasDesc>();
     std::vector<gpu::GpuAtlasClip> clips;
-    std::vector<uint32_t> buffer;
+    std::vector<cysokl::u32> buffer;
     r.podArray(clips);
     r.podArray(buffer);
     if (!r.ok() || desc.encoding != gpu::kBatEncodingDualQuatSnorm16 || clips.size() != desc.clipCount ||
         buffer.size() < clips.size() * 4) {
         return Status::CorruptData;
     }
-    std::vector<uint32_t> records(buffer.begin() + static_cast<std::ptrdiff_t>(clips.size() * 4), buffer.end());
+    std::vector<cysokl::u32> records(buffer.begin() + static_cast<cysokl::isize>(clips.size() * 4), buffer.end());
     return assign(desc.boneCount, desc.dualScale, std::move(clips), std::move(records)) == Status::Ok ? Status::Ok
                                                                                                      : Status::CorruptData;
 }

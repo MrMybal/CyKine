@@ -4,7 +4,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <span>
 #include <string>
 #include <vector>
@@ -17,56 +17,56 @@
 
 namespace cykine {
 
-inline constexpr uint32_t kArkitBlendshapeCount = 52;
+inline constexpr cysokl::u32 kArkitBlendshapeCount = 52;
 /// ARKit blendshape names (FACS-like), index 0..51.
-const char* arkitBlendshapeName(uint32_t index);
+const char* arkitBlendshapeName(cysokl::u32 index);
 
 /// Sparse morph target (position + normal deltas on a subset of vertices).
 struct MorphTarget {
     std::string name;
     CurveId id{};
-    std::vector<uint32_t> vertices;
+    std::vector<cysokl::u32> vertices;
     std::vector<Vec3> positionDeltas;
     std::vector<Vec3> normalDeltas;  // optional (empty or same size)
 };
 
 class MorphTargetSet {
 public:
-    Status add(MorphTarget target, uint32_t vertexCount);
-    uint32_t count() const { return static_cast<uint32_t>(targets_.size()); }
-    uint32_t vertexCount() const { return vertexCount_; }
-    const MorphTarget& target(uint32_t i) const { return targets_[i]; }
-    int32_t find(CurveId id) const;
+    Status add(MorphTarget target, cysokl::u32 vertexCount);
+    cysokl::u32 count() const { return static_cast<cysokl::u32>(targets_.size()); }
+    cysokl::u32 vertexCount() const { return vertexCount_; }
+    const MorphTarget& target(cysokl::u32 i) const { return targets_[i]; }
+    cysokl::i32 find(CurveId id) const;
     /// out = base + sum_i weights[i] * delta_i (CPU reference of the GPU morph pass). Zero allocation.
     void apply(std::span<const Vec3> basePositions, const float* weights, std::span<Vec3> outPositions,
                float minWeight = 1.0e-4f) const;
 
-    Status encode(std::vector<uint8_t>& out) const;
-    Status decode(std::span<const uint8_t> bytes);
+    Status encode(std::vector<cysokl::u8>& out) const;
+    Status decode(std::span<const cysokl::u8> bytes);
 
 private:
     std::vector<MorphTarget> targets_;
-    uint32_t vertexCount_ = 0;
+    cysokl::u32 vertexCount_ = 0;
 };
 
 struct FacsMapping {
-    uint32_t channel = 0;  // FACS channel index
-    uint32_t target = 0;   // morph target index
+    cysokl::u32 channel = 0;  // FACS channel index
+    cysokl::u32 target = 0;   // morph target index
     float weight = 1.0f;
 };
 
 /// target += product(channelA, channelB) * weight (e.g. jawOpen x mouthClose).
 struct FacsCorrective {
-    uint32_t channelA = 0;
-    uint32_t channelB = 0;
-    uint32_t target = 0;
+    cysokl::u32 channelA = 0;
+    cysokl::u32 channelB = 0;
+    cysokl::u32 target = 0;
     float weight = 1.0f;
 };
 
 /// Rotates `bone` around `axis` (local) by channel * angleAtOne (jaw, eyes...).
 struct FacialBoneDriver {
-    uint32_t channel = 0;
-    uint32_t bone = 0;
+    cysokl::u32 channel = 0;
+    cysokl::u32 bone = 0;
     Vec3 axis{1, 0, 0};
     float angleAtOne = 0.35f;
 };
@@ -82,22 +82,22 @@ class FacialRig {
 public:
     Status create(const FacialRigDesc& desc, const MorphTargetSet& targets);
 
-    uint32_t channelCount() const { return static_cast<uint32_t>(channelIds_.size()); }
-    int32_t findChannel(CurveId id) const;
+    cysokl::u32 channelCount() const { return static_cast<cysokl::u32>(channelIds_.size()); }
+    cysokl::i32 findChannel(CurveId id) const;
     /// Builds the curve -> channel binding of a clip (call once per clip, not per frame).
-    Status bindClip(const AnimClip& clip, std::vector<int32_t>& outBinding) const;
+    Status bindClip(const AnimClip& clip, std::vector<cysokl::i32>& outBinding) const;
 
     /// Procedural override (lerp between animated value and `value` by `weight`).
-    void setOverride(uint32_t channel, float value, float weight);
+    void setOverride(cysokl::u32 channel, float value, float weight);
     void clearOverrides();
 
     /// curveValues: clip curve values (ClipSampler::sampleCurves), binding from bindClip().
     /// Produces channel values and morph target weights. Zero allocation.
-    void evaluate(std::span<const float> curveValues, std::span<const int32_t> binding, MorphWeights& targetWeights);
+    void evaluate(std::span<const float> curveValues, std::span<const cysokl::i32> binding, MorphWeights& targetWeights);
     /// Applies bone drivers (jaw / eyes) to a local pose.
     void applyBoneDrivers(LocalPose& local) const;
 
-    float channelValue(uint32_t c) const { return channels_[c]; }
+    float channelValue(cysokl::u32 c) const { return channels_[c]; }
 
 private:
     std::vector<CurveId> channelIds_;
@@ -107,7 +107,7 @@ private:
     std::vector<FacsMapping> mappings_;
     std::vector<FacsCorrective> correctives_;
     std::vector<FacialBoneDriver> drivers_;
-    uint32_t targetCount_ = 0;
+    cysokl::u32 targetCount_ = 0;
 };
 
 }  // namespace cykine

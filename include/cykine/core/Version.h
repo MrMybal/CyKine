@@ -2,7 +2,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 
 #define CYKINE_VERSION_MAJOR 0
 #define CYKINE_VERSION_MINOR 1
@@ -12,16 +12,16 @@
 namespace cykine {
 
 struct Version {
-    uint32_t major;
-    uint32_t minor;
-    uint32_t patch;
+    cysokl::u32 major;
+    cysokl::u32 minor;
+    cysokl::u32 patch;
 };
 
 inline constexpr Version kVersion{CYKINE_VERSION_MAJOR, CYKINE_VERSION_MINOR, CYKINE_VERSION_PATCH};
 
 /// Binary `.cykine` container version (bumped on incompatible layout changes).
-inline constexpr uint16_t kBinaryFormatMajor = 1;
-inline constexpr uint16_t kBinaryFormatMinor = 0;
+inline constexpr cysokl::u16 kBinaryFormatMajor = 1;
+inline constexpr cysokl::u16 kBinaryFormatMinor = 0;
 
 /// Runtime accessor compiled into CyKine::Core (detects header/library mismatch).
 const char* versionString();

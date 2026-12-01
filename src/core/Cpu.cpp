@@ -140,11 +140,11 @@ bool parseSimdLevel(const char* text, SimdLevel& out) {
         return false;
     }
     char buf[16] = {};
-    size_t n = 0;
+    cysokl::usize n = 0;
     for (; text[n] != '\0' && n + 1 < sizeof(buf); ++n) {
         buf[n] = static_cast<char>(std::tolower(static_cast<unsigned char>(text[n])));
     }
-    for (uint32_t i = 0; i < kSimdLevelCount; ++i) {
+    for (cysokl::u32 i = 0; i < kSimdLevelCount; ++i) {
         const auto l = static_cast<SimdLevel>(i);
         if (std::strcmp(buf, simdLevelName(l)) == 0) {
             out = l;

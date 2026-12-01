@@ -14,24 +14,24 @@ struct TrackWork {
     TrackMode rotMode = TrackMode::Bind;
     TrackMode transMode = TrackMode::Bind;
     TrackMode scaleMode = TrackMode::Bind;
-    uint8_t rotBits = 0;
-    uint8_t transBits = 0;
-    uint8_t scaleBits = 0;
+    cysokl::u8 rotBits = 0;
+    cysokl::u8 transBits = 0;
+    cysokl::u8 scaleBits = 0;
     Vec3 transMin{}, transExt{};
     Vec3 scaleMin{}, scaleExt{};
 };
 
-float rotationErrorForBits(uint32_t bits) {
+float rotationErrorForBits(cysokl::u32 bits) {
     const float step = 2.0f * bitpack::kSmallestThreeRange / static_cast<float>((1u << bits) - 1u);
     return 2.0f * step;  // conservative angle error (radians)
 }
 
-float rangedErrorForBits(float extent, uint32_t bits) {
+float rangedErrorForBits(float extent, cysokl::u32 bits) {
     return 0.5f * extent / static_cast<float>((1u << bits) - 1u) * 1.7320508f;
 }
 
-uint8_t initialBits(float lever, float tolerance, uint8_t minBits, uint8_t maxBits, bool rotation, float extent) {
-    for (uint8_t b = minBits; b < maxBits; ++b) {
+cysokl::u8 initialBits(float lever, float tolerance, cysokl::u8 minBits, cysokl::u8 maxBits, bool rotation, float extent) {
+    for (cysokl::u8 b = minBits; b < maxBits; ++b) {
         const float err = rotation ? rotationErrorForBits(b) * lever : rangedErrorForBits(extent, b) * lever;
         if (err <= tolerance) {
             return b;
@@ -40,10 +40,10 @@ uint8_t initialBits(float lever, float tolerance, uint8_t minBits, uint8_t maxBi
     return maxBits;
 }
 
-void encodeRotation(std::vector<uint32_t>& bits, uint64_t base, uint32_t b, Quat q) {
+void encodeRotation(std::vector<cysokl::u32>& bits, cysokl::u64 base, cysokl::u32 b, Quat q) {
     float c[4] = {q.x, q.y, q.z, q.w};
-    uint32_t largest = 0;
-    for (uint32_t i = 1; i < 4; ++i) {
+    cysokl::u32 largest = 0;
+    for (cysokl::u32 i = 1; i < 4; ++i) {
         if (std::fabs(c[i]) > std::fabs(c[largest])) {
             largest = i;
         }
@@ -54,46 +54,46 @@ void encodeRotation(std::vector<uint32_t>& bits, uint64_t base, uint32_t b, Quat
         }
     }
     bitpack::write(bits, base, 2, largest);
-    uint32_t k = 0;
-    for (uint32_t i = 0; i < 4; ++i) {
+    cysokl::u32 k = 0;
+    for (cysokl::u32 i = 0; i < 4; ++i) {
         if (i == largest) {
             continue;
         }
         const float u = (c[i] / bitpack::kSmallestThreeRange + 1.0f) * 0.5f;
-        bitpack::write(bits, base + 2 + static_cast<uint64_t>(k) * b, b, bitpack::quantizeUnit(u, b));
+        bitpack::write(bits, base + 2 + static_cast<cysokl::u64>(k) * b, b, bitpack::quantizeUnit(u, b));
         ++k;
     }
 }
 
-void encodeRanged(std::vector<uint32_t>& bits, uint64_t base, uint32_t b, Vec3 v, Vec3 mn, Vec3 ext) {
+void encodeRanged(std::vector<cysokl::u32>& bits, cysokl::u64 base, cysokl::u32 b, Vec3 v, Vec3 mn, Vec3 ext) {
     const float vv[3] = {v.x, v.y, v.z};
     const float mm[3] = {mn.x, mn.y, mn.z};
     const float ee[3] = {ext.x, ext.y, ext.z};
-    for (uint32_t k = 0; k < 3; ++k) {
+    for (cysokl::u32 k = 0; k < 3; ++k) {
         const float u = ee[k] > 0.0f ? (vv[k] - mm[k]) / ee[k] : 0.0f;
-        bitpack::write(bits, base + static_cast<uint64_t>(k) * b, b, bitpack::quantizeUnit(u, b));
+        bitpack::write(bits, base + static_cast<cysokl::u64>(k) * b, b, bitpack::quantizeUnit(u, b));
     }
 }
 
 struct Dense {
-    uint32_t bones = 0;
-    uint32_t frames = 0;
+    cysokl::u32 bones = 0;
+    cysokl::u32 frames = 0;
     std::vector<Transform> local;  // frame-major
-    const Transform& at(uint32_t f, uint32_t b) const { return local[static_cast<size_t>(f) * bones + b]; }
+    const Transform& at(cysokl::u32 f, cysokl::u32 b) const { return local[static_cast<cysokl::usize>(f) * bones + b]; }
 };
 
 Dense buildDense(const Skeleton& skeleton, const RawAnimClip& raw) {
     Dense d;
     d.bones = skeleton.boneCount();
     d.frames = raw.frameCount;
-    d.local.resize(static_cast<size_t>(d.bones) * d.frames);
-    for (uint32_t b = 0; b < d.bones; ++b) {
+    d.local.resize(static_cast<cysokl::usize>(d.bones) * d.frames);
+    for (cysokl::u32 b = 0; b < d.bones; ++b) {
         Quat prev = skeleton.bindLocal(b).rotation;
-        for (uint32_t f = 0; f < d.frames; ++f) {
+        for (cysokl::u32 f = 0; f < d.frames; ++f) {
             Transform t = raw.sampleBone(skeleton, b, f);
             t.rotation = alignHemisphere(t.rotation, prev);
             prev = t.rotation;
-            d.local[static_cast<size_t>(f) * d.bones + b] = t;
+            d.local[static_cast<cysokl::usize>(f) * d.bones + b] = t;
         }
     }
     return d;
@@ -113,15 +113,15 @@ AnimClipData encode(const Skeleton& skeleton, const RawAnimClip& raw, const Dens
     d.rootMotion = raw.rootMotion;
     d.rootBone = raw.rootBone;
     d.tracks.resize(dense.bones);
-    uint32_t bitCursor = 0;
-    for (uint32_t b = 0; b < dense.bones; ++b) {
+    cysokl::u32 bitCursor = 0;
+    for (cysokl::u32 b = 0; b < dense.bones; ++b) {
         const TrackWork& w = work[b];
         BoneTrackFormat& t = d.tracks[b];
         t.rotationMode = w.rotMode;
         t.translationMode = w.transMode;
         t.scaleMode = w.scaleMode;
-        t.constantOffset = static_cast<uint32_t>(d.constants.size());
-        t.rangeOffset = static_cast<uint32_t>(d.ranges.size());
+        t.constantOffset = static_cast<cysokl::u32>(d.constants.size());
+        t.rangeOffset = static_cast<cysokl::u32>(d.ranges.size());
         const Transform& first = dense.at(0, b);
         if (w.rotMode == TrackMode::Constant) {
             const Quat q = normalize(first.rotation);
@@ -165,11 +165,11 @@ AnimClipData encode(const Skeleton& skeleton, const RawAnimClip& raw, const Dens
         }
     }
     d.frameStrideBits = bitCursor;
-    const uint64_t totalBits = static_cast<uint64_t>(d.frameStrideBits) * d.frameCount;
-    d.bits.assign(static_cast<size_t>((totalBits + 31) / 32) + 1, 0u);
-    for (uint32_t f = 0; f < d.frameCount; ++f) {
-        const uint64_t frameBase = static_cast<uint64_t>(f) * d.frameStrideBits;
-        for (uint32_t b = 0; b < dense.bones; ++b) {
+    const cysokl::u64 totalBits = static_cast<cysokl::u64>(d.frameStrideBits) * d.frameCount;
+    d.bits.assign(static_cast<cysokl::usize>((totalBits + 31) / 32) + 1, 0u);
+    for (cysokl::u32 f = 0; f < d.frameCount; ++f) {
+        const cysokl::u64 frameBase = static_cast<cysokl::u64>(f) * d.frameStrideBits;
+        for (cysokl::u32 b = 0; b < dense.bones; ++b) {
             const TrackWork& w = work[b];
             const BoneTrackFormat& t = d.tracks[b];
             const Transform& x = dense.at(f, b);
@@ -184,7 +184,7 @@ AnimClipData encode(const Skeleton& skeleton, const RawAnimClip& raw, const Dens
                 encodeRanged(d.bits, frameBase + t.scaleBitOffset, w.scaleBits, x.scale, w.scaleMin, w.scaleExt);
             }
         }
-        for (size_t c = 0; c < d.curves.size(); ++c) {
+        for (cysokl::usize c = 0; c < d.curves.size(); ++c) {
             const CurveFormat& cf = d.curves[c];
             if (cf.mode != TrackMode::Animated) {
                 continue;
@@ -207,22 +207,22 @@ AnimClipData encode(const Skeleton& skeleton, const RawAnimClip& raw, const Dens
 void boneErrors(const Skeleton& skeleton, const Dense& dense, const AnimClip& clip, float vvd,
                 std::vector<float>& outBoneError, std::vector<float>& outLocalRot, std::vector<float>& outLocalTrans,
                 std::vector<float>& outLocalScale) {
-    const uint32_t n = dense.bones;
+    const cysokl::u32 n = dense.bones;
     outBoneError.assign(n, 0.0f);
     outLocalRot.assign(n, 0.0f);
     outLocalTrans.assign(n, 0.0f);
     outLocalScale.assign(n, 0.0f);
     std::vector<Transform> rawModel(n), decModel(n);
-    for (uint32_t f = 0; f < dense.frames; ++f) {
-        for (uint32_t b = 0; b < n; ++b) {
+    for (cysokl::u32 f = 0; f < dense.frames; ++f) {
+        for (cysokl::u32 b = 0; b < n; ++b) {
             const Transform r = dense.at(f, b);
             const Transform d = clip.decodeBone(skeleton, b, f);
             outLocalRot[b] = std::max(outLocalRot[b], quatAngleBetween(r.rotation, d.rotation));
             outLocalTrans[b] = std::max(outLocalTrans[b], distance(r.translation, d.translation));
             outLocalScale[b] = std::max(outLocalScale[b], distance(r.scale, d.scale));
-            const int16_t p = skeleton.parent(b);
-            rawModel[b] = p < 0 ? r : compose(rawModel[static_cast<uint32_t>(p)], r);
-            decModel[b] = p < 0 ? d : compose(decModel[static_cast<uint32_t>(p)], d);
+            const cysokl::i16 p = skeleton.parent(b);
+            rawModel[b] = p < 0 ? r : compose(rawModel[static_cast<cysokl::u32>(p)], r);
+            decModel[b] = p < 0 ? d : compose(decModel[static_cast<cysokl::u32>(p)], d);
             const float reach = std::max(skeleton.descendantExtent(b), vvd);
             const Vec3 verts[4] = {{0, 0, 0}, {reach, 0, 0}, {0, reach, 0}, {0, 0, reach}};
             for (const Vec3& v : verts) {
@@ -236,7 +236,7 @@ void boneErrors(const Skeleton& skeleton, const Dense& dense, const AnimClip& cl
 }  // namespace
 
 float measureClipError(const Skeleton& skeleton, const RawAnimClip& raw, const AnimClip& clip,
-                       float virtualVertexDistance, uint32_t* worstBone) {
+                       float virtualVertexDistance, cysokl::u32* worstBone) {
     if (worstBone != nullptr) {
         *worstBone = 0;
     }
@@ -250,8 +250,8 @@ float measureClipError(const Skeleton& skeleton, const RawAnimClip& raw, const A
     std::vector<float> e, lr, lt, ls;
     boneErrors(skeleton, dense, clip, virtualVertexDistance, e, lr, lt, ls);
     float m = 0.0f;
-    uint32_t w = 0;
-    for (uint32_t b = 0; b < e.size(); ++b) {
+    cysokl::u32 w = 0;
+    for (cysokl::u32 b = 0; b < e.size(); ++b) {
         if (e[b] > m) {
             m = e[b];
             w = b;
@@ -265,7 +265,7 @@ float measureClipError(const Skeleton& skeleton, const RawAnimClip& raw, const A
 
 Status compressClip(const Skeleton& skeleton, const RawAnimClip& raw, const CompressionSettings& settings,
                     AnimClip& out, CompressionReport* report) {
-    const uint32_t n = skeleton.boneCount();
+    const cysokl::u32 n = skeleton.boneCount();
     if (raw.frameCount < 2 || raw.sampleRate <= 0.0f || raw.tracks.size() > n || settings.toleranceMeters <= 0.0f) {
         return Status::InvalidArgument;
     }
@@ -283,14 +283,14 @@ Status compressClip(const Skeleton& skeleton, const RawAnimClip& raw, const Comp
 
     std::vector<TrackWork> work(n);
     CompressionReport rep;
-    for (uint32_t b = 0; b < n; ++b) {
+    for (cysokl::u32 b = 0; b < n; ++b) {
         TrackWork& w = work[b];
         const Transform bind = skeleton.bindLocal(b);
         const Transform first = dense.at(0, b);
         const float lever = skeleton.descendantExtent(b) + vvd;
         float maxAngle = 0.0f, maxTrans = 0.0f, maxScale = 0.0f;
         Vec3 tMin = first.translation, tMax = first.translation, sMin = first.scale, sMax = first.scale;
-        for (uint32_t f = 1; f < dense.frames; ++f) {
+        for (cysokl::u32 f = 1; f < dense.frames; ++f) {
             const Transform& x = dense.at(f, b);
             maxAngle = std::max(maxAngle, quatAngleBetween(x.rotation, first.rotation));
             maxTrans = std::max(maxTrans, distance(x.translation, first.translation));
@@ -334,7 +334,7 @@ Status compressClip(const Skeleton& skeleton, const RawAnimClip& raw, const Comp
     // Curves (16-bit range reduction, constant removal).
     std::vector<CurveFormat> curveFormats(raw.curves.size());
     std::vector<std::vector<float>> curveValues(raw.curves.size());
-    for (size_t c = 0; c < raw.curves.size(); ++c) {
+    for (cysokl::usize c = 0; c < raw.curves.size(); ++c) {
         const RawCurveTrack& rc = raw.curves[c];
         if (rc.values.empty() || (rc.values.size() != 1 && rc.values.size() != raw.frameCount)) {
             return Status::InvalidArgument;
@@ -356,15 +356,15 @@ Status compressClip(const Skeleton& skeleton, const RawAnimClip& raw, const Comp
 
     AnimClip clip;
     std::vector<float> boneErr, localRot, localTrans, localScale;
-    uint32_t iteration = 0;
+    cysokl::u32 iteration = 0;
     for (;; ++iteration) {
         Status s = AnimClip::fromData(encode(skeleton, raw, dense, work, curveFormats, curveValues), clip);
         if (failed(s)) {
             return s;
         }
         boneErrors(skeleton, dense, clip, vvd, boneErr, localRot, localTrans, localScale);
-        uint32_t worst = 0;
-        for (uint32_t b = 1; b < n; ++b) {
+        cysokl::u32 worst = 0;
+        for (cysokl::u32 b = 1; b < n; ++b) {
             worst = boneErr[b] > boneErr[worst] ? b : worst;
         }
         rep.maxErrorMeters = boneErr[worst];
@@ -379,10 +379,10 @@ Status compressClip(const Skeleton& skeleton, const RawAnimClip& raw, const Comp
         const Vec3 worstPos = translationOf(skeleton.bindModel(worst));
         const float worstReach = std::max(skeleton.descendantExtent(worst), vvd);
         float bestContribution = -1.0f;
-        int32_t bestBone = -1;
+        cysokl::i32 bestBone = -1;
         int bestKind = -1;  // 0 rot, 1 trans, 2 scale
-        for (int32_t c = static_cast<int32_t>(worst); c >= 0; c = skeleton.parent(static_cast<uint32_t>(c))) {
-            const uint32_t cb = static_cast<uint32_t>(c);
+        for (cysokl::i32 c = static_cast<cysokl::i32>(worst); c >= 0; c = skeleton.parent(static_cast<cysokl::u32>(c))) {
+            const cysokl::u32 cb = static_cast<cysokl::u32>(c);
             const float lever = distance(translationOf(skeleton.bindModel(cb)), worstPos) + worstReach;
             const TrackWork& w = work[cb];
             if (w.rotMode == TrackMode::Animated && w.rotBits < settings.maxRotationBits &&
@@ -407,18 +407,18 @@ Status compressClip(const Skeleton& skeleton, const RawAnimClip& raw, const Comp
         if (bestBone < 0) {
             return Status::NotConverged;
         }
-        TrackWork& w = work[static_cast<uint32_t>(bestBone)];
-        const uint8_t step = bestContribution > 4.0f * tol ? 2 : 1;
+        TrackWork& w = work[static_cast<cysokl::u32>(bestBone)];
+        const cysokl::u8 step = bestContribution > 4.0f * tol ? 2 : 1;
         if (bestKind == 0) {
-            w.rotBits = static_cast<uint8_t>(std::min<uint32_t>(w.rotBits + step, settings.maxRotationBits));
+            w.rotBits = static_cast<cysokl::u8>(std::min<cysokl::u32>(w.rotBits + step, settings.maxRotationBits));
         } else if (bestKind == 1) {
-            w.transBits = static_cast<uint8_t>(std::min<uint32_t>(w.transBits + step, settings.maxTranslationBits));
+            w.transBits = static_cast<cysokl::u8>(std::min<cysokl::u32>(w.transBits + step, settings.maxTranslationBits));
         } else {
-            w.scaleBits = static_cast<uint8_t>(std::min<uint32_t>(w.scaleBits + step, settings.maxTranslationBits));
+            w.scaleBits = static_cast<cysokl::u8>(std::min<cysokl::u32>(w.scaleBits + step, settings.maxTranslationBits));
         }
     }
 
-    uint32_t rotBitsSum = 0, rotAnimated = 0;
+    cysokl::u32 rotBitsSum = 0, rotAnimated = 0;
     for (const TrackWork& w : work) {
         for (const TrackMode m : {w.rotMode, w.transMode, w.scaleMode}) {
             rep.bindTracks += m == TrackMode::Bind ? 1u : 0u;

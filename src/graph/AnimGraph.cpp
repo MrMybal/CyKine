@@ -8,13 +8,13 @@
 namespace cykine {
 
 // --- Desc validation ---------------------------------------------------------------
-Status AnimGraphDesc::validate(uint32_t clipCount) const {
-    const uint32_t n = static_cast<uint32_t>(nodes.size());
+Status AnimGraphDesc::validate(cysokl::u32 clipCount) const {
+    const cysokl::u32 n = static_cast<cysokl::u32>(nodes.size());
     if (n == 0 || root >= n) {
         return Status::InvalidArgument;
     }
-    std::vector<uint32_t> refs(n, 0);
-    auto ref = [&](uint32_t child) -> bool {
+    std::vector<cysokl::u32> refs(n, 0);
+    auto ref = [&](cysokl::u32 child) -> bool {
         if (child >= n) {
             return false;
         }
@@ -32,7 +32,7 @@ Status AnimGraphDesc::validate(uint32_t clipCount) const {
                 if (d.resource >= blendSpaces1D.size()) {
                     return Status::InvalidArgument;
                 }
-                for (uint32_t i = 0; i < blendSpaces1D[d.resource].sampleCount(); ++i) {
+                for (cysokl::u32 i = 0; i < blendSpaces1D[d.resource].sampleCount(); ++i) {
                     if (blendSpaces1D[d.resource].sample(i).clip >= clipCount) {
                         return Status::InvalidArgument;
                     }
@@ -42,7 +42,7 @@ Status AnimGraphDesc::validate(uint32_t clipCount) const {
                 if (d.resource >= blendSpaces2D.size()) {
                     return Status::InvalidArgument;
                 }
-                for (uint32_t i = 0; i < blendSpaces2D[d.resource].sampleCount(); ++i) {
+                for (cysokl::u32 i = 0; i < blendSpaces2D[d.resource].sampleCount(); ++i) {
                     if (blendSpaces2D[d.resource].sample(i).clip >= clipCount) {
                         return Status::InvalidArgument;
                     }
@@ -72,11 +72,11 @@ Status AnimGraphDesc::validate(uint32_t clipCount) const {
                 }
                 break;
         }
-        if (d.syncGroup >= static_cast<int32_t>(syncGroups.size())) {
+        if (d.syncGroup >= static_cast<cysokl::i32>(syncGroups.size())) {
             return Status::InvalidArgument;
         }
     }
-    for (uint32_t i = 0; i < n; ++i) {
+    for (cysokl::u32 i = 0; i < n; ++i) {
         if (refs[i] > 1 || (i == root && refs[i] != 0)) {
             return Status::InvalidArgument;  // the compiled graph is a tree
         }
@@ -85,22 +85,22 @@ Status AnimGraphDesc::validate(uint32_t clipCount) const {
 }
 
 // --- Builder ------------------------------------------------------------------------
-uint32_t AnimGraphBuilder::addParam(const std::string& name, ParamType type, float defaultValue) {
+cysokl::u32 AnimGraphBuilder::addParam(const std::string& name, ParamType type, float defaultValue) {
     ParamDesc p;
     p.name = name;
     p.id = ParamId(std::string_view(name));
     p.type = type;
     p.defaultValue = defaultValue;
     desc_.params.push_back(p);
-    return static_cast<uint32_t>(desc_.params.size() - 1);
+    return static_cast<cysokl::u32>(desc_.params.size() - 1);
 }
 
-uint32_t AnimGraphBuilder::addSyncGroup(SyncMode mode) {
+cysokl::u32 AnimGraphBuilder::addSyncGroup(SyncMode mode) {
     desc_.syncGroups.push_back(mode);
-    return static_cast<uint32_t>(desc_.syncGroups.size() - 1);
+    return static_cast<cysokl::u32>(desc_.syncGroups.size() - 1);
 }
 
-uint32_t AnimGraphBuilder::addClip(uint32_t clip, bool loop, float playRate, int32_t syncGroup) {
+cysokl::u32 AnimGraphBuilder::addClip(cysokl::u32 clip, bool loop, float playRate, cysokl::i32 syncGroup) {
     NodeDesc d;
     d.type = NodeType::Clip;
     d.clip = clip;
@@ -108,38 +108,38 @@ uint32_t AnimGraphBuilder::addClip(uint32_t clip, bool loop, float playRate, int
     d.playRate = playRate;
     d.syncGroup = syncGroup;
     desc_.nodes.push_back(d);
-    return static_cast<uint32_t>(desc_.nodes.size() - 1);
+    return static_cast<cysokl::u32>(desc_.nodes.size() - 1);
 }
 
-uint32_t AnimGraphBuilder::addBlendSpace1D(std::span<const BlendSample> samples, uint32_t paramX, int32_t syncGroup) {
+cysokl::u32 AnimGraphBuilder::addBlendSpace1D(std::span<const BlendSample> samples, cysokl::u32 paramX, cysokl::i32 syncGroup) {
     BlendSpace1D bs;
     (void)bs.build(samples);
     desc_.blendSpaces1D.push_back(bs);
     NodeDesc d;
     d.type = NodeType::BlendSpace1D;
-    d.resource = static_cast<uint32_t>(desc_.blendSpaces1D.size() - 1);
+    d.resource = static_cast<cysokl::u32>(desc_.blendSpaces1D.size() - 1);
     d.param = paramX;
     d.syncGroup = syncGroup;
     desc_.nodes.push_back(d);
-    return static_cast<uint32_t>(desc_.nodes.size() - 1);
+    return static_cast<cysokl::u32>(desc_.nodes.size() - 1);
 }
 
-uint32_t AnimGraphBuilder::addBlendSpace2D(std::span<const BlendSample> samples, uint32_t paramX, uint32_t paramY,
-                                           int32_t syncGroup) {
+cysokl::u32 AnimGraphBuilder::addBlendSpace2D(std::span<const BlendSample> samples, cysokl::u32 paramX, cysokl::u32 paramY,
+                                           cysokl::i32 syncGroup) {
     BlendSpace2D bs;
     (void)bs.build(samples);
     desc_.blendSpaces2D.push_back(bs);
     NodeDesc d;
     d.type = NodeType::BlendSpace2D;
-    d.resource = static_cast<uint32_t>(desc_.blendSpaces2D.size() - 1);
+    d.resource = static_cast<cysokl::u32>(desc_.blendSpaces2D.size() - 1);
     d.param = paramX;
     d.paramY = paramY;
     d.syncGroup = syncGroup;
     desc_.nodes.push_back(d);
-    return static_cast<uint32_t>(desc_.nodes.size() - 1);
+    return static_cast<cysokl::u32>(desc_.nodes.size() - 1);
 }
 
-uint32_t AnimGraphBuilder::addBlend2(uint32_t a, uint32_t b, uint32_t alphaParam, float constantAlpha) {
+cysokl::u32 AnimGraphBuilder::addBlend2(cysokl::u32 a, cysokl::u32 b, cysokl::u32 alphaParam, float constantAlpha) {
     NodeDesc d;
     d.type = NodeType::Blend2;
     d.inputA = a;
@@ -147,22 +147,22 @@ uint32_t AnimGraphBuilder::addBlend2(uint32_t a, uint32_t b, uint32_t alphaParam
     d.param = alphaParam;
     d.constantWeight = constantAlpha;
     desc_.nodes.push_back(d);
-    return static_cast<uint32_t>(desc_.nodes.size() - 1);
+    return static_cast<cysokl::u32>(desc_.nodes.size() - 1);
 }
 
-uint32_t AnimGraphBuilder::addLayered(uint32_t base, uint32_t layer, BoneMask mask, uint32_t weightParam) {
+cysokl::u32 AnimGraphBuilder::addLayered(cysokl::u32 base, cysokl::u32 layer, BoneMask mask, cysokl::u32 weightParam) {
     desc_.masks.push_back(std::move(mask));
     NodeDesc d;
     d.type = NodeType::Layered;
     d.inputA = base;
     d.inputB = layer;
-    d.resource = static_cast<uint32_t>(desc_.masks.size() - 1);
+    d.resource = static_cast<cysokl::u32>(desc_.masks.size() - 1);
     d.param = weightParam;
     desc_.nodes.push_back(d);
-    return static_cast<uint32_t>(desc_.nodes.size() - 1);
+    return static_cast<cysokl::u32>(desc_.nodes.size() - 1);
 }
 
-uint32_t AnimGraphBuilder::addAdditive(uint32_t base, uint32_t additive, uint32_t referenceClip, uint32_t weightParam) {
+cysokl::u32 AnimGraphBuilder::addAdditive(cysokl::u32 base, cysokl::u32 additive, cysokl::u32 referenceClip, cysokl::u32 weightParam) {
     NodeDesc d;
     d.type = NodeType::Additive;
     d.inputA = base;
@@ -170,10 +170,10 @@ uint32_t AnimGraphBuilder::addAdditive(uint32_t base, uint32_t additive, uint32_
     d.clip = referenceClip;
     d.param = weightParam;
     desc_.nodes.push_back(d);
-    return static_cast<uint32_t>(desc_.nodes.size() - 1);
+    return static_cast<cysokl::u32>(desc_.nodes.size() - 1);
 }
 
-uint32_t AnimGraphBuilder::addStateMachine(StateMachineDesc sm) {
+cysokl::u32 AnimGraphBuilder::addStateMachine(StateMachineDesc sm) {
     for (StateDesc& s : sm.states) {
         if (!s.id.valid()) {
             s.id = StateId(std::string_view(s.name));
@@ -182,15 +182,15 @@ uint32_t AnimGraphBuilder::addStateMachine(StateMachineDesc sm) {
     desc_.stateMachines.push_back(std::move(sm));
     NodeDesc d;
     d.type = NodeType::StateMachine;
-    d.resource = static_cast<uint32_t>(desc_.stateMachines.size() - 1);
+    d.resource = static_cast<cysokl::u32>(desc_.stateMachines.size() - 1);
     desc_.nodes.push_back(d);
-    return static_cast<uint32_t>(desc_.nodes.size() - 1);
+    return static_cast<cysokl::u32>(desc_.nodes.size() - 1);
 }
 
 // --- Instance -------------------------------------------------------------------------
 Status AnimGraphInstance::create(const AnimGraphDesc& desc, const Skeleton& skeleton,
-                                 std::span<const AnimClip* const> clips, uint32_t maxDepth, uint32_t notifyCapacity) {
-    Status s = desc.validate(static_cast<uint32_t>(clips.size()));
+                                 std::span<const AnimClip* const> clips, cysokl::u32 maxDepth, cysokl::u32 notifyCapacity) {
+    Status s = desc.validate(static_cast<cysokl::u32>(clips.size()));
     if (failed(s)) {
         return s;
     }
@@ -204,19 +204,19 @@ Status AnimGraphInstance::create(const AnimGraphDesc& desc, const Skeleton& skel
     clips_.assign(clips.begin(), clips.end());
     nodes_.assign(desc.nodes.size(), NodeState{});
     machines_.resize(desc.stateMachines.size());
-    for (size_t i = 0; i < machines_.size(); ++i) {
+    for (cysokl::usize i = 0; i < machines_.size(); ++i) {
         s = machines_[i].create(desc.stateMachines[i]);
         if (failed(s)) {
             return s;
         }
     }
     syncGroups_.resize(desc.syncGroups.size());
-    for (size_t i = 0; i < syncGroups_.size(); ++i) {
+    for (cysokl::usize i = 0; i < syncGroups_.size(); ++i) {
         syncGroups_[i].setMode(desc.syncGroups[i]);
     }
     syncedNodes_.assign(desc.nodes.size(), 0);
     maxDepth_ = maxDepth;
-    temps_.resize(static_cast<size_t>(maxDepth) * 3);
+    temps_.resize(static_cast<cysokl::usize>(maxDepth) * 3);
     for (LocalPose& p : temps_) {
         if (failed(s = p.create(skeleton))) {
             return s;
@@ -228,7 +228,7 @@ Status AnimGraphInstance::create(const AnimGraphDesc& desc, const Skeleton& skel
         return s;
     }
     additiveReferences_.clear();
-    for (size_t i = 0; i < desc.nodes.size(); ++i) {
+    for (cysokl::usize i = 0; i < desc.nodes.size(); ++i) {
         const NodeDesc& d = desc.nodes[i];
         if (d.type != NodeType::Additive) {
             continue;
@@ -241,7 +241,7 @@ Status AnimGraphInstance::create(const AnimGraphDesc& desc, const Skeleton& skel
         if (d.clip != kInvalidIndex) {
             sampler_.sample(*clips_[d.clip], 0.0f, ref);
         }
-        nodes_[i].additiveRef = static_cast<int32_t>(additiveReferences_.size());
+        nodes_[i].additiveRef = static_cast<cysokl::i32>(additiveReferences_.size());
         additiveReferences_.push_back(std::move(ref));
     }
     if (failed(s = params_.create(desc.params)) || failed(s = notifies_.create(notifyCapacity)) ||
@@ -262,7 +262,7 @@ void AnimGraphInstance::accumulateRootMotion(const Transform& delta, float weigh
     rootWeightAcc_ += weight;
 }
 
-void AnimGraphInstance::finishClip(uint32_t node, const AnimClip& clip, float weight, bool rootMotion) {
+void AnimGraphInstance::finishClip(cysokl::u32 node, const AnimClip& clip, float weight, bool rootMotion) {
     NodeState& s = nodes_[node];
     collectNotifies(clip, s.prevTime, s.time, s.wrapped, weight, notifies_);
     if (rootMotion && clip.rootMotion() != RootMotionMode::None) {
@@ -270,7 +270,7 @@ void AnimGraphInstance::finishClip(uint32_t node, const AnimClip& clip, float we
     }
 }
 
-void AnimGraphInstance::resetSubtree(uint32_t node) {
+void AnimGraphInstance::resetSubtree(cysokl::u32 node) {
     if (node >= nodes_.size()) {
         return;
     }
@@ -289,7 +289,7 @@ void AnimGraphInstance::resetSubtree(uint32_t node) {
     }
 }
 
-float AnimGraphInstance::normalizedTime(uint32_t node) const {
+float AnimGraphInstance::normalizedTime(cysokl::u32 node) const {
     const NodeDesc& d = desc_->nodes[node];
     const NodeState& s = nodes_[node];
     switch (d.type) {
@@ -310,7 +310,7 @@ float AnimGraphInstance::normalizedTime(uint32_t node) const {
     return 0.0f;
 }
 
-void AnimGraphInstance::updateNode(uint32_t node, float weight, float dt, bool rootMotion) {
+void AnimGraphInstance::updateNode(cysokl::u32 node, float weight, float dt, bool rootMotion) {
     const NodeDesc& d = desc_->nodes[node];
     NodeState& s = nodes_[node];
     s.weight = weight;
@@ -322,7 +322,7 @@ void AnimGraphInstance::updateNode(uint32_t node, float weight, float dt, bool r
         case NodeType::Clip: {
             const AnimClip& clip = *clips_[d.clip];
             if (d.syncGroup >= 0) {
-                s.syncMember = syncGroups_[static_cast<uint32_t>(d.syncGroup)].addMember(clip.duration(), weight,
+                s.syncMember = syncGroups_[static_cast<cysokl::u32>(d.syncGroup)].addMember(clip.duration(), weight,
                                                                                         clip.syncMarkers());
                 if (s.syncMember >= 0) {
                     syncedNodes_[syncedCount_++] = node;
@@ -356,9 +356,9 @@ void AnimGraphInstance::updateNode(uint32_t node, float weight, float dt, bool r
             s.blendCount = is1D ? desc_->blendSpaces1D[d.resource].evaluate(x, s.blend)
                                 : desc_->blendSpaces2D[d.resource].evaluate({x, y}, s.blend);
             float duration = 0.0f;
-            uint32_t dominant = 0;
-            for (uint32_t i = 0; i < s.blendCount; ++i) {
-                const uint32_t clipIndex = is1D ? desc_->blendSpaces1D[d.resource].sample(s.blend[i].sample).clip
+            cysokl::u32 dominant = 0;
+            for (cysokl::u32 i = 0; i < s.blendCount; ++i) {
+                const cysokl::u32 clipIndex = is1D ? desc_->blendSpaces1D[d.resource].sample(s.blend[i].sample).clip
                                                 : desc_->blendSpaces2D[d.resource].sample(s.blend[i].sample).clip;
                 duration += s.blend[i].weight * clips_[clipIndex]->duration();
                 if (s.blend[i].weight > s.blend[dominant].weight) {
@@ -367,8 +367,8 @@ void AnimGraphInstance::updateNode(uint32_t node, float weight, float dt, bool r
             }
             duration = std::max(duration, 1.0e-4f);
             if (d.syncGroup >= 0) {
-                SyncGroup& g = syncGroups_[static_cast<uint32_t>(d.syncGroup)];
-                const uint32_t domClip = is1D ? desc_->blendSpaces1D[d.resource].sample(s.blend[dominant].sample).clip
+                SyncGroup& g = syncGroups_[static_cast<cysokl::u32>(d.syncGroup)];
+                const cysokl::u32 domClip = is1D ? desc_->blendSpaces1D[d.resource].sample(s.blend[dominant].sample).clip
                                               : desc_->blendSpaces2D[d.resource].sample(s.blend[dominant].sample).clip;
                 const AnimClip& dc = *clips_[domClip];
                 const bool markers = g.mode() == SyncMode::Markers && !dc.syncMarkers().empty();
@@ -386,8 +386,8 @@ void AnimGraphInstance::updateNode(uint32_t node, float weight, float dt, bool r
             p = p - std::floor(p);
             s.phase = p;
             s.time = p * duration;
-            for (uint32_t i = 0; i < s.blendCount; ++i) {
-                const uint32_t clipIndex = is1D ? desc_->blendSpaces1D[d.resource].sample(s.blend[i].sample).clip
+            for (cysokl::u32 i = 0; i < s.blendCount; ++i) {
+                const cysokl::u32 clipIndex = is1D ? desc_->blendSpaces1D[d.resource].sample(s.blend[i].sample).clip
                                                 : desc_->blendSpaces2D[d.resource].sample(s.blend[i].sample).clip;
                 const AnimClip& c = *clips_[clipIndex];
                 const float w = weight * s.blend[i].weight;
@@ -450,11 +450,11 @@ void AnimGraphInstance::update(float dt) {
     for (SyncGroup& g : syncGroups_) {
         g.advance(dt);
     }
-    for (uint32_t i = 0; i < syncedCount_; ++i) {
-        const uint32_t node = syncedNodes_[i];
+    for (cysokl::u32 i = 0; i < syncedCount_; ++i) {
+        const cysokl::u32 node = syncedNodes_[i];
         const NodeDesc& d = desc_->nodes[node];
         NodeState& s = nodes_[node];
-        const SyncGroup::Member& m = syncGroups_[static_cast<uint32_t>(d.syncGroup)].member(static_cast<uint32_t>(s.syncMember));
+        const SyncGroup::Member& m = syncGroups_[static_cast<cysokl::u32>(d.syncGroup)].member(static_cast<cysokl::u32>(s.syncMember));
         if (d.type == NodeType::Clip) {
             s.prevTime = m.previousTime;
             s.time = m.time;
@@ -468,8 +468,8 @@ void AnimGraphInstance::update(float dt) {
         s.phase = m.time / reg;
         s.wrapped = m.wrapped;
         const bool is1D = d.type == NodeType::BlendSpace1D;
-        for (uint32_t k = 0; k < s.blendCount; ++k) {
-            const uint32_t clipIndex = is1D ? desc_->blendSpaces1D[d.resource].sample(s.blend[k].sample).clip
+        for (cysokl::u32 k = 0; k < s.blendCount; ++k) {
+            const cysokl::u32 clipIndex = is1D ? desc_->blendSpaces1D[d.resource].sample(s.blend[k].sample).clip
                                             : desc_->blendSpaces2D[d.resource].sample(s.blend[k].sample).clip;
             const AnimClip& c = *clips_[clipIndex];
             const float w = s.weight * s.blend[k].weight;
@@ -485,14 +485,14 @@ void AnimGraphInstance::update(float dt) {
     }
 }
 
-void AnimGraphInstance::evalNode(uint32_t node, LocalPose& out, uint32_t depth) {
+void AnimGraphInstance::evalNode(cysokl::u32 node, LocalPose& out, cysokl::u32 depth) {
     const NodeDesc& d = desc_->nodes[node];
     const NodeState& s = nodes_[node];
     if (depth >= maxDepth_) {
         out.setBind(*skeleton_);
         return;
     }
-    LocalPose* tmp = &temps_[static_cast<size_t>(depth) * 3];
+    LocalPose* tmp = &temps_[static_cast<cysokl::usize>(depth) * 3];
     switch (d.type) {
         case NodeType::Clip: sampler_.sample(*clips_[d.clip], s.time, out); return;
         case NodeType::BlendSpace1D:
@@ -504,8 +504,8 @@ void AnimGraphInstance::evalNode(uint32_t node, LocalPose& out, uint32_t depth) 
             }
             const LocalPose* poses[3] = {nullptr, nullptr, nullptr};
             float weights[3] = {0, 0, 0};
-            for (uint32_t i = 0; i < s.blendCount; ++i) {
-                const uint32_t clipIndex = is1D ? desc_->blendSpaces1D[d.resource].sample(s.blend[i].sample).clip
+            for (cysokl::u32 i = 0; i < s.blendCount; ++i) {
+                const cysokl::u32 clipIndex = is1D ? desc_->blendSpaces1D[d.resource].sample(s.blend[i].sample).clip
                                                 : desc_->blendSpaces2D[d.resource].sample(s.blend[i].sample).clip;
                 const AnimClip& c = *clips_[clipIndex];
                 LocalPose& target = s.blendCount == 1 ? out : tmp[i];
@@ -543,7 +543,7 @@ void AnimGraphInstance::evalNode(uint32_t node, LocalPose& out, uint32_t depth) 
             evalNode(d.inputA, out, depth + 1);
             if (s.phase > 0.0f) {
                 evalNode(d.inputB, tmp[0], depth + 1);
-                makeAdditive(tmp[0], additiveReferences_[static_cast<size_t>(s.additiveRef)], tmp[0]);
+                makeAdditive(tmp[0], additiveReferences_[static_cast<cysokl::usize>(s.additiveRef)], tmp[0]);
                 addPose(out, tmp[0], s.phase, out);
             }
             return;

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 
 #include "cykine/clip/AnimClip.h"
 #include "cykine/skeleton/Pose.h"
@@ -29,7 +29,7 @@ public:
     }
 
     /// Writes interpolated curve values (clip curve order) into `out[0..min(count, curveCount))`.
-    void sampleCurves(const AnimClip& clip, float timeSeconds, float* out, uint32_t count) const;
+    void sampleCurves(const AnimClip& clip, float timeSeconds, float* out, cysokl::u32 count) const;
 
     /// Root bone transform (with root motion) at a time clamped to [0, duration] (no wrap).
     Transform sampleRoot(const AnimClip& clip, float timeSeconds) const;
@@ -41,15 +41,15 @@ public:
     const Skeleton* skeleton() const { return skeleton_; }
 
 private:
-    void decodeCached(const AnimClip& clip, uint32_t frame, LocalPose& dst, uint64_t& cacheUid, uint32_t& cacheFrame);
+    void decodeCached(const AnimClip& clip, cysokl::u32 frame, LocalPose& dst, cysokl::u64& cacheUid, cysokl::u32& cacheFrame);
 
     const Skeleton* skeleton_ = nullptr;
     LocalPose keyA_;
     LocalPose keyB_;
-    uint64_t cacheUidA_ = 0;
-    uint64_t cacheUidB_ = 0;
-    uint32_t cacheFrameA_ = 0xFFFFFFFFu;
-    uint32_t cacheFrameB_ = 0xFFFFFFFFu;
+    cysokl::u64 cacheUidA_ = 0;
+    cysokl::u64 cacheUidB_ = 0;
+    cysokl::u32 cacheFrameA_ = 0xFFFFFFFFu;
+    cysokl::u32 cacheFrameB_ = 0xFFFFFFFFu;
 };
 
 }  // namespace cykine

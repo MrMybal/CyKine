@@ -6,12 +6,12 @@
 
 namespace cykine {
 
-Status SkinnedMesh::validate(uint32_t boneCount) const {
-    const size_t n = positions.size();
+Status SkinnedMesh::validate(cysokl::u32 boneCount) const {
+    const cysokl::usize n = positions.size();
     if (n == 0 || normals.size() != n || joints.size() != n || weights.size() != n) {
         return Status::InvalidArgument;
     }
-    for (size_t v = 0; v < n; ++v) {
+    for (cysokl::usize v = 0; v < n; ++v) {
         float sum = 0.0f;
         for (int k = 0; k < 4; ++k) {
             if (weights[v][k] > 0.0f && joints[v][k] >= boneCount) {
@@ -28,10 +28,10 @@ Status SkinnedMesh::validate(uint32_t boneCount) const {
 
 std::vector<gpu::GpuSkinInfluence> SkinnedMesh::packInfluences() const {
     std::vector<gpu::GpuSkinInfluence> out(positions.size());
-    auto unorm16 = [](float w) { return static_cast<uint32_t>(clamp(w, 0.0f, 1.0f) * 65535.0f + 0.5f); };
-    for (size_t v = 0; v < positions.size(); ++v) {
-        out[v].joints01 = static_cast<uint32_t>(joints[v][0]) | (static_cast<uint32_t>(joints[v][1]) << 16);
-        out[v].joints23 = static_cast<uint32_t>(joints[v][2]) | (static_cast<uint32_t>(joints[v][3]) << 16);
+    auto unorm16 = [](float w) { return static_cast<cysokl::u32>(clamp(w, 0.0f, 1.0f) * 65535.0f + 0.5f); };
+    for (cysokl::usize v = 0; v < positions.size(); ++v) {
+        out[v].joints01 = static_cast<cysokl::u32>(joints[v][0]) | (static_cast<cysokl::u32>(joints[v][1]) << 16);
+        out[v].joints23 = static_cast<cysokl::u32>(joints[v][2]) | (static_cast<cysokl::u32>(joints[v][3]) << 16);
         out[v].weights01 = unorm16(weights[v][0]) | (unorm16(weights[v][1]) << 16);
         out[v].weights23 = unorm16(weights[v][2]) | (unorm16(weights[v][3]) << 16);
     }
@@ -40,8 +40,8 @@ std::vector<gpu::GpuSkinInfluence> SkinnedMesh::packInfluences() const {
 
 void skinDualQuat(const SkinnedMesh& mesh, std::span<const DualQuat> palette, std::span<Vec3> outPositions,
                   std::span<Vec3> outNormals) {
-    const size_t n = mesh.positions.size() < outPositions.size() ? mesh.positions.size() : outPositions.size();
-    for (size_t v = 0; v < n; ++v) {
+    const cysokl::usize n = mesh.positions.size() < outPositions.size() ? mesh.positions.size() : outPositions.size();
+    for (cysokl::usize v = 0; v < n; ++v) {
         const DualQuat& first = palette[mesh.joints[v][0]];
         Quat r{0, 0, 0, 0}, d{0, 0, 0, 0};
         for (int k = 0; k < 4; ++k) {
@@ -66,8 +66,8 @@ void skinDualQuat(const SkinnedMesh& mesh, std::span<const DualQuat> palette, st
 
 void skinLinear(const SkinnedMesh& mesh, std::span<const Mat3x4> palette, std::span<Vec3> outPositions,
                 std::span<Vec3> outNormals) {
-    const size_t n = mesh.positions.size() < outPositions.size() ? mesh.positions.size() : outPositions.size();
-    for (size_t v = 0; v < n; ++v) {
+    const cysokl::usize n = mesh.positions.size() < outPositions.size() ? mesh.positions.size() : outPositions.size();
+    for (cysokl::usize v = 0; v < n; ++v) {
         Vec3 p{}, nn{};
         for (int k = 0; k < 4; ++k) {
             const float w = mesh.weights[v][k];
@@ -86,8 +86,8 @@ void skinLinear(const SkinnedMesh& mesh, std::span<const Mat3x4> palette, std::s
 }
 
 void buildDualQuatPalette(std::span<const Mat3x4> model, std::span<const Mat3x4> inverseBind, std::span<DualQuat> out) {
-    const size_t n = model.size() < out.size() ? model.size() : out.size();
-    for (size_t i = 0; i < n; ++i) {
+    const cysokl::usize n = model.size() < out.size() ? model.size() : out.size();
+    for (cysokl::usize i = 0; i < n; ++i) {
         const Mat3x4 skin = mul(model[i], inverseBind[i]);
         out[i] = toDualQuat(quatFromMat3x4(skin), translationOf(skin));
     }

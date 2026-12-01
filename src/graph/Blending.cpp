@@ -6,7 +6,7 @@
 
 namespace cykine {
 
-int32_t SyncGroup::addMember(float duration, float weight, std::span<const SyncMarkerDesc> markers) {
+cysokl::i32 SyncGroup::addMember(float duration, float weight, std::span<const SyncMarkerDesc> markers) {
     if (count_ >= kMaxSyncMembers || duration <= 0.0f) {
         return -1;
     }
@@ -15,18 +15,18 @@ int32_t SyncGroup::addMember(float duration, float weight, std::span<const SyncM
     m.weight = weight;
     m.markers = markers;
     m.wrapped = false;
-    return static_cast<int32_t>(count_++);
+    return static_cast<cysokl::i32>(count_++);
 }
 
-bool markerPhase(std::span<const SyncMarkerDesc> markers, float duration, float time, uint32_t& segment,
+bool markerPhase(std::span<const SyncMarkerDesc> markers, float duration, float time, cysokl::u32& segment,
                  float& fraction) {
-    const uint32_t n = static_cast<uint32_t>(markers.size());
+    const cysokl::u32 n = static_cast<cysokl::u32>(markers.size());
     if (n == 0 || duration <= 0.0f) {
         return false;
     }
     // Segment k spans [marker k, marker k+1) with wrap from the last marker to the first.
-    uint32_t k = n - 1;
-    for (uint32_t i = 0; i < n; ++i) {
+    cysokl::u32 k = n - 1;
+    for (cysokl::u32 i = 0; i < n; ++i) {
         if (markers[i].time <= time) {
             k = i;
         }
@@ -47,17 +47,17 @@ bool markerPhase(std::span<const SyncMarkerDesc> markers, float duration, float 
 
 float SyncGroup::memberTimeFromLeader(const Member& leader, float leaderTime, const Member& m) const {
     if (mode_ == SyncMode::Markers && !leader.markers.empty() && !m.markers.empty()) {
-        uint32_t seg = 0;
+        cysokl::u32 seg = 0;
         float frac = 0.0f;
         if (markerPhase(leader.markers, leader.duration, leaderTime, seg, frac)) {
             const SyncMarkerId startId = leader.markers[seg].id;
             const SyncMarkerId endId = leader.markers[(seg + 1) % leader.markers.size()].id;
-            const uint32_t n = static_cast<uint32_t>(m.markers.size());
-            for (uint32_t i = 0; i < n; ++i) {
+            const cysokl::u32 n = static_cast<cysokl::u32>(m.markers.size());
+            for (cysokl::u32 i = 0; i < n; ++i) {
                 if (m.markers[i].id != startId) {
                     continue;
                 }
-                const uint32_t j = (i + 1) % n;
+                const cysokl::u32 j = (i + 1) % n;
                 if (m.markers[j].id != endId) {
                     continue;
                 }
@@ -85,7 +85,7 @@ void SyncGroup::advance(float dt, float rate) {
     float totalWeight = 0.0f;
     float weightedDuration = 0.0f;
     leader_ = 0;
-    for (uint32_t i = 0; i < count_; ++i) {
+    for (cysokl::u32 i = 0; i < count_; ++i) {
         totalWeight += members_[i].weight;
         weightedDuration += members_[i].weight * members_[i].duration;
         if (members_[i].weight > members_[leader_].weight) {
@@ -97,7 +97,7 @@ void SyncGroup::advance(float dt, float rate) {
 
     // Resolve previous member times from the previous phase.
     const float prevLeaderTime = phase_ * lead.duration;
-    for (uint32_t i = 0; i < count_; ++i) {
+    for (cysokl::u32 i = 0; i < count_; ++i) {
         members_[i].previousTime = i == leader_ ? prevLeaderTime : memberTimeFromLeader(lead, prevLeaderTime, members_[i]);
     }
     // Single phase accumulator (drift free).
@@ -106,7 +106,7 @@ void SyncGroup::advance(float dt, float rate) {
     p = p - std::floor(p);
     phase_ = p;
     const float leaderTime = p * lead.duration;
-    for (uint32_t i = 0; i < count_; ++i) {
+    for (cysokl::u32 i = 0; i < count_; ++i) {
         Member& m = members_[i];
         m.time = i == leader_ ? leaderTime : memberTimeFromLeader(lead, leaderTime, m);
         m.wrapped = i == leader_ ? wrapped : (m.time < m.previousTime);

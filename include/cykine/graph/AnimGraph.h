@@ -3,7 +3,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <span>
 #include <string>
 #include <vector>
@@ -19,7 +19,7 @@
 
 namespace cykine {
 
-enum class NodeType : uint8_t {
+enum class NodeType : cysokl::u8 {
     Clip = 0,        // plays `clip`
     BlendSpace1D,    // resource = blend space index, param = x
     BlendSpace2D,    // resource = blend space index, param = x, paramY = y
@@ -31,21 +31,21 @@ enum class NodeType : uint8_t {
 
 struct NodeDesc {
     NodeType type = NodeType::Clip;
-    uint32_t clip = kInvalidIndex;
-    uint32_t inputA = kInvalidIndex;
-    uint32_t inputB = kInvalidIndex;
-    uint32_t param = kInvalidIndex;
-    uint32_t paramY = kInvalidIndex;
-    uint32_t resource = kInvalidIndex;
+    cysokl::u32 clip = kInvalidIndex;
+    cysokl::u32 inputA = kInvalidIndex;
+    cysokl::u32 inputB = kInvalidIndex;
+    cysokl::u32 param = kInvalidIndex;
+    cysokl::u32 paramY = kInvalidIndex;
+    cysokl::u32 resource = kInvalidIndex;
     float playRate = 1.0f;
     float constantWeight = 1.0f;
-    int32_t syncGroup = -1;
+    cysokl::i32 syncGroup = -1;
     bool loop = true;
 };
 
 struct AnimGraphDesc {
     std::vector<NodeDesc> nodes;
-    uint32_t root = 0;
+    cysokl::u32 root = 0;
     std::vector<ParamDesc> params;
     std::vector<BlendSpace1D> blendSpaces1D;
     std::vector<BlendSpace2D> blendSpaces2D;
@@ -54,23 +54,23 @@ struct AnimGraphDesc {
     std::vector<SyncMode> syncGroups;
     InertialCurve inertialCurve = InertialCurve::Quintic;
 
-    Status validate(uint32_t clipCount) const;
+    Status validate(cysokl::u32 clipCount) const;
 };
 
 /// Convenience builder producing an AnimGraphDesc.
 class AnimGraphBuilder {
 public:
-    uint32_t addParam(const std::string& name, ParamType type, float defaultValue = 0.0f);
-    uint32_t addSyncGroup(SyncMode mode);
-    uint32_t addClip(uint32_t clip, bool loop = true, float playRate = 1.0f, int32_t syncGroup = -1);
-    uint32_t addBlendSpace1D(std::span<const BlendSample> samples, uint32_t paramX, int32_t syncGroup = -1);
-    uint32_t addBlendSpace2D(std::span<const BlendSample> samples, uint32_t paramX, uint32_t paramY,
-                             int32_t syncGroup = -1);
-    uint32_t addBlend2(uint32_t a, uint32_t b, uint32_t alphaParam, float constantAlpha = 0.5f);
-    uint32_t addLayered(uint32_t base, uint32_t layer, BoneMask mask, uint32_t weightParam = kInvalidIndex);
-    uint32_t addAdditive(uint32_t base, uint32_t additive, uint32_t referenceClip, uint32_t weightParam = kInvalidIndex);
-    uint32_t addStateMachine(StateMachineDesc desc);
-    void setRoot(uint32_t node) { desc_.root = node; }
+    cysokl::u32 addParam(const std::string& name, ParamType type, float defaultValue = 0.0f);
+    cysokl::u32 addSyncGroup(SyncMode mode);
+    cysokl::u32 addClip(cysokl::u32 clip, bool loop = true, float playRate = 1.0f, cysokl::i32 syncGroup = -1);
+    cysokl::u32 addBlendSpace1D(std::span<const BlendSample> samples, cysokl::u32 paramX, cysokl::i32 syncGroup = -1);
+    cysokl::u32 addBlendSpace2D(std::span<const BlendSample> samples, cysokl::u32 paramX, cysokl::u32 paramY,
+                             cysokl::i32 syncGroup = -1);
+    cysokl::u32 addBlend2(cysokl::u32 a, cysokl::u32 b, cysokl::u32 alphaParam, float constantAlpha = 0.5f);
+    cysokl::u32 addLayered(cysokl::u32 base, cysokl::u32 layer, BoneMask mask, cysokl::u32 weightParam = kInvalidIndex);
+    cysokl::u32 addAdditive(cysokl::u32 base, cysokl::u32 additive, cysokl::u32 referenceClip, cysokl::u32 weightParam = kInvalidIndex);
+    cysokl::u32 addStateMachine(StateMachineDesc desc);
+    void setRoot(cysokl::u32 node) { desc_.root = node; }
     AnimGraphDesc& desc() { return desc_; }
     AnimGraphDesc build() const { return desc_; }
 
@@ -81,13 +81,13 @@ private:
 class AnimGraphInstance {
 public:
     Status create(const AnimGraphDesc& desc, const Skeleton& skeleton, std::span<const AnimClip* const> clips,
-                  uint32_t maxDepth = 8, uint32_t notifyCapacity = 64);
+                  cysokl::u32 maxDepth = 8, cysokl::u32 notifyCapacity = 64);
 
     ParamTable& params() { return params_; }
-    int32_t findParam(const char* name) const { return params_.find(name); }
-    void setFloat(uint32_t param, float v) { params_.set(param, v); }
-    void setBool(uint32_t param, bool v) { params_.setBool(param, v); }
-    void fireTrigger(uint32_t param) { params_.fire(param); }
+    cysokl::i32 findParam(const char* name) const { return params_.find(name); }
+    void setFloat(cysokl::u32 param, float v) { params_.set(param, v); }
+    void setBool(cysokl::u32 param, bool v) { params_.setBool(param, v); }
+    void fireTrigger(cysokl::u32 param) { params_.fire(param); }
 
     /// Advances time, sync groups, state machines, notifies and root motion.
     void update(float dt);
@@ -97,11 +97,11 @@ public:
     std::span<const NotifyEvent> notifies() const { return notifies_.events(); }
     /// Root motion accumulated by the last update (character space).
     const Transform& rootMotionDelta() const { return rootMotion_; }
-    const StateMachineInstance& stateMachine(uint32_t index) const { return machines_[index]; }
-    uint32_t currentState(uint32_t smIndex) const { return machines_[smIndex].currentState(); }
+    const StateMachineInstance& stateMachine(cysokl::u32 index) const { return machines_[index]; }
+    cysokl::u32 currentState(cysokl::u32 smIndex) const { return machines_[smIndex].currentState(); }
     bool inertializing() const { return inertializer_.active() || pendingInertialization_; }
-    float nodeWeight(uint32_t node) const { return nodes_[node].weight; }
-    float nodeTime(uint32_t node) const { return nodes_[node].time; }
+    float nodeWeight(cysokl::u32 node) const { return nodes_[node].weight; }
+    float nodeTime(cysokl::u32 node) const { return nodes_[node].time; }
 
 private:
     struct NodeState {
@@ -111,18 +111,18 @@ private:
         float weight = 0.0f;
         bool wrapped = false;
         bool rootMotion = true;
-        int32_t syncMember = -1;
-        int32_t additiveRef = -1;
-        uint32_t blendCount = 0;
+        cysokl::i32 syncMember = -1;
+        cysokl::i32 additiveRef = -1;
+        cysokl::u32 blendCount = 0;
         BlendWeight blend[3];
     };
 
-    void updateNode(uint32_t node, float weight, float dt, bool rootMotion);
-    void finishClip(uint32_t node, const AnimClip& clip, float weight, bool rootMotion);
-    void resetSubtree(uint32_t node);
-    float normalizedTime(uint32_t node) const;
-    void evalNode(uint32_t node, LocalPose& out, uint32_t depth);
-    float paramOr(uint32_t param, float fallback) const {
+    void updateNode(cysokl::u32 node, float weight, float dt, bool rootMotion);
+    void finishClip(cysokl::u32 node, const AnimClip& clip, float weight, bool rootMotion);
+    void resetSubtree(cysokl::u32 node);
+    float normalizedTime(cysokl::u32 node) const;
+    void evalNode(cysokl::u32 node, LocalPose& out, cysokl::u32 depth);
+    float paramOr(cysokl::u32 param, float fallback) const {
         return param < params_.size() ? params_.get(param) : fallback;
     }
     void accumulateRootMotion(const Transform& delta, float weight);
@@ -133,11 +133,11 @@ private:
     std::vector<NodeState> nodes_;
     std::vector<StateMachineInstance> machines_;
     std::vector<SyncGroup> syncGroups_;
-    std::vector<uint32_t> syncedNodes_;
-    uint32_t syncedCount_ = 0;
+    std::vector<cysokl::u32> syncedNodes_;
+    cysokl::u32 syncedCount_ = 0;
     std::vector<LocalPose> temps_;
     std::vector<LocalPose> additiveReferences_;
-    uint32_t maxDepth_ = 0;
+    cysokl::u32 maxDepth_ = 0;
     ParamTable params_;
     ClipSampler sampler_;
     NotifyQueue notifies_;

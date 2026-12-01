@@ -4,6 +4,7 @@
 // morph target) and imported from memory (.gltf with data URI), from a file and
 // from a GLB container.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
+#include <cysokl/types/Primitives.h>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -20,21 +21,21 @@ using namespace cykine;
 
 namespace {
 
-std::string base64(const std::vector<uint8_t>& in) {
+std::string base64(const std::vector<cysokl::u8>& in) {
     static const char* tbl = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     std::string out;
-    size_t i = 0;
+    cysokl::usize i = 0;
     for (; i + 2 < in.size(); i += 3) {
-        const uint32_t v = (static_cast<uint32_t>(in[i]) << 16) | (static_cast<uint32_t>(in[i + 1]) << 8) | in[i + 2];
+        const cysokl::u32 v = (static_cast<cysokl::u32>(in[i]) << 16) | (static_cast<cysokl::u32>(in[i + 1]) << 8) | in[i + 2];
         out += tbl[(v >> 18) & 63];
         out += tbl[(v >> 12) & 63];
         out += tbl[(v >> 6) & 63];
         out += tbl[v & 63];
     }
     if (i < in.size()) {
-        uint32_t v = static_cast<uint32_t>(in[i]) << 16;
+        cysokl::u32 v = static_cast<cysokl::u32>(in[i]) << 16;
         if (i + 1 < in.size()) {
-            v |= static_cast<uint32_t>(in[i + 1]) << 8;
+            v |= static_cast<cysokl::u32>(in[i + 1]) << 8;
         }
         out += tbl[(v >> 18) & 63];
         out += tbl[(v >> 12) & 63];
@@ -45,22 +46,22 @@ std::string base64(const std::vector<uint8_t>& in) {
 }
 
 struct Asset {
-    std::vector<uint8_t> bin;
+    std::vector<cysokl::u8> bin;
     std::string json;
 };
 
-void putFloats(std::vector<uint8_t>& b, std::initializer_list<float> v) {
+void putFloats(std::vector<cysokl::u8>& b, std::initializer_list<float> v) {
     for (const float f : v) {
-        uint8_t raw[4];
+        cysokl::u8 raw[4];
         std::memcpy(raw, &f, 4);
         b.insert(b.end(), raw, raw + 4);
     }
 }
 
-void putU16(std::vector<uint8_t>& b, std::initializer_list<uint16_t> v) {
-    for (const uint16_t x : v) {
-        b.push_back(static_cast<uint8_t>(x & 0xFF));
-        b.push_back(static_cast<uint8_t>(x >> 8));
+void putU16(std::vector<cysokl::u8>& b, std::initializer_list<cysokl::u16> v) {
+    for (const cysokl::u16 x : v) {
+        b.push_back(static_cast<cysokl::u8>(x & 0xFF));
+        b.push_back(static_cast<cysokl::u8>(x >> 8));
     }
 }
 
@@ -107,28 +108,28 @@ Asset makeAsset(bool embedded) {
     return a;
 }
 
-std::vector<uint8_t> makeGlb(const Asset& a) {
+std::vector<cysokl::u8> makeGlb(const Asset& a) {
     std::string json = a.json;
     while (json.size() % 4 != 0) {
         json += ' ';
     }
-    std::vector<uint8_t> bin = a.bin;
+    std::vector<cysokl::u8> bin = a.bin;
     while (bin.size() % 4 != 0) {
         bin.push_back(0);
     }
-    std::vector<uint8_t> out;
-    auto u32 = [&](uint32_t v) {
+    std::vector<cysokl::u8> out;
+    auto u32 = [&](cysokl::u32 v) {
         for (int i = 0; i < 4; ++i) {
-            out.push_back(static_cast<uint8_t>((v >> (8 * i)) & 0xFF));
+            out.push_back(static_cast<cysokl::u8>((v >> (8 * i)) & 0xFF));
         }
     };
     u32(0x46546C67u);  // "glTF"
     u32(2u);
-    u32(static_cast<uint32_t>(12 + 8 + json.size() + 8 + bin.size()));
-    u32(static_cast<uint32_t>(json.size()));
+    u32(static_cast<cysokl::u32>(12 + 8 + json.size() + 8 + bin.size()));
+    u32(static_cast<cysokl::u32>(json.size()));
     u32(0x4E4F534Au);  // JSON
     out.insert(out.end(), json.begin(), json.end());
-    u32(static_cast<uint32_t>(bin.size()));
+    u32(static_cast<cysokl::u32>(bin.size()));
     u32(0x004E4942u);  // BIN
     out.insert(out.end(), bin.begin(), bin.end());
     return out;
@@ -138,31 +139,31 @@ void checkResult(const GltfImportResult& r, const char* label) {
     std::printf("- %s\n", label);
     const Skeleton& s = r.skeleton;
     CYK_CHECK(s.boneCount() == 3);
-    const int32_t root = s.findBone("root"), mid = s.findBone("mid"), tip = s.findBone("tip");
+    const cysokl::i32 root = s.findBone("root"), mid = s.findBone("mid"), tip = s.findBone("tip");
     CYK_CHECK(root >= 0 && mid >= 0 && tip >= 0);
-    CYK_CHECK(s.parent(static_cast<uint32_t>(mid)) == root && s.parent(static_cast<uint32_t>(tip)) == mid);
-    CYK_CHECK_NEAR(translationOf(s.bindModel(static_cast<uint32_t>(tip))).y, 2.0f, 1e-6f);
-    const Mat3x4 id = mul(s.bindModel(static_cast<uint32_t>(mid)), s.inverseBindModel(static_cast<uint32_t>(mid)));
+    CYK_CHECK(s.parent(static_cast<cysokl::u32>(mid)) == root && s.parent(static_cast<cysokl::u32>(tip)) == mid);
+    CYK_CHECK_NEAR(translationOf(s.bindModel(static_cast<cysokl::u32>(tip))).y, 2.0f, 1e-6f);
+    const Mat3x4 id = mul(s.bindModel(static_cast<cysokl::u32>(mid)), s.inverseBindModel(static_cast<cysokl::u32>(mid)));
     CYK_CHECK_NEAR(id.m[1][3], 0.0f, 1e-6f);
     CYK_CHECK(r.clips.size() == 1);
     const RawAnimClip& c = r.clips[0];
     CYK_CHECK(c.name == "wave");
     CYK_CHECK(c.frameCount == 31);
     CYK_CHECK_NEAR(c.duration(), 1.0f, 1e-5f);
-    const RawBoneTrack& tm = c.tracks[static_cast<uint32_t>(mid)];
+    const RawBoneTrack& tm = c.tracks[static_cast<cysokl::u32>(mid)];
     CYK_CHECK(tm.rotations.size() == 31);
     CYK_CHECK_NEAR(quatAngleBetween(tm.rotations[15], quatFromAxisAngle({0, 0, 1}, 0.5f)), 0.0f, 1e-4f);
     CYK_CHECK_NEAR(quatAngleBetween(tm.rotations[6], quatFromAxisAngle({0, 0, 1}, 0.2f)), 0.0f, 1e-4f);
-    const RawBoneTrack& tr = c.tracks[static_cast<uint32_t>(root)];
+    const RawBoneTrack& tr = c.tracks[static_cast<cysokl::u32>(root)];
     CYK_CHECK(tr.translations.size() == 31);
     CYK_CHECK_NEAR(tr.translations[12].z, 0.0f, 1e-6f);  // STEP: t = 0.4 -> key 0
     CYK_CHECK_NEAR(tr.translations[18].z, 0.5f, 1e-6f);  // t = 0.6 -> key 1
-    CYK_CHECK(c.tracks[static_cast<uint32_t>(tip)].rotations.empty());
+    CYK_CHECK(c.tracks[static_cast<cysokl::u32>(tip)].rotations.empty());
     CYK_CHECK(c.curves.size() == 1 && c.curves[0].name == "smile");
     CYK_CHECK_NEAR(c.curves[0].values[15], 0.5f, 1e-6f);
     CYK_CHECK(r.mesh.vertexCount() == 3);
     CYK_CHECK(r.mesh.validate(3) == Status::Ok);
-    CYK_CHECK(r.mesh.joints[2][0] == static_cast<uint16_t>(mid) && r.mesh.joints[2][1] == static_cast<uint16_t>(tip));
+    CYK_CHECK(r.mesh.joints[2][0] == static_cast<cysokl::u16>(mid) && r.mesh.joints[2][1] == static_cast<cysokl::u16>(tip));
     CYK_CHECK_NEAR(r.mesh.weights[2][1], 0.5f, 1e-6f);
     CYK_CHECK(r.morphTargets.count() == 1 && r.morphTargetNames[0] == "smile");
     CYK_CHECK(r.morphTargets.target(0).vertices.size() == 1 && r.morphTargets.target(0).vertices[0] == 1);
@@ -200,7 +201,7 @@ int main() {
     settings.loopClips = false;  // the test samples exactly at the clip end
     const Asset embedded = makeAsset(true);
     GltfImportResult fromMemory;
-    const std::vector<uint8_t> jsonBytes(embedded.json.begin(), embedded.json.end());
+    const std::vector<cysokl::u8> jsonBytes(embedded.json.begin(), embedded.json.end());
     CYK_CHECK(importGltfMemory(jsonBytes, settings, fromMemory) == Status::Ok);
     checkResult(fromMemory, ".gltf (data URI) from memory");
     testPipeline(fromMemory);
@@ -228,7 +229,7 @@ int main() {
     checkResult(fromGlb, "GLB container from memory");
 
     GltfImportResult bad;
-    const std::vector<uint8_t> garbage = {1, 2, 3, 4};
+    const std::vector<cysokl::u8> garbage = {1, 2, 3, 4};
     CYK_CHECK(importGltfMemory(garbage, settings, bad) != Status::Ok);
     return cyktest::finish("cykine_gltf_import_regression");
 }

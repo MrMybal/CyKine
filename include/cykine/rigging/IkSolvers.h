@@ -5,7 +5,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <span>
 
 #include "cykine/core/Types.h"
@@ -15,13 +15,13 @@
 namespace cykine {
 
 /// Recomputes model matrices of `bone` and all its descendants from `local`.
-void updateModelSubtree(const Skeleton& skeleton, const LocalPose& local, ModelPose& model, uint32_t bone);
+void updateModelSubtree(const Skeleton& skeleton, const LocalPose& local, ModelPose& model, cysokl::u32 bone);
 /// Rotation part (unit quaternion) of a model matrix.
-inline Quat modelRotation(const ModelPose& model, uint32_t bone) { return quatFromMat3x4(model[bone]); }
+inline Quat modelRotation(const ModelPose& model, cysokl::u32 bone) { return quatFromMat3x4(model[bone]); }
 /// Sets the model-space rotation of `bone` (converted to local), then updates the subtree.
-void setModelRotation(const Skeleton& skeleton, LocalPose& local, ModelPose& model, uint32_t bone, Quat modelRot);
+void setModelRotation(const Skeleton& skeleton, LocalPose& local, ModelPose& model, cysokl::u32 bone, Quat modelRot);
 /// Sets the model-space position of `bone` (converted to local translation), then updates the subtree.
-void setModelPosition(const Skeleton& skeleton, LocalPose& local, ModelPose& model, uint32_t bone, Vec3 modelPos);
+void setModelPosition(const Skeleton& skeleton, LocalPose& local, ModelPose& model, cysokl::u32 bone, Vec3 modelPos);
 
 // --- Two-Bone IK -----------------------------------------------------------------
 struct TwoBoneIkSettings {
@@ -39,11 +39,11 @@ struct TwoBoneIkSettings {
 struct IkResult {
     bool reachable = true;
     float error = 0.0f;  // distance end effector -> target after solve
-    uint32_t iterations = 0;
+    cysokl::u32 iterations = 0;
 };
 
-IkResult solveTwoBoneIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model, uint32_t rootBone,
-                        uint32_t midBone, uint32_t endBone, const TwoBoneIkSettings& settings);
+IkResult solveTwoBoneIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model, cysokl::u32 rootBone,
+                        cysokl::u32 midBone, cysokl::u32 endBone, const TwoBoneIkSettings& settings);
 
 // --- Aim / Look-At -----------------------------------------------------------------
 struct AimIkSettings {
@@ -52,33 +52,33 @@ struct AimIkSettings {
     Vec3 eyeOffset{};           // aim origin offset in the tip bone's local frame
     float weight = 1.0f;
     float maxAngle = kPi;       // cone limit around the animated aim direction
-    uint32_t iterations = 3;
+    cysokl::u32 iterations = 3;
 };
 
 /// `chain` lists bones from the root-most to the aiming tip (e.g. spine, chest,
 /// neck, head); `distribution` (same size, optional) gives each bone's share.
-IkResult solveAimIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model, std::span<const uint32_t> chain,
+IkResult solveAimIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model, std::span<const cysokl::u32> chain,
                     std::span<const float> distribution, const AimIkSettings& settings);
 
 // --- FABRIK ------------------------------------------------------------------------
 struct FabrikSettings {
     Vec3 target{};
     float weight = 1.0f;
-    uint32_t maxIterations = 32;
+    cysokl::u32 maxIterations = 32;
     float tolerance = 1.0e-4f;
     /// Optional cone limit per joint (radians between consecutive segments); size = chain.size().
     std::span<const float> coneLimits{};
 };
 
 /// `chain` = bones from root to tip (>= 2). The tip bone origin is the effector.
-IkResult solveFabrik(const Skeleton& skeleton, LocalPose& local, ModelPose& model, std::span<const uint32_t> chain,
+IkResult solveFabrik(const Skeleton& skeleton, LocalPose& local, ModelPose& model, std::span<const cysokl::u32> chain,
                      const FabrikSettings& settings);
 
 // --- Full-Body IK ------------------------------------------------------------------
 struct FbikEffector {
-    uint32_t rootBone = 0;  // shoulder / thigh
-    uint32_t midBone = 0;   // elbow / knee
-    uint32_t endBone = 0;   // hand / foot
+    cysokl::u32 rootBone = 0;  // shoulder / thigh
+    cysokl::u32 midBone = 0;   // elbow / knee
+    cysokl::u32 endBone = 0;   // hand / foot
     Vec3 target{};
     float weight = 1.0f;
     float pull = 1.0f;      // how strongly this effector drags the body
@@ -87,11 +87,11 @@ struct FbikEffector {
 };
 
 struct FullBodyIkSettings {
-    uint32_t pelvis = 0;
-    uint32_t chest = 0;          // rotated toward upper-body effectors (kInvalid = none)
+    cysokl::u32 pelvis = 0;
+    cysokl::u32 chest = 0;          // rotated toward upper-body effectors (kInvalid = none)
     float bodyStiffness = 0.2f;  // 0 = pelvis follows pulls freely, 1 = pelvis fixed
     float chestWeight = 0.5f;
-    uint32_t iterations = 16;
+    cysokl::u32 iterations = 16;
     float tolerance = 1.0e-3f;
 };
 

@@ -4,7 +4,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <span>
 #include <vector>
 
@@ -20,15 +20,15 @@
 
 namespace cykine {
 
-enum class RagdollState : uint8_t { Animated = 0, ActiveRagdoll, FullRagdoll, Resting, GettingUp };
-enum class GetUpSide : uint8_t { FaceUp = 0, FaceDown = 1 };
+enum class RagdollState : cysokl::u8 { Animated = 0, ActiveRagdoll, FullRagdoll, Resting, GettingUp };
+enum class GetUpSide : cysokl::u8 { FaceUp = 0, FaceDown = 1 };
 
 const char* toString(RagdollState state);
 
 struct RagdollTransitionSettings {
-    uint32_t pelvis = 0;
-    uint32_t chest = 0;
-    uint32_t head = 0;
+    cysokl::u32 pelvis = 0;
+    cysokl::u32 chest = 0;
+    cysokl::u32 head = 0;
     Vec3 chestForwardLocal{0, 0, 1};  // chest axis pointing out of the torso front (local)
     float activeBlendIn = 0.15f;      // physics weight ramp (Animated -> Active)
     float limpBlend = 0.25f;          // stiffness ramp to zero (Active -> Full ragdoll)
@@ -68,7 +68,7 @@ private:
 
     const Skeleton* skeleton_ = nullptr;
     RagdollTransitionSettings settings_{};
-    std::vector<int32_t> bodyOfBone_;
+    std::vector<cysokl::i32> bodyOfBone_;
     const AnimClip* faceUp_ = nullptr;
     const AnimClip* faceDown_ = nullptr;
     ClipSampler sampler_;
@@ -91,13 +91,13 @@ private:
 // High-level glue: profile + balance + reflexes + IK + transitions + bridge.
 // ---------------------------------------------------------------------------
 struct PhysicalCharacterDesc {
-    uint32_t pelvis = 0;
-    uint32_t chest = 0;
-    uint32_t neck = 0;
-    uint32_t head = 0;
+    cysokl::u32 pelvis = 0;
+    cysokl::u32 chest = 0;
+    cysokl::u32 neck = 0;
+    cysokl::u32 head = 0;
     FootDesc legs[2]{};
-    uint32_t leftArm[3] = {0, 0, 0};   // upper arm, forearm, hand
-    uint32_t rightArm[3] = {0, 0, 0};
+    cysokl::u32 leftArm[3] = {0, 0, 0};   // upper arm, forearm, hand
+    cysokl::u32 rightArm[3] = {0, 0, 0};
 };
 
 struct PhysicalControllerSettings {
@@ -117,7 +117,7 @@ public:
 
     /// Applies an impulse through the bridge, triggers the localized hit
     /// reaction and switches to active ragdoll.
-    void onHit(uint32_t bone, Vec3 impulse, Vec3 worldPoint);
+    void onHit(cysokl::u32 bone, Vec3 impulse, Vec3 worldPoint);
     void goLimp() { transition_.requestFullRagdoll(); }
     void recover() { transition_.requestAnimated(); }
 
@@ -148,8 +148,8 @@ private:
     std::vector<PhysicsBodyState> bodies_;
     std::vector<JointDriveTarget> drives_;
     std::vector<Transform> kinematic_;
-    int32_t footBody_[2] = {-1, -1};
-    int32_t shoulderBody_[2] = {-1, -1};
+    cysokl::i32 footBody_[2] = {-1, -1};
+    cysokl::i32 shoulderBody_[2] = {-1, -1};
     LocalPose target_;
     LocalPose previousTarget_;
     bool previousTargetValid_ = false;

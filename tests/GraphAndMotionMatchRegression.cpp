@@ -2,6 +2,7 @@
 // inertialization C1 continuity, state machines + animation graph, layered /
 // additive blends, motion matching (synthetic locomotion database), zero alloc.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
+#include <cysokl/types/Primitives.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -120,10 +121,10 @@ void testBlendSpaces() {
     CYK_CHECK(bs2.triangles().size() >= 3);
     const Vec2 queries[] = {{0.7f, 0.7f}, {-0.3f, 2.0f}, {0.1f, 0.1f}, {0.0f, 1.4f}};
     for (const Vec2 q : queries) {
-        const uint32_t n = bs2.evaluate(q, w);
+        const cysokl::u32 n = bs2.evaluate(q, w);
         float sum = 0.0f;
         Vec2 rec{0, 0};
-        for (uint32_t i = 0; i < n; ++i) {
+        for (cysokl::u32 i = 0; i < n; ++i) {
             sum += w[i].weight;
             rec = rec + bs2.sample(w[i].sample).position * w[i].weight;
             CYK_CHECK(w[i].weight >= 0.0f);
@@ -132,7 +133,7 @@ void testBlendSpaces() {
         CYK_CHECK_NEAR(rec.x, q.x, 1e-4f);
         CYK_CHECK_NEAR(rec.y, q.y, 1e-4f);
     }
-    const uint32_t n = bs2.evaluate({3.0f, 3.0f}, w);  // outside the hull
+    const cysokl::u32 n = bs2.evaluate({3.0f, 3.0f}, w);  // outside the hull
     CYK_CHECK(n == 2 && std::fabs(w[0].weight + w[1].weight - 1.0f) < 1e-5f);
 }
 
@@ -165,7 +166,7 @@ void testSyncGroups() {
         gm.addMember(1.0f, 0.8f, ma);
         gm.addMember(0.7f, 0.2f, mb);
         gm.advance(kDt);
-        uint32_t sa = 0, sb = 0;
+        cysokl::u32 sa = 0, sb = 0;
         float fa = 0, fb = 0;
         markerPhase(ma, 1.0f, gm.member(0).time, sa, fa);
         markerPhase(mb, 0.7f, gm.member(1).time, sb, fb);
@@ -180,7 +181,7 @@ void testSyncGroups() {
 void modelPositions(const Skeleton& skel, const LocalPose& pose, ModelPose& model, std::vector<Vec3>& out) {
     localToModel(skel, pose, model);
     out.resize(skel.boneCount());
-    for (uint32_t i = 0; i < skel.boneCount(); ++i) {
+    for (cysokl::u32 i = 0; i < skel.boneCount(); ++i) {
         out[i] = model.position(i);
     }
 }
@@ -199,12 +200,12 @@ void testInertializationC1(const Skeleton& skel, const ClipSet& set, InertialCur
         CYK_CHECK(p->create(skel) == Status::Ok);
     }
     CYK_CHECK(model.create(skel) == Status::Ok);
-    const uint32_t switchFrame = 30;
+    const cysokl::u32 switchFrame = 30;
     const float blendTime = 0.3f;
     const float runStart = 0.35f;
     std::vector<std::vector<Vec3>> pos;
     std::vector<Vec3> hardSwitch;
-    for (uint32_t n = 0; n < 90; ++n) {
+    for (cysokl::u32 n = 0; n < 90; ++n) {
         const float t = static_cast<float>(n) * kDt;
         if (n < switchFrame) {
             sampler.sample(walk, t, out);
@@ -217,9 +218,9 @@ void testInertializationC1(const Skeleton& skel, const ClipSet& set, InertialCur
                 inert.start(h0, h1, target, &targetPrev, kDt, blendTime, curve);
             }
             inert.apply(target, kDt, out);
-            if (n > switchFrame + static_cast<uint32_t>(blendTime / kDt) + 1) {
+            if (n > switchFrame + static_cast<cysokl::u32>(blendTime / kDt) + 1) {
                 float off = 0.0f;
-                for (uint32_t b = 0; b < skel.boneCount(); ++b) {
+                for (cysokl::u32 b = 0; b < skel.boneCount(); ++b) {
                     off = std::max(off, distance(out.translation(b), target.translation(b)));
                     off = std::max(off, quatAngleBetween(out.rotation(b), target.rotation(b)));
                 }
@@ -234,9 +235,9 @@ void testInertializationC1(const Skeleton& skel, const ClipSet& set, InertialCur
         pos.push_back(p);
     }
     float dvTransition = 0.0f, dvNormal = 0.0f, dvHard = 0.0f, dpTransition = 0.0f, vMax = 0.0f, dvWindow = 0.0f;
-    const uint32_t N = switchFrame;
-    const uint32_t blendFrames = static_cast<uint32_t>(blendTime / kDt) + 2;
-    for (uint32_t b = 0; b < skel.boneCount(); ++b) {
+    const cysokl::u32 N = switchFrame;
+    const cysokl::u32 blendFrames = static_cast<cysokl::u32>(blendTime / kDt) + 2;
+    for (cysokl::u32 b = 0; b < skel.boneCount(); ++b) {
         const Vec3 vBefore = (pos[N - 1][b] - pos[N - 2][b]) / kDt;
         const Vec3 vAfter = (pos[N][b] - pos[N - 1][b]) / kDt;
         const Vec3 vPrev = (pos[N - 2][b] - pos[N - 3][b]) / kDt;
@@ -246,7 +247,7 @@ void testInertializationC1(const Skeleton& skel, const ClipSet& set, InertialCur
         dvHard = std::max(dvHard, length(vHard - vBefore));
         dpTransition = std::max(dpTransition, distance(pos[N][b], pos[N - 1][b]));
         vMax = std::max(vMax, length(vBefore));
-        for (uint32_t n = N; n < N + blendFrames; ++n) {
+        for (cysokl::u32 n = N; n < N + blendFrames; ++n) {
             const Vec3 v1 = (pos[n + 1][b] - pos[n][b]) / kDt;
             const Vec3 v0 = (pos[n][b] - pos[n - 1][b]) / kDt;
             dvWindow = std::max(dvWindow, length(v1 - v0));
@@ -262,8 +263,8 @@ void testInertializationC1(const Skeleton& skel, const ClipSet& set, InertialCur
 
 struct GraphRig {
     AnimGraphDesc desc;
-    uint32_t speed = 0, jump = 0;
-    uint32_t smNode = 0;
+    cysokl::u32 speed = 0, jump = 0;
+    cysokl::u32 smNode = 0;
 };
 
 GraphRig makeLocomotionGraph() {
@@ -271,11 +272,11 @@ GraphRig makeLocomotionGraph() {
     AnimGraphBuilder b;
     r.speed = b.addParam("speed", ParamType::Float, 0.0f);
     r.jump = b.addParam("jump", ParamType::Trigger);
-    const uint32_t sync = b.addSyncGroup(SyncMode::NormalizedPhase);
-    const uint32_t idle = b.addClip(ClipSet::Idle);
+    const cysokl::u32 sync = b.addSyncGroup(SyncMode::NormalizedPhase);
+    const cysokl::u32 idle = b.addClip(ClipSet::Idle);
     const BlendSample loco[] = {{{1.4f, 0}, ClipSet::Walk}, {{4.0f, 0}, ClipSet::Run}};
-    const uint32_t locoNode = b.addBlendSpace1D(loco, r.speed, static_cast<int32_t>(sync));
-    const uint32_t jumpNode = b.addClip(ClipSet::Jump, false);
+    const cysokl::u32 locoNode = b.addBlendSpace1D(loco, r.speed, static_cast<cysokl::i32>(sync));
+    const cysokl::u32 jumpNode = b.addClip(ClipSet::Jump, false);
     StateMachineDesc sm;
     sm.states = {{"Idle", StateId("Idle"), idle}, {"Locomotion", StateId("Locomotion"), locoNode},
                  {"Jump", StateId("Jump"), jumpNode}};
@@ -312,7 +313,7 @@ GraphRig makeLocomotionGraph() {
 }
 
 bool poseValid(const LocalPose& p) {
-    for (uint32_t i = 0; i < p.boneCount(); ++i) {
+    for (cysokl::u32 i = 0; i < p.boneCount(); ++i) {
         const Quat q = p.rotation(i);
         const float l = std::sqrt(dot(q, q));
         const Vec3 t = p.translation(i);
@@ -330,7 +331,7 @@ void testStateMachineGraph(const Skeleton& skel, const ClipSet& set) {
     CYK_CHECK(g.create(rig.desc, skel, set.ptrs) == Status::Ok);
     LocalPose pose;
     CYK_CHECK(pose.create(skel) == Status::Ok);
-    auto run = [&](float seconds, uint32_t* footsteps = nullptr, float* forward = nullptr, bool* valid = nullptr) {
+    auto run = [&](float seconds, cysokl::u32* footsteps = nullptr, float* forward = nullptr, bool* valid = nullptr) {
         const int frames = static_cast<int>(seconds / kDt + 0.5f);
         for (int i = 0; i < frames; ++i) {
             g.update(kDt);
@@ -357,7 +358,7 @@ void testStateMachineGraph(const Skeleton& skel, const ClipSet& set) {
     CYK_CHECK(g.stateMachine(0).crossfading());
     run(0.2f, nullptr, nullptr, &valid);
     CYK_CHECK(!g.stateMachine(0).crossfading());
-    uint32_t steps = 0;
+    cysokl::u32 steps = 0;
     float forward = 0.0f;
     run(2.0f, &steps, &forward, &valid);
     std::printf("  locomotion 2 s @1.4 m/s: footsteps=%u forward=%.3f m\n", steps, forward);
@@ -400,9 +401,9 @@ void testLayeredAdditive(const Skeleton& skel, const ClipSet& set) {
     CYK_CHECK(pose.create(skel) == Status::Ok && ref.create(skel) == Status::Ok);
     {
         AnimGraphBuilder b;
-        const uint32_t w = b.addParam("upper", ParamType::Float, 1.0f);
-        const uint32_t base = b.addClip(ClipSet::Idle);
-        const uint32_t layer = b.addClip(ClipSet::Walk);
+        const cysokl::u32 w = b.addParam("upper", ParamType::Float, 1.0f);
+        const cysokl::u32 base = b.addClip(ClipSet::Idle);
+        const cysokl::u32 layer = b.addClip(ClipSet::Walk);
         BoneMask mask;
         CYK_CHECK(mask.create(skel, 0.0f) == Status::Ok);
         mask.setWeight(skel, kChest, 1.0f, true);
@@ -423,9 +424,9 @@ void testLayeredAdditive(const Skeleton& skel, const ClipSet& set) {
     }
     {
         AnimGraphBuilder b;
-        const uint32_t w = b.addParam("add", ParamType::Float, 1.0f);
-        const uint32_t base = b.addClip(ClipSet::Walk);
-        const uint32_t add = b.addClip(ClipSet::Idle);
+        const cysokl::u32 w = b.addParam("add", ParamType::Float, 1.0f);
+        const cysokl::u32 base = b.addClip(ClipSet::Walk);
+        const cysokl::u32 add = b.addClip(ClipSet::Idle);
         b.setRoot(b.addAdditive(base, add, ClipSet::Idle, w));
         AnimGraphDesc desc = b.build();
         AnimGraphInstance g;
@@ -434,7 +435,7 @@ void testLayeredAdditive(const Skeleton& skel, const ClipSet& set) {
         g.evaluate(pose);  // delta(idle@0, idle@0) = identity -> walk@0
         sampler.sample(set.clips[ClipSet::Walk], 0.0f, ref);
         float worst = 0.0f;
-        for (uint32_t i = 0; i < skel.boneCount(); ++i) {
+        for (cysokl::u32 i = 0; i < skel.boneCount(); ++i) {
             worst = std::max(worst, quatAngleBetween(pose.rotation(i), ref.rotation(i)));
             worst = std::max(worst, distance(pose.translation(i), ref.translation(i)));
         }
@@ -462,27 +463,27 @@ void testMotionMatching(const Skeleton& skel, const ClipSet& set) {
     CYK_CHECK(db.entryCount() > 150);
 
     // Codec round trip.
-    std::vector<uint8_t> bytes;
+    std::vector<cysokl::u8> bytes;
     CYK_CHECK(db.encode(bytes) == Status::Ok);
     MotionDatabase db2;
     CYK_CHECK(db2.decode(bytes) == Status::Ok);
     CYK_CHECK(db2.entryCount() == db.entryCount());
     bool same = true;
-    for (uint32_t e = 0; e < db.entryCount(); e += 7) {
-        for (uint32_t d = 0; d < kMotionFeatureDims; ++d) {
+    for (cysokl::u32 e = 0; e < db.entryCount(); e += 7) {
+        for (cysokl::u32 d = 0; d < kMotionFeatureDims; ++d) {
             same &= db.feature(e, d) == db2.feature(e, d);
         }
     }
     CYK_CHECK(same);
 
     // Trajectory features: walk entries predict ~1.4 m forward at +1 s.
-    const uint32_t we = db.clipFirstEntry(1) + 5;
+    const cysokl::u32 we = db.clipFirstEntry(1) + 5;
     const float rawZ = db.feature(we, 20) * db.scale()[20] + db.mean()[20];
     CYK_CHECK_NEAR(rawZ, 1.4f, 0.05f);
 
     struct Case {
         Vec2 velocity;
-        uint32_t expected;
+        cysokl::u32 expected;
         const char* name;
     };
     const Case cases[] = {{{0, 1.4f}, 1, "walk forward"},
@@ -502,7 +503,7 @@ void testMotionMatching(const Skeleton& skel, const ClipSet& set) {
             ctl.update(kDt, c.velocity, Vec2{0, 1});
             ctl.evaluate(pose);
         }
-        const uint32_t jumpsBefore = ctl.jumpCount();
+        const cysokl::u32 jumpsBefore = ctl.jumpCount();
         for (int i = 0; i < 120; ++i) {
             ctl.update(kDt, c.velocity, Vec2{0, 1});
             ctl.evaluate(pose);
@@ -521,13 +522,13 @@ void testMotionMatching(const Skeleton& skel, const ClipSet& set) {
     bool parity = true;
     for (int qi = 0; qi < 50; ++qi) {
         float q[kMotionFeatureDims];
-        db.row(static_cast<uint32_t>(rng.next01() * static_cast<float>(db.entryCount() - 1)), q);
+        db.row(static_cast<cysokl::u32>(rng.next01() * static_cast<float>(db.entryCount() - 1)), q);
         for (float& v : q) {
             v += rng.range(-0.5f, 0.5f);
         }
         (void)setSimdLevel(SimdLevel::Scalar);
         const MotionMatchResult ref = matcher.search(q);
-        for (uint32_t l = 2; l < kSimdLevelCount; ++l) {
+        for (cysokl::u32 l = 2; l < kSimdLevelCount; ++l) {
             if (!isSimdLevelSupported(static_cast<SimdLevel>(l))) {
                 continue;
             }

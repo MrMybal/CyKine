@@ -4,7 +4,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <vector>
 
 #include "cykine/core/Status.h"
@@ -15,17 +15,17 @@
 namespace cykine {
 
 struct ReflexBones {
-    uint32_t leftShoulder = 0;  // upper arm
-    uint32_t rightShoulder = 0;
-    uint32_t leftHand = 0;
-    uint32_t rightHand = 0;
-    uint32_t neck = 0;
-    uint32_t head = 0;
+    cysokl::u32 leftShoulder = 0;  // upper arm
+    cysokl::u32 rightShoulder = 0;
+    cysokl::u32 leftHand = 0;
+    cysokl::u32 rightHand = 0;
+    cysokl::u32 neck = 0;
+    cysokl::u32 head = 0;
 };
 
 struct ReflexSettings {
     float hitStiffnessDrop = 0.85f;  // fraction of stiffness removed on the hit bone
-    uint32_t hitHops = 2;            // neighbors affected (bone graph distance)
+    cysokl::u32 hitHops = 2;            // neighbors affected (bone graph distance)
     float hopFalloff = 0.5f;         // drop multiplier per hop
     float hitRecoveryTime = 0.6f;    // seconds to recover the stiffness
     float catchFallArmStiffness = 1.6f;
@@ -35,8 +35,8 @@ struct ReflexSettings {
     float tuckAngle = 0.5f;          // chin tuck (backward falls) / head turn (forward falls)
 };
 
-inline constexpr uint32_t kMaxActiveHits = 8;
-inline constexpr uint32_t kMaxHitBones = 48;
+inline constexpr cysokl::u32 kMaxActiveHits = 8;
+inline constexpr cysokl::u32 kMaxHitBones = 48;
 
 struct ReflexOutput {
     const float* stiffnessScale = nullptr;  // per bone multiplier
@@ -51,30 +51,30 @@ class ReflexBehaviors {
 public:
     Status create(const Skeleton& skeleton, const ReflexBones& bones, const ReflexSettings& settings = {});
     /// Localized hit reaction (zero allocation).
-    void onHit(uint32_t bone, Vec3 impulse);
+    void onHit(cysokl::u32 bone, Vec3 impulse);
     /// up: world up (-gravity). shoulders: current world positions. Zero allocation.
     const ReflexOutput& update(float dt, const BalanceStatus& balance, Vec3 up, Vec3 leftShoulderWorld,
                                Vec3 rightShoulderWorld, Vec3 forwardWorld);
     const ReflexOutput& output() const { return output_; }
-    float stiffnessScale(uint32_t bone) const { return scale_[bone]; }
+    float stiffnessScale(cysokl::u32 bone) const { return scale_[bone]; }
 
 private:
     struct Hit {
         float age = 0.0f;
         float strength = 0.0f;
-        uint32_t count = 0;
-        uint16_t bones[kMaxHitBones];
-        uint8_t hops[kMaxHitBones];
+        cysokl::u32 count = 0;
+        cysokl::u16 bones[kMaxHitBones];
+        cysokl::u8 hops[kMaxHitBones];
     };
 
     const Skeleton* skeleton_ = nullptr;
     ReflexBones bones_{};
     ReflexSettings settings_{};
     std::vector<float> scale_;
-    std::vector<std::vector<uint16_t>> neighbors_;
-    std::vector<uint8_t> visit_;
+    std::vector<std::vector<cysokl::u16>> neighbors_;
+    std::vector<cysokl::u8> visit_;
     Hit hits_[kMaxActiveHits];
-    uint32_t nextHit_ = 0;
+    cysokl::u32 nextHit_ = 0;
     ReflexOutput output_{};
 };
 

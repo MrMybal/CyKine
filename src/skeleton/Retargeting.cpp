@@ -16,10 +16,10 @@ Status Retargeter::create(const Skeleton& source, const Skeleton& target, std::s
     source_ = &source;
     target_ = &target;
     settings_ = settings;
-    const uint32_t n = target.boneCount();
+    const cysokl::u32 n = target.boneCount();
     sourceOf_.assign(n, -1);
     if (pairs.empty()) {
-        for (uint32_t t = 0; t < n; ++t) {
+        for (cysokl::u32 t = 0; t < n; ++t) {
             sourceOf_[t] = source.findBone(target.boneId(t));
         }
     } else {
@@ -27,29 +27,29 @@ Status Retargeter::create(const Skeleton& source, const Skeleton& target, std::s
             if (p.source >= source.boneCount() || p.target >= n) {
                 return Status::InvalidArgument;
             }
-            sourceOf_[p.target] = static_cast<int32_t>(p.source);
+            sourceOf_[p.target] = static_cast<cysokl::i32>(p.source);
         }
     }
-    sourceOf_[settings.targetHips] = static_cast<int32_t>(settings.sourceHips);
+    sourceOf_[settings.targetHips] = static_cast<cysokl::i32>(settings.sourceHips);
     mapped_ = 0;
     bindOffset_.assign(n, quatIdentity());
-    for (uint32_t t = 0; t < n; ++t) {
+    for (cysokl::u32 t = 0; t < n; ++t) {
         if (sourceOf_[t] < 0) {
             continue;
         }
         ++mapped_;
-        const uint32_t sb = static_cast<uint32_t>(sourceOf_[t]);
+        const cysokl::u32 sb = static_cast<cysokl::u32>(sourceOf_[t]);
         const Quat srcBind = quatFromMat3x4(source.bindModel(sb));
         const Quat tgtBind = quatFromMat3x4(target.bindModel(t));
         Quat align = quatIdentity();
         if (settings.alignBindDirections) {
             // First mapped child of t whose source is a child of sb.
-            for (uint32_t c = t + 1; c < n; ++c) {
-                if (target.parent(c) != static_cast<int16_t>(t) || sourceOf_[c] < 0) {
+            for (cysokl::u32 c = t + 1; c < n; ++c) {
+                if (target.parent(c) != static_cast<cysokl::i16>(t) || sourceOf_[c] < 0) {
                     continue;
                 }
-                const uint32_t sc = static_cast<uint32_t>(sourceOf_[c]);
-                if (source.parent(sc) != static_cast<int16_t>(sb)) {
+                const cysokl::u32 sc = static_cast<cysokl::u32>(sourceOf_[c]);
+                if (source.parent(sc) != static_cast<cysokl::i16>(sb)) {
                     continue;
                 }
                 const Vec3 dt = translationOf(target.bindModel(c)) - translationOf(target.bindModel(t));
@@ -85,17 +85,17 @@ void Retargeter::retarget(const LocalPose& srcLocal, LocalPose& dst) {
     const Skeleton& src = *source_;
     const Skeleton& tgt = *target_;
     localToModel(src, srcLocal, sourceModel_);
-    const uint32_t n = tgt.boneCount();
-    for (uint32_t t = 0; t < n; ++t) {
-        const int16_t p = tgt.parent(t);
-        const Quat parentRot = p < 0 ? quatIdentity() : targetModelRot_[static_cast<uint32_t>(p)];
+    const cysokl::u32 n = tgt.boneCount();
+    for (cysokl::u32 t = 0; t < n; ++t) {
+        const cysokl::i16 p = tgt.parent(t);
+        const Quat parentRot = p < 0 ? quatIdentity() : targetModelRot_[static_cast<cysokl::u32>(p)];
         Transform local = tgt.bindLocal(t);
         if (sourceOf_[t] >= 0) {
-            const Quat srcRot = quatFromMat3x4(sourceModel_[static_cast<uint32_t>(sourceOf_[t])]);
+            const Quat srcRot = quatFromMat3x4(sourceModel_[static_cast<cysokl::u32>(sourceOf_[t])]);
             targetModelRot_[t] = normalize(srcRot * bindOffset_[t]);
             local.rotation = normalize(conjugate(parentRot) * targetModelRot_[t]);
             if (p < 0) {
-                local.translation = srcLocal.translation(static_cast<uint32_t>(sourceOf_[t])) * scale_;  // root motion
+                local.translation = srcLocal.translation(static_cast<cysokl::u32>(sourceOf_[t])) * scale_;  // root motion
             }
         } else {
             targetModelRot_[t] = normalize(parentRot * local.rotation);
@@ -107,13 +107,13 @@ void Retargeter::retarget(const LocalPose& srcLocal, LocalPose& dst) {
     const Vec3 hips = sourceModel_.position(settings_.sourceHips) * scale_;
     setModelPosition(tgt, dst, targetModel_, settings_.targetHips, hips);
     // Limb end effectors follow the scaled source effectors.
-    for (size_t i = 0; i < settings_.ikLimbs.size(); ++i) {
+    for (cysokl::usize i = 0; i < settings_.ikLimbs.size(); ++i) {
         if (limbSourceEnd_[i] < 0) {
             continue;
         }
         const RetargetLimb& l = settings_.ikLimbs[i];
         TwoBoneIkSettings ik;
-        ik.target = sourceModel_.position(static_cast<uint32_t>(limbSourceEnd_[i])) * scale_;
+        ik.target = sourceModel_.position(static_cast<cysokl::u32>(limbSourceEnd_[i])) * scale_;
         const Quat endRot = modelRotation(targetModel_, l.end);
         ik.alignEnd = true;
         ik.endRotation = endRot;

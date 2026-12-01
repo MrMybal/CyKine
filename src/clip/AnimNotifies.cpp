@@ -9,8 +9,8 @@ inline bool inInterval(float t, float lo, float hi, bool includeLo) {
     return (includeLo ? t >= lo : t > lo) && t <= hi;
 }
 
-uint32_t scan(const AnimClip& clip, float lo, float hi, bool includeLo, float weight, NotifyQueue& out) {
-    uint32_t pushed = 0;
+cysokl::u32 scan(const AnimClip& clip, float lo, float hi, bool includeLo, float weight, NotifyQueue& out) {
+    cysokl::u32 pushed = 0;
     for (const AnimNotifyDesc& n : clip.notifies()) {
         NotifyEvent e;
         e.id = n.id;
@@ -46,7 +46,7 @@ uint32_t scan(const AnimClip& clip, float lo, float hi, bool includeLo, float we
 
 }  // namespace
 
-uint32_t collectNotifies(const AnimClip& clip, float prevTime, float currTime, bool wrapped, float weight,
+cysokl::u32 collectNotifies(const AnimClip& clip, float prevTime, float currTime, bool wrapped, float weight,
                          NotifyQueue& out) {
     if (!wrapped) {
         if (currTime <= prevTime) {

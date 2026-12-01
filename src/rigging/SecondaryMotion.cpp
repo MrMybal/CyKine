@@ -18,20 +18,20 @@ Status SecondaryMotion::create(const Skeleton& skeleton, std::span<const Seconda
         if (d.bones.size() < 2) {
             return Status::InvalidArgument;
         }
-        for (size_t i = 0; i < d.bones.size(); ++i) {
+        for (cysokl::usize i = 0; i < d.bones.size(); ++i) {
             if (d.bones[i] >= skeleton.boneCount() ||
-                (i > 0 && skeleton.parent(d.bones[i]) != static_cast<int16_t>(d.bones[i - 1]))) {
+                (i > 0 && skeleton.parent(d.bones[i]) != static_cast<cysokl::i16>(d.bones[i - 1]))) {
                 return Status::InvalidArgument;
             }
         }
         Chain c;
-        c.first = static_cast<uint32_t>(bones_.size());
-        c.count = static_cast<uint32_t>(d.bones.size());
+        c.first = static_cast<cysokl::u32>(bones_.size());
+        c.count = static_cast<cysokl::u32>(d.bones.size());
         c.stiffness = saturate(d.stiffness);
         c.damping = saturate(d.damping);
         c.gravityScale = d.gravityScale;
         c.maxDeviation = d.maxDeviation;
-        for (size_t i = 0; i < d.bones.size(); ++i) {
+        for (cysokl::usize i = 0; i < d.bones.size(); ++i) {
             bones_.push_back(d.bones[i]);
             lengths_.push_back(i == 0 ? 0.0f
                                       : distance(translationOf(skeleton.bindModel(d.bones[i])),
@@ -48,7 +48,7 @@ Status SecondaryMotion::create(const Skeleton& skeleton, std::span<const Seconda
 }
 
 void SecondaryMotion::reset(const ModelPose& model, const Transform& world) {
-    for (size_t i = 0; i < bones_.size(); ++i) {
+    for (cysokl::usize i = 0; i < bones_.size(); ++i) {
         const Vec3 p = transformPoint(world, model.position(bones_[i]));
         particles_[i] = {p, p};
     }
@@ -61,7 +61,7 @@ void SecondaryMotion::update(float dt, const Transform& world, LocalPose& local,
     if (!initialized_) {
         reset(model, world);
     }
-    for (size_t i = 0; i < bones_.size(); ++i) {
+    for (cysokl::usize i = 0; i < bones_.size(); ++i) {
         animated_[i] = transformPoint(world, model.position(bones_[i]));
     }
     accumulator_ += dt;
@@ -74,7 +74,7 @@ void SecondaryMotion::update(float dt, const Transform& world, LocalPose& local,
             Particle& root = particles_[c.first];
             root.previous = root.position;
             root.position = animated_[c.first];  // pinned to the animation
-            for (uint32_t k = 1; k < c.count; ++k) {
+            for (cysokl::u32 k = 1; k < c.count; ++k) {
                 Particle& p = particles_[c.first + k];
                 const Vec3 velocity = (p.position - p.previous) * (1.0f - c.damping);
                 p.previous = p.position;
@@ -83,7 +83,7 @@ void SecondaryMotion::update(float dt, const Transform& world, LocalPose& local,
             }
             // Length constraints from the root outward (2 passes).
             for (int pass = 0; pass < 2; ++pass) {
-                for (uint32_t k = 1; k < c.count; ++k) {
+                for (cysokl::u32 k = 1; k < c.count; ++k) {
                     const Particle& parent = particles_[c.first + k - 1];
                     Particle& p = particles_[c.first + k];
                     const Vec3 animDir = normalize(animated_[c.first + k] - animated_[c.first + k - 1]);
@@ -101,9 +101,9 @@ void SecondaryMotion::update(float dt, const Transform& world, LocalPose& local,
     const Transform toModel = inverse(world);
     lastDeviation_ = 0.0f;
     for (const Chain& c : chains_) {
-        for (uint32_t k = 0; k + 1 < c.count; ++k) {
-            const uint32_t bone = bones_[c.first + k];
-            const uint32_t child = bones_[c.first + k + 1];
+        for (cysokl::u32 k = 0; k + 1 < c.count; ++k) {
+            const cysokl::u32 bone = bones_[c.first + k];
+            const cysokl::u32 child = bones_[c.first + k + 1];
             const Vec3 cur = model.position(child) - model.position(bone);
             const Vec3 want = transformPoint(toModel, particles_[c.first + k + 1].position) -
                               transformPoint(toModel, particles_[c.first + k].position);

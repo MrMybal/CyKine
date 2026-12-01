@@ -4,6 +4,7 @@
 //
 // `cykine_contracts --layout-json <file>` dumps the C++ field offsets of every
 // shared GPU struct; tests/SlangLayoutCheck.py compares them with slangc reflection.
+#include <cysokl/types/Primitives.h>
 #include <cstddef>
 #include <cstring>
 #include <string>
@@ -30,12 +31,12 @@ namespace {
 
 struct FieldDump {
     const char* name;
-    size_t offset;
+    cysokl::usize offset;
 };
 
 struct StructDump {
     const char* name;
-    size_t size;
+    cysokl::usize size;
     std::vector<FieldDump> fields;
 };
 
@@ -86,10 +87,10 @@ bool writeLayoutJson(const char* path) {
     }
     std::fprintf(f, "{\n");
     const auto layouts = sharedLayouts();
-    for (size_t i = 0; i < layouts.size(); ++i) {
+    for (cysokl::usize i = 0; i < layouts.size(); ++i) {
         const StructDump& s = layouts[i];
         std::fprintf(f, "  \"%s\": {\"size\": %zu, \"fields\": {", s.name, s.size);
-        for (size_t k = 0; k < s.fields.size(); ++k) {
+        for (cysokl::usize k = 0; k < s.fields.size(); ++k) {
             std::fprintf(f, "%s\"%s\": %zu", k == 0 ? "" : ", ", s.fields[k].name, s.fields[k].offset);
         }
         std::fprintf(f, "}}%s\n", i + 1 < layouts.size() ? "," : "");
@@ -114,7 +115,7 @@ void testSharedLayouts() {
     CYK_CHECK(offsetof(GpuAnimDriver, customData) == 28);
     for (const StructDump& s : sharedLayouts()) {
         CYK_CHECK(s.size % 16 == 0);
-        for (size_t k = 1; k < s.fields.size(); ++k) {
+        for (cysokl::usize k = 1; k < s.fields.size(); ++k) {
             CYK_CHECK(s.fields[k].offset > s.fields[k - 1].offset);
         }
     }
@@ -140,10 +141,10 @@ void testSoaLayout() {
     CYK_CHECK(pose.create(skel) == Status::Ok);
     CYK_CHECK(pose.stride() % kSoaPadding == 0);
     CYK_CHECK(pose.stride() >= skel.boneCount());
-    CYK_CHECK(reinterpret_cast<uintptr_t>(pose.data()) % 64 == 0);
+    CYK_CHECK(reinterpret_cast<cysokl::uptr>(pose.data()) % 64 == 0);
     // Padded lanes are identity.
     bool paddedIdentity = true;
-    for (uint32_t i = skel.boneCount(); i < pose.stride(); ++i) {
+    for (cysokl::u32 i = skel.boneCount(); i < pose.stride(); ++i) {
         const Transform t = pose.get(i);
         paddedIdentity &= t.rotation.w == 1.0f && t.rotation.x == 0.0f && t.scale.y == 1.0f && t.translation.z == 0.0f;
     }
@@ -158,28 +159,28 @@ void testSkeletonTopology() {
     CYK_SECTION("skeleton topological sort + LOD masks");
     std::vector<BoneDesc> descs = cyktest::humanoidDescs();
     // Shuffle: reverse order, remapping parent indices.
-    const size_t n = descs.size();
+    const cysokl::usize n = descs.size();
     std::vector<BoneDesc> shuffled(n);
-    for (size_t i = 0; i < n; ++i) {
+    for (cysokl::usize i = 0; i < n; ++i) {
         BoneDesc d = descs[i];
-        d.parent = d.parent < 0 ? -1 : static_cast<int32_t>(n - 1 - static_cast<size_t>(d.parent));
+        d.parent = d.parent < 0 ? -1 : static_cast<cysokl::i32>(n - 1 - static_cast<cysokl::usize>(d.parent));
         shuffled[n - 1 - i] = d;
     }
     Skeleton s;
-    std::vector<uint16_t> remap;
+    std::vector<cysokl::u16> remap;
     CYK_CHECK(Skeleton::build(shuffled, s, &remap) == Status::Ok);
     CYK_CHECK(s.boneCount() == n);
     bool sorted = true;
-    for (uint32_t i = 0; i < s.boneCount(); ++i) {
-        sorted &= s.parent(i) < static_cast<int16_t>(i);
+    for (cysokl::u32 i = 0; i < s.boneCount(); ++i) {
+        sorted &= s.parent(i) < static_cast<cysokl::i16>(i);
     }
     CYK_CHECK(sorted);
     CYK_CHECK(s.findBone("l_calf") >= 0);
     CYK_CHECK(s.boneName(remap[n - 1]) == "root");
-    const int32_t calf = s.findBone("l_calf");
-    const int32_t thigh = s.findBone("l_thigh");
-    CYK_CHECK(s.parent(static_cast<uint32_t>(calf)) == thigh);
-    CYK_CHECK(s.isAncestorOrSelf(static_cast<uint32_t>(thigh), static_cast<uint32_t>(s.findBone("l_toe"))));
+    const cysokl::i32 calf = s.findBone("l_calf");
+    const cysokl::i32 thigh = s.findBone("l_thigh");
+    CYK_CHECK(s.parent(static_cast<cysokl::u32>(calf)) == thigh);
+    CYK_CHECK(s.isAncestorOrSelf(static_cast<cysokl::u32>(thigh), static_cast<cysokl::u32>(s.findBone("l_toe"))));
     // Bind model / inverse bind consistency.
     const Mat3x4 id = mul(s.bindModel(5), s.inverseBindModel(5));
     CYK_CHECK_NEAR(id.m[0][0], 1.0f, 1e-5f);
@@ -219,7 +220,7 @@ void testFrameAllocator() {
     FrameAllocator fa;
     CYK_CHECK(fa.create(1024) == Status::Ok);
     void* a = fa.allocate(10, 64);
-    CYK_CHECK(a != nullptr && reinterpret_cast<uintptr_t>(a) % 64 == 0);
+    CYK_CHECK(a != nullptr && reinterpret_cast<cysokl::uptr>(a) % 64 == 0);
     const auto marker = fa.mark();
     {
         FrameScope scope(fa);
@@ -241,7 +242,7 @@ void testDispatch() {
     CYK_CHECK(isSimdLevelSupported(activeSimdLevel()));
     CYK_CHECK(activeSimdLevel() != SimdLevel::Automatic);
     std::printf("  active=%s best=%s compiled:", simdLevelName(activeSimdLevel()), simdLevelName(bestSimdLevel()));
-    for (uint32_t i = 1; i < kSimdLevelCount; ++i) {
+    for (cysokl::u32 i = 1; i < kSimdLevelCount; ++i) {
         const auto lv = static_cast<SimdLevel>(i);
         if (isSimdLevelCompiled(lv)) {
             std::printf(" %s%s", simdLevelName(lv), isSimdLevelSupported(lv) ? "" : "(cpu-unsupported)");
@@ -255,20 +256,20 @@ void testDispatch() {
 void testJobSystem() {
     CYK_SECTION("job system");
     ThreadPoolJobSystem pool(3);
-    std::vector<uint32_t> data(10000, 0);
+    std::vector<cysokl::u32> data(10000, 0);
     struct Ctx {
-        std::vector<uint32_t>* data;
+        std::vector<cysokl::u32>* data;
     } ctx{&data};
     for (int pass = 0; pass < 50; ++pass) {
-        pool.parallelFor(static_cast<uint32_t>(data.size()), 64, [](void* c, uint32_t b, uint32_t e) {
+        pool.parallelFor(static_cast<cysokl::u32>(data.size()), 64, [](void* c, cysokl::u32 b, cysokl::u32 e) {
             auto* d = static_cast<Ctx*>(c)->data;
-            for (uint32_t i = b; i < e; ++i) {
+            for (cysokl::u32 i = b; i < e; ++i) {
                 (*d)[i] += i;
             }
         }, &ctx);
     }
     bool ok = true;
-    for (uint32_t i = 0; i < data.size(); ++i) {
+    for (cysokl::u32 i = 0; i < data.size(); ++i) {
         ok &= data[i] == i * 50u;
     }
     CYK_CHECK(ok);

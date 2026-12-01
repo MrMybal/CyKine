@@ -9,7 +9,7 @@
 
 namespace cykine {
 
-Status FootLock::create(const Skeleton& skeleton, std::span<const FootDesc> feet, uint32_t pelvis,
+Status FootLock::create(const Skeleton& skeleton, std::span<const FootDesc> feet, cysokl::u32 pelvis,
                         const FootLockSettings& settings) {
     if (feet.empty() || feet.size() > kMaxFootLockFeet || pelvis >= skeleton.boneCount()) {
         return Status::InvalidArgument;
@@ -20,8 +20,8 @@ Status FootLock::create(const Skeleton& skeleton, std::span<const FootDesc> feet
         }
     }
     skeleton_ = &skeleton;
-    footCount_ = static_cast<uint32_t>(feet.size());
-    for (uint32_t i = 0; i < footCount_; ++i) {
+    footCount_ = static_cast<cysokl::u32>(feet.size());
+    for (cysokl::u32 i = 0; i < footCount_; ++i) {
         feet_[i] = feet[i];
         states_[i] = FootState{};
     }
@@ -38,7 +38,7 @@ void FootLock::update(float dt, const Transform& world, const ITerrainRaycastPro
     const Transform toModel = inverse(world);
     float minDelta = 0.0f;
     Vec3 animatedWorld[kMaxFootLockFeet];
-    for (uint32_t i = 0; i < footCount_; ++i) {
+    for (cysokl::u32 i = 0; i < footCount_; ++i) {
         FootState& st = states_[i];
         const FootDesc& f = feet_[i];
         const Vec3 animated = transformPoint(world, model.position(f.ankle));
@@ -89,7 +89,7 @@ void FootLock::update(float dt, const Transform& world, const ITerrainRaycastPro
     }
 
     // Legs.
-    for (uint32_t i = 0; i < footCount_; ++i) {
+    for (cysokl::u32 i = 0; i < footCount_; ++i) {
         const FootState& st = states_[i];
         const FootDesc& f = feet_[i];
         const Quat footRotBefore = modelRotation(model, f.ankle);

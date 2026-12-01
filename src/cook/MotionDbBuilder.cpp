@@ -87,7 +87,7 @@ void features(FeatureContext& ctx, const Skeleton& skeleton, const AnimClip& cli
         const Vec3 pb = transformPoint(dB, back[i]);
         vel[i] = (pf - pb) / (2.0f * s.velocityDt);
     }
-    uint32_t k = 0;
+    cysokl::u32 k = 0;
     for (int i = 0; i < 2; ++i) {
         out[k++] = now[i].x;
         out[k++] = now[i].y;
@@ -102,12 +102,12 @@ void features(FeatureContext& ctx, const Skeleton& skeleton, const AnimClip& cli
     out[k++] = vel[2].y;
     out[k++] = vel[2].z;
     Transform traj[kMotionTrajectoryPoints];
-    for (uint32_t i = 0; i < kMotionTrajectoryPoints; ++i) {
+    for (cysokl::u32 i = 0; i < kMotionTrajectoryPoints; ++i) {
         traj[i] = rootDelta(ctx.sampler, clip, time, s.trajectoryTimes[i]);
         out[k++] = traj[i].translation.x;
         out[k++] = traj[i].translation.z;
     }
-    for (uint32_t i = 0; i < kMotionTrajectoryPoints; ++i) {
+    for (cysokl::u32 i = 0; i < kMotionTrajectoryPoints; ++i) {
         const Vec3 dir = rotate(traj[i].rotation, Vec3{0, 0, 1});
         out[k++] = dir.x;
         out[k++] = dir.z;
@@ -145,17 +145,17 @@ Status buildMotionDatabase(const Skeleton& skeleton, std::span<const AnimClip* c
         return st;
     }
     std::vector<MotionDatabaseEntry> entries;
-    std::vector<uint32_t> first, count;
+    std::vector<cysokl::u32> first, count;
     std::vector<float> raw;
     const float horizon = settings.trajectoryTimes[kMotionTrajectoryPoints - 1];
     float rate = clips[0]->sampleRate();
-    for (uint32_t c = 0; c < clips.size(); ++c) {
+    for (cysokl::u32 c = 0; c < clips.size(); ++c) {
         const AnimClip& clip = *clips[c];
-        first.push_back(static_cast<uint32_t>(entries.size()));
-        uint32_t added = 0;
+        first.push_back(static_cast<cysokl::u32>(entries.size()));
+        cysokl::u32 added = 0;
         // Looping clips: skip the duplicated last key (same as the first).
-        const uint32_t frames = clip.looping() ? clip.frameCount() - 1 : clip.frameCount();
-        for (uint32_t f = 0; f < frames; f += settings.frameStep) {
+        const cysokl::u32 frames = clip.looping() ? clip.frameCount() - 1 : clip.frameCount();
+        for (cysokl::u32 f = 0; f < frames; f += settings.frameStep) {
             const float t = static_cast<float>(f) / clip.sampleRate();
             MotionDatabaseEntry e;
             e.clip = c;

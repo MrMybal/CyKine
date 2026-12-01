@@ -15,37 +15,37 @@ Status MotionMatcher::create(const MotionDatabase& database, const MotionMatchSe
     database_ = &database;
     settings_ = settings;
     const MotionFeatureWeights& w = settings.useDatabaseWeights ? database.defaultWeights() : settings.weights;
-    for (uint32_t g = 0; g < kMotionFeatureGroupCount; ++g) {
-        for (uint32_t d = kMotionFeatureGroups[g].begin; d < kMotionFeatureGroups[g].begin + kMotionFeatureGroups[g].count; ++d) {
+    for (cysokl::u32 g = 0; g < kMotionFeatureGroupCount; ++g) {
+        for (cysokl::u32 d = kMotionFeatureGroups[g].begin; d < kMotionFeatureGroups[g].begin + kMotionFeatureGroups[g].count; ++d) {
             weights_[d] = w.group[g];
         }
     }
     return Status::Ok;
 }
 
-float MotionMatcher::cost(uint32_t entry, const float* q) const {
+float MotionMatcher::cost(cysokl::u32 entry, const float* q) const {
     float acc = 0.0f;
-    for (uint32_t d = 0; d < kMotionFeatureDims; ++d) {
+    for (cysokl::u32 d = 0; d < kMotionFeatureDims; ++d) {
         const float diff = database_->feature(entry, d) - q[d];
         acc = acc + weights_[d] * (diff * diff);
     }
     return acc;
 }
 
-MotionMatchResult MotionMatcher::search(const float* q, int32_t exclude) const {
+MotionMatchResult MotionMatcher::search(const float* q, cysokl::i32 exclude) const {
     MotionMatchResult best;
     best.cost = 1.0e30f;
     const simd::SimdKernels& k = simd::activeKernels();
-    constexpr uint32_t kChunk = 256;
+    constexpr cysokl::u32 kChunk = 256;
     alignas(64) float dist[kChunk];
-    const uint32_t n = database_->entryCount();
-    const MotionDatabaseEntry* ex = exclude >= 0 ? &database_->entry(static_cast<uint32_t>(exclude)) : nullptr;
-    for (uint32_t begin = 0; begin < n; begin += kChunk) {
-        const uint32_t count = (n - begin) < kChunk ? (n - begin) : kChunk;
+    const cysokl::u32 n = database_->entryCount();
+    const MotionDatabaseEntry* ex = exclude >= 0 ? &database_->entry(static_cast<cysokl::u32>(exclude)) : nullptr;
+    for (cysokl::u32 begin = 0; begin < n; begin += kChunk) {
+        const cysokl::u32 count = (n - begin) < kChunk ? (n - begin) : kChunk;
         k.weightedSquaredDistances(database_->featuresDimMajor(), database_->rowStride(), kMotionFeatureDims, q,
                                    weights_, begin, count, dist);
-        for (uint32_t i = 0; i < count; ++i) {
-            const uint32_t r = begin + i;
+        for (cysokl::u32 i = 0; i < count; ++i) {
+            const cysokl::u32 r = begin + i;
             const MotionDatabaseEntry& e = database_->entry(r);
             if (e.valid == 0 || dist[i] >= best.cost) {
                 continue;
@@ -77,7 +77,7 @@ TrajectoryPrediction predictTrajectory(Vec2 v, Vec2 vd, Vec2 facing, Vec2 desire
         da += kTwoPi;
     }
     const float speedD = length(desiredFacing);
-    for (uint32_t i = 0; i < kMotionTrajectoryPoints; ++i) {
+    for (cysokl::u32 i = 0; i < kMotionTrajectoryPoints; ++i) {
         const float t = times[i];
         const float e = std::exp(-y * t);
         p.positions[i] = j0 * (e * (-2.0f / y - t) + 2.0f / y) + vd * t;
@@ -90,7 +90,7 @@ TrajectoryPrediction predictTrajectory(Vec2 v, Vec2 vd, Vec2 facing, Vec2 desire
 // --- Controller ---------------------------------------------------------------------------
 Status MotionMatchingController::create(const Skeleton& skeleton, const MotionDatabase& database,
                                         std::span<const AnimClip* const> clips, const MotionMatchSettings& settings,
-                                        uint32_t startEntry) {
+                                        cysokl::u32 startEntry) {
     if (clips.size() != database.clipCount() || startEntry >= database.entryCount()) {
         return Status::InvalidArgument;
     }
@@ -116,13 +116,13 @@ void MotionMatchingController::buildQuery(Vec2 desiredVelocity, Vec2 desiredFaci
     const TrajectoryPrediction tp = predictTrajectory(velocity_, desiredVelocity, Vec2{0, 1}, desiredFacing, settings_.trajectoryHalflife,
                                                       database_->trajectoryTimes());
     float raw[kMotionFeatureDims] = {};
-    for (uint32_t i = 0; i < kMotionTrajectoryPoints; ++i) {
+    for (cysokl::u32 i = 0; i < kMotionTrajectoryPoints; ++i) {
         raw[15 + 2 * i] = tp.positions[i].x;
         raw[16 + 2 * i] = tp.positions[i].y;
         raw[21 + 2 * i] = tp.directions[i].x;
         raw[22 + 2 * i] = tp.directions[i].y;
     }
-    for (uint32_t d = 15; d < kMotionFeatureDims; ++d) {
+    for (cysokl::u32 d = 15; d < kMotionFeatureDims; ++d) {
         q[d] = (raw[d] - database_->mean()[d]) / database_->scale()[d];
     }
 }
@@ -157,7 +157,7 @@ void MotionMatchingController::update(float dt, Vec2 desiredVelocity, Vec2 desir
     sinceSearch_ = 0.0f;
     alignas(64) float q[kMotionFeatureDims];
     buildQuery(desiredVelocity, desiredFacing, q);
-    const MotionMatchResult best = matcher_.search(q, static_cast<int32_t>(entry_));
+    const MotionMatchResult best = matcher_.search(q, static_cast<cysokl::i32>(entry_));
     const float current = database_->entry(entry_).valid != 0 && !atEnd ? matcher_.cost(entry_, q) : 1.0e30f;
     lastCost_ = current;
     if (best.found && best.cost < current - settings_.continuationBias) {

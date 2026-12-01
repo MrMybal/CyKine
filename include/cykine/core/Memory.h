@@ -3,7 +3,7 @@
 #pragma once
 
 #include <cstddef>
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <cstring>
 #include <new>
 #include <span>
@@ -12,12 +12,12 @@
 
 namespace cykine {
 
-inline constexpr size_t kSimdAlignment = 64;  // AVX-512 / cache-line friendly
+inline constexpr cysokl::usize kSimdAlignment = 64;  // AVX-512 / cache-line friendly
 
-void* alignedAllocate(size_t size, size_t alignment);
+void* alignedAllocate(cysokl::usize size, cysokl::usize alignment);
 void alignedFree(void* ptr);
 /// Number of alignedAllocate() calls since process start (zero-allocation audits).
-uint64_t alignedAllocationCount();
+cysokl::u64 alignedAllocationCount();
 
 /// Fixed-size, 64-byte aligned array of trivially copyable values.
 template <typename T>
@@ -26,7 +26,7 @@ class AlignedArray {
 
 public:
     AlignedArray() = default;
-    explicit AlignedArray(size_t count) { (void)resize(count); }
+    explicit AlignedArray(cysokl::usize count) { (void)resize(count); }
     AlignedArray(const AlignedArray& other) { *this = other; }
     AlignedArray(AlignedArray&& other) noexcept { swap(other); }
     ~AlignedArray() { reset(); }
@@ -49,7 +49,7 @@ public:
     }
 
     /// (Re)allocates storage; elements are value-initialized. Never call in evaluate().
-    bool resize(size_t count) {
+    bool resize(cysokl::usize count) {
         if (count == size_) {
             return true;
         }
@@ -63,7 +63,7 @@ public:
         }
         data_ = static_cast<T*>(mem);
         size_ = count;
-        for (size_t i = 0; i < count; ++i) {
+        for (cysokl::usize i = 0; i < count; ++i) {
             new (&data_[i]) T{};
         }
         return true;
@@ -78,7 +78,7 @@ public:
     }
 
     void fill(const T& value) {
-        for (size_t i = 0; i < size_; ++i) {
+        for (cysokl::usize i = 0; i < size_; ++i) {
             data_[i] = value;
         }
     }
@@ -90,10 +90,10 @@ public:
 
     T* data() { return data_; }
     const T* data() const { return data_; }
-    size_t size() const { return size_; }
+    cysokl::usize size() const { return size_; }
     bool empty() const { return size_ == 0; }
-    T& operator[](size_t i) { return data_[i]; }
-    const T& operator[](size_t i) const { return data_[i]; }
+    T& operator[](cysokl::usize i) { return data_[i]; }
+    const T& operator[](cysokl::usize i) const { return data_[i]; }
     T* begin() { return data_; }
     T* end() { return data_ + size_; }
     const T* begin() const { return data_; }
@@ -103,11 +103,11 @@ public:
 
 private:
     T* data_ = nullptr;
-    size_t size_ = 0;
+    cysokl::usize size_ = 0;
 };
 
 /// Rounds `value` up to a multiple of `multiple`.
-constexpr uint32_t roundUp(uint32_t value, uint32_t multiple) {
+constexpr cysokl::u32 roundUp(cysokl::u32 value, cysokl::u32 multiple) {
     return multiple == 0 ? value : ((value + multiple - 1) / multiple) * multiple;
 }
 

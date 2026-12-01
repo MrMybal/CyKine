@@ -4,7 +4,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <span>
 
 #include "cykine/core/Status.h"
@@ -14,11 +14,11 @@
 
 namespace cykine {
 
-inline constexpr uint32_t kMaxSupportPoints = 16;
+inline constexpr cysokl::u32 kMaxSupportPoints = 16;
 
 struct SupportPolygon {
     Vec2 points[kMaxSupportPoints];  // CCW convex hull in the (e1, e2) ground basis
-    uint32_t count = 0;
+    cysokl::u32 count = 0;
     Vec3 origin{};  // plane origin (world)
     Vec3 e1{1, 0, 0};
     Vec3 e2{0, 0, 1};
@@ -31,13 +31,13 @@ struct SupportPolygon {
 
 /// Builds the support polygon from foot soles (rectangles) projected on the plane ⊥ up.
 void buildSupportPolygon(std::span<const Vec3> footPositions, std::span<const Quat> footRotations,
-                         std::span<const uint8_t> planted, float footLength, float footWidth, float heelOffset,
+                         std::span<const cysokl::u8> planted, float footLength, float footWidth, float heelOffset,
                          Vec3 up, SupportPolygon& out);
 
 /// Mass-weighted center of mass (and velocity) of physics bodies.
 Vec3 computeCenterOfMass(std::span<const PhysicsBodyState> bodies, Vec3* velocity = nullptr);
 
-enum class BalanceState : uint8_t { Balanced = 0, Stumbling = 1, Falling = 2 };
+enum class BalanceState : cysokl::u8 { Balanced = 0, Stumbling = 1, Falling = 2 };
 
 struct BalanceSettings {
     float footLength = 0.24f;
@@ -50,7 +50,7 @@ struct BalanceSettings {
     float stepHeight = 0.08f;
     float maxStepLength = 0.75f;
     float stepOvershoot = 0.06f;
-    uint32_t maxRecoverySteps = 4;
+    cysokl::u32 maxRecoverySteps = 4;
     float landingTolerance = 0.04f;  // touch-down detection distance to the planned landing
     float landingTimeout = 0.2f;     // max wait after the planned step end
 };
@@ -61,11 +61,11 @@ struct BalanceStatus {
     Vec3 comVelocity{};
     Vec3 capturePoint{};       // on the support plane (world)
     float margin = 0.0f;       // signed capture point distance to the polygon (> 0 inside)
-    int32_t steppingFoot = -1; // 0 / 1 while stumbling
+    cysokl::i32 steppingFoot = -1; // 0 / 1 while stumbling
     Vec3 swingTarget{};        // current swing foot position (world), arc included
     Vec3 stepLanding{};        // predicted landing position (world)
     float stepProgress = 0.0f;
-    uint32_t stepsTaken = 0;
+    cysokl::u32 stepsTaken = 0;
     Vec3 fallDirection{};      // unit, on the support plane
     SupportPolygon polygon{};
 };
@@ -81,7 +81,7 @@ public:
                                 std::span<const Quat> footRotations, const ITerrainRaycastProvider* terrain = nullptr);
     const BalanceStatus& status() const { return status_; }
     /// Planted foot positions (the swing foot reports its landing once done).
-    Vec3 plantedFoot(uint32_t i) const { return planted_[i]; }
+    Vec3 plantedFoot(cysokl::u32 i) const { return planted_[i]; }
 
 private:
     Vec3 predictLanding(Vec3 cp, Vec2 cop, float omega0, float remaining, Vec3 up, Vec3 stanceFoot,

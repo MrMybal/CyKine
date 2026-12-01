@@ -4,7 +4,7 @@
 #pragma once
 
 #include <cmath>
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <string>
 #include <vector>
 
@@ -16,7 +16,7 @@ namespace cyktest {
 using namespace cykine;
 
 /// Bone indices of the synthetic humanoid (already topologically sorted).
-enum HumanBone : uint32_t {
+enum HumanBone : cysokl::u32 {
     kRoot = 0,
     kPelvis,
     kSpine,
@@ -49,7 +49,7 @@ enum HumanBone : uint32_t {
 /// Y-up, +Z forward humanoid of `height` meters (1.80 m reference proportions).
 inline std::vector<BoneDesc> humanoidDescs(float height = 1.80f) {
     const float s = height / 1.80f;
-    auto bone = [&](const char* name, int32_t parent, Vec3 t, uint8_t lod = 7) {
+    auto bone = [&](const char* name, cysokl::i32 parent, Vec3 t, cysokl::u8 lod = 7) {
         BoneDesc d;
         d.name = name;
         d.parent = parent;
@@ -112,7 +112,7 @@ inline RawAnimClip makeLocomotionClip(const Skeleton& skeleton, const Locomotion
     RawAnimClip c;
     c.name = p.name;
     c.sampleRate = p.sampleRate;
-    c.frameCount = static_cast<uint32_t>(std::lround(p.duration * p.sampleRate)) + 1;
+    c.frameCount = static_cast<cysokl::u32>(std::lround(p.duration * p.sampleRate)) + 1;
     c.loop = true;
     c.rootMotion = RootMotionMode::TranslationAndYaw;
     c.rootBone = kRoot;
@@ -121,12 +121,12 @@ inline RawAnimClip makeLocomotionClip(const Skeleton& skeleton, const Locomotion
     auto rotX = [](float a) { return quatFromAxisAngle({1, 0, 0}, a); };
     auto rotY = [](float a) { return quatFromAxisAngle({0, 1, 0}, a); };
     auto rotZ = [](float a) { return quatFromAxisAngle({0, 0, 1}, a); };
-    uint32_t seed = 12345u;
+    cysokl::u32 seed = 12345u;
     auto noise = [&]() {
         seed = seed * 1664525u + 1013904223u;
         return (static_cast<float>(seed >> 8) / 16777216.0f - 0.5f) * 2.0f * p.jitter;
     };
-    for (uint32_t f = 0; f < c.frameCount; ++f) {
+    for (cysokl::u32 f = 0; f < c.frameCount; ++f) {
         const float t = static_cast<float>(f) / p.sampleRate;
         const float ph = w * t;
         auto& tr = c.tracks;
@@ -172,7 +172,7 @@ inline RawAnimClip makeLocomotionClip(const Skeleton& skeleton, const Locomotion
         constant.name = "browInnerUp";
         constant.id = CurveId("browInnerUp");
         constant.values = {0.25f};
-        for (uint32_t f = 0; f < c.frameCount; ++f) {
+        for (cysokl::u32 f = 0; f < c.frameCount; ++f) {
             const float t = static_cast<float>(f) / p.sampleRate;
             jaw.values.push_back(0.5f + 0.5f * std::sin(w * t));
             blink.values.push_back(std::fabs(std::sin(3.0f * w * t)));
@@ -189,9 +189,9 @@ inline RawAnimClip makeLocomotionClip(const Skeleton& skeleton, const Locomotion
 }
 
 /// Raw key-frame interpolation (reference for compressed sampling tests).
-inline Transform sampleRawInterpolated(const Skeleton& skeleton, const RawAnimClip& raw, uint32_t bone, float time) {
+inline Transform sampleRawInterpolated(const Skeleton& skeleton, const RawAnimClip& raw, cysokl::u32 bone, float time) {
     float f = time * raw.sampleRate;
-    uint32_t k = static_cast<uint32_t>(f);
+    cysokl::u32 k = static_cast<cysokl::u32>(f);
     if (k > raw.frameCount - 2) {
         k = raw.frameCount - 2;
     }
@@ -201,7 +201,7 @@ inline Transform sampleRawInterpolated(const Skeleton& skeleton, const RawAnimCl
 
 /// Simple deterministic RNG.
 struct Rng {
-    uint32_t state = 0x9E3779B9u;
+    cysokl::u32 state = 0x9E3779B9u;
     float next01() {
         state ^= state << 13;
         state ^= state >> 17;

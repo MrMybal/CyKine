@@ -9,18 +9,18 @@
 namespace cykine {
 namespace {
 
-constexpr uint32_t kMaxPending = 512;
+constexpr cysokl::u32 kMaxPending = 512;
 
 inline bool isCpu(AnimTier t) { return t == AnimTier::FullPhysicalRig || t == AnimTier::CpuSkeletonLod; }
 
 }  // namespace
 
 Status OnDemandPromoter::create(AnimTierManager& manager, const Skeleton& skeleton, std::span<const AnimClip* const> clips,
-                                const BatAtlas& bat, uint32_t maxCpuRigs, const PromoterSettings& settings) {
+                                const BatAtlas& bat, cysokl::u32 maxCpuRigs, const PromoterSettings& settings) {
     if (bat.boneCount() != skeleton.boneCount() || clips.size() != bat.clipCount() || maxCpuRigs == 0) {
         return Status::InvalidArgument;
     }
-    for (uint32_t c = 0; c < clips.size(); ++c) {
+    for (cysokl::u32 c = 0; c < clips.size(); ++c) {
         if (clips[c] == nullptr || clips[c]->boneCount() != skeleton.boneCount()) {
             return Status::InvalidArgument;
         }
@@ -59,8 +59,8 @@ Status OnDemandPromoter::create(AnimTierManager& manager, const Skeleton& skelet
     return Status::Ok;
 }
 
-bool OnDemandPromoter::requestPromote(uint32_t agent, AnimTier target) {
-    if (!manager_->alive(agent) || static_cast<uint8_t>(target) >= static_cast<uint8_t>(manager_->tier(agent)) ||
+bool OnDemandPromoter::requestPromote(cysokl::u32 agent, AnimTier target) {
+    if (!manager_->alive(agent) || static_cast<cysokl::u8>(target) >= static_cast<cysokl::u8>(manager_->tier(agent)) ||
         pendingCount_ >= kMaxPending) {
         return false;
     }
@@ -68,8 +68,8 @@ bool OnDemandPromoter::requestPromote(uint32_t agent, AnimTier target) {
     return true;
 }
 
-bool OnDemandPromoter::requestDemote(uint32_t agent, AnimTier target) {
-    if (!manager_->alive(agent) || static_cast<uint8_t>(target) <= static_cast<uint8_t>(manager_->tier(agent)) ||
+bool OnDemandPromoter::requestDemote(cysokl::u32 agent, AnimTier target) {
+    if (!manager_->alive(agent) || static_cast<cysokl::u8>(target) <= static_cast<cysokl::u8>(manager_->tier(agent)) ||
         pendingCount_ >= kMaxPending) {
         return false;
     }
@@ -77,13 +77,13 @@ bool OnDemandPromoter::requestDemote(uint32_t agent, AnimTier target) {
     return true;
 }
 
-int32_t OnDemandPromoter::slotOf(uint32_t agent) const {
+cysokl::i32 OnDemandPromoter::slotOf(cysokl::u32 agent) const {
     return agent < slotOfAgent_.size() ? slotOfAgent_[agent] : -1;
 }
 
 void OnDemandPromoter::decodeBatPose(const gpu::GpuAnimDriver& driver, LocalPose& out, ModelPose& model) const {
     bat_->evaluatePalette(driver, scratchDq_.span());
-    for (uint32_t b = 0; b < skeleton_->boneCount(); ++b) {
+    for (cysokl::u32 b = 0; b < skeleton_->boneCount(); ++b) {
         Quat r;
         Vec3 t;
         fromDualQuat(scratchDq_[b], r, t);
@@ -103,7 +103,7 @@ void OnDemandPromoter::sampleCpuTarget(Slot& slot, const gpu::GpuAnimDriver& d) 
 }
 
 void OnDemandPromoter::finalize(Slot& slot) {
-    const uint32_t lod = slot.tier == AnimTier::CpuSkeletonLod ? settings_.lodLevel : 0u;
+    const cysokl::u32 lod = slot.tier == AnimTier::CpuSkeletonLod ? settings_.lodLevel : 0u;
     localToModel(*skeleton_, slot.pose, slot.model, lod);
     buildSkinPalette(*skeleton_, slot.model, slot.palette);
     buildDualQuatPalette(slot.model.span(), skeleton_->inverseBindModels(), slot.dq.span());
@@ -120,27 +120,27 @@ void OnDemandPromoter::process(const Request& r) {
         return;
     }
     if (isCpu(cur) && isCpu(r.target)) {
-        const int32_t s = slotOfAgent_[r.agent];
+        const cysokl::i32 s = slotOfAgent_[r.agent];
         if (s >= 0) {
-            slots_[static_cast<uint32_t>(s)].tier = r.target;
+            slots_[static_cast<cysokl::u32>(s)].tier = r.target;
         }
         manager_->setTier(r.agent, r.target);
         return;
     }
     if (!isCpu(cur)) {
         // GPU -> CPU promotion: find a free slot.
-        int32_t free = -1;
-        for (uint32_t i = 0; i < slots_.size(); ++i) {
+        cysokl::i32 free = -1;
+        for (cysokl::u32 i = 0; i < slots_.size(); ++i) {
             if (slots_[i].agent < 0) {
-                free = static_cast<int32_t>(i);
+                free = static_cast<cysokl::i32>(i);
                 break;
             }
         }
         if (free < 0) {
             return;  // no CPU rig available: stays on the GPU
         }
-        Slot& slot = slots_[static_cast<uint32_t>(free)];
-        slot.agent = static_cast<int32_t>(r.agent);
+        Slot& slot = slots_[static_cast<cysokl::u32>(free)];
+        slot.agent = static_cast<cysokl::i32>(r.agent);
         slot.tier = r.target;
         slot.demoting = false;
         slot.uroCounter = 0;
@@ -155,12 +155,12 @@ void OnDemandPromoter::process(const Request& r) {
         return;
     }
     // CPU -> GPU demotion: converge toward the BAT pose of the driver.
-    const int32_t s = slotOfAgent_[r.agent];
+    const cysokl::i32 s = slotOfAgent_[r.agent];
     if (s < 0) {
         manager_->setTier(r.agent, r.target);
         return;
     }
-    Slot& slot = slots_[static_cast<uint32_t>(s)];
+    Slot& slot = slots_[static_cast<cysokl::u32>(s)];
     slot.demoting = true;
     slot.demoteTarget = r.target;
     decodeBatPose(driver, slot.target, scratchModel_);
@@ -169,40 +169,40 @@ void OnDemandPromoter::process(const Request& r) {
 
 void OnDemandPromoter::update(float dt) {
     if (settings_.followDesiredTiers) {
-        uint32_t queued = 0;
-        for (uint32_t a = 0; a < manager_->capacity() && queued < settings_.maxTransitionsPerFrame; ++a) {
+        cysokl::u32 queued = 0;
+        for (cysokl::u32 a = 0; a < manager_->capacity() && queued < settings_.maxTransitionsPerFrame; ++a) {
             if (!manager_->alive(a) || manager_->desiredTier(a) == manager_->tier(a)) {
                 continue;
             }
-            const int32_t s = slotOfAgent_[a];
-            if (s >= 0 && slots_[static_cast<uint32_t>(s)].demoting) {
+            const cysokl::i32 s = slotOfAgent_[a];
+            if (s >= 0 && slots_[static_cast<cysokl::u32>(s)].demoting) {
                 continue;
             }
-            const bool ok = static_cast<uint8_t>(manager_->desiredTier(a)) < static_cast<uint8_t>(manager_->tier(a))
+            const bool ok = static_cast<cysokl::u8>(manager_->desiredTier(a)) < static_cast<cysokl::u8>(manager_->tier(a))
                                 ? requestPromote(a, manager_->desiredTier(a))
                                 : requestDemote(a, manager_->desiredTier(a));
             queued += ok ? 1u : 0u;
         }
     }
     // Slots promoted during this update are already displaying the BAT pose: skip their evaluation.
-    for (uint8_t& f : fresh_) {
+    for (cysokl::u8& f : fresh_) {
         f = 0;
     }
-    for (uint32_t i = 0; i < pendingCount_; ++i) {
-        const int32_t before = slotOfAgent_[pending_[i].agent];
+    for (cysokl::u32 i = 0; i < pendingCount_; ++i) {
+        const cysokl::i32 before = slotOfAgent_[pending_[i].agent];
         process(pending_[i]);
-        const int32_t after = slotOfAgent_[pending_[i].agent];
+        const cysokl::i32 after = slotOfAgent_[pending_[i].agent];
         if (before < 0 && after >= 0) {
-            fresh_[static_cast<uint32_t>(after)] = 1;
+            fresh_[static_cast<cysokl::u32>(after)] = 1;
         }
     }
     pendingCount_ = 0;
-    for (uint32_t i = 0; i < slots_.size(); ++i) {
+    for (cysokl::u32 i = 0; i < slots_.size(); ++i) {
         Slot& slot = slots_[i];
         if (slot.agent < 0 || fresh_[i] != 0) {
             continue;
         }
-        const uint32_t agent = static_cast<uint32_t>(slot.agent);
+        const cysokl::u32 agent = static_cast<cysokl::u32>(slot.agent);
         const gpu::GpuAnimDriver& driver = manager_->driver(agent);
         if (slot.demoting) {
             decodeBatPose(driver, slot.target, scratchModel_);
@@ -219,8 +219,8 @@ void OnDemandPromoter::update(float dt) {
         }
         if (slot.tier == AnimTier::CpuSkeletonLod) {
             // URO: full evaluation 1 frame out of N, interpolation toward it in between.
-            const uint32_t n = settings_.lodUpdateInterval;
-            const uint32_t phase = slot.uroCounter % n;
+            const cysokl::u32 n = settings_.lodUpdateInterval;
+            const cysokl::u32 phase = slot.uroCounter % n;
             ++slot.uroCounter;
             if (phase == 0) {
                 sampleCpuTarget(slot, driver);

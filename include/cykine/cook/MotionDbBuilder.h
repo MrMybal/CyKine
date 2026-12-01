@@ -2,7 +2,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <span>
 
 #include "cykine/clip/AnimClip.h"
@@ -12,12 +12,12 @@
 namespace cykine {
 
 struct MotionDbSettings {
-    uint32_t leftFoot = 0;
-    uint32_t rightFoot = 0;
-    uint32_t hip = 0;
+    cysokl::u32 leftFoot = 0;
+    cysokl::u32 rightFoot = 0;
+    cysokl::u32 hip = 0;
     float trajectoryTimes[kMotionTrajectoryPoints] = {0.2f, 0.5f, 1.0f};
     float velocityDt = 1.0f / 60.0f;  // central difference half-step
-    uint32_t frameStep = 1;           // index every N-th key frame
+    cysokl::u32 frameStep = 1;           // index every N-th key frame
     MotionFeatureWeights weights{};
 };
 

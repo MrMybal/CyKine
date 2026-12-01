@@ -10,7 +10,7 @@
 //    BAT pose of its driver, then the slot is released and the tier switches.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <span>
 #include <vector>
 
@@ -27,40 +27,40 @@ namespace cykine {
 struct PromoterSettings {
     float promoteBlendTime = 0.3f;
     float demoteBlendTime = 0.35f;
-    uint32_t lodUpdateInterval = 2;  // CpuSkeletonLod: evaluate 1 frame out of N (URO)
-    uint32_t lodLevel = 1;           // skeleton LOD used by CpuSkeletonLod
+    cysokl::u32 lodUpdateInterval = 2;  // CpuSkeletonLod: evaluate 1 frame out of N (URO)
+    cysokl::u32 lodLevel = 1;           // skeleton LOD used by CpuSkeletonLod
     bool followDesiredTiers = false; // apply AnimTierManager::desiredTier() automatically
-    uint32_t maxTransitionsPerFrame = 8;
+    cysokl::u32 maxTransitionsPerFrame = 8;
 };
 
 class OnDemandPromoter {
 public:
     Status create(AnimTierManager& manager, const Skeleton& skeleton, std::span<const AnimClip* const> clips,
-                  const BatAtlas& bat, uint32_t maxCpuRigs, const PromoterSettings& settings = {});
+                  const BatAtlas& bat, cysokl::u32 maxCpuRigs, const PromoterSettings& settings = {});
 
     /// Queues a promotion (GpuVat -> GpuBat, Gpu* -> CPU tiers). Returns false if impossible.
-    bool requestPromote(uint32_t agent, AnimTier target);
+    bool requestPromote(cysokl::u32 agent, AnimTier target);
     /// Queues a demotion (CPU -> Gpu*, GpuBat -> GpuVat).
-    bool requestDemote(uint32_t agent, AnimTier target);
+    bool requestDemote(cysokl::u32 agent, AnimTier target);
 
     /// Processes requests and evaluates CPU rigs. Call after AnimTierManager::updateTiers(). Zero allocation.
     void update(float dt);
 
-    int32_t slotOf(uint32_t agent) const;
-    const LocalPose& slotPose(uint32_t slot) const { return slots_[slot].pose; }
-    const ModelPose& slotModel(uint32_t slot) const { return slots_[slot].model; }
-    const SkinPalette& slotPalette(uint32_t slot) const { return slots_[slot].palette; }
-    std::span<const DualQuat> slotDualQuats(uint32_t slot) const { return slots_[slot].dq.span(); }
-    bool slotDemoting(uint32_t slot) const { return slots_[slot].demoting; }
-    uint32_t activeRigCount() const { return activeRigs_; }
-    uint32_t pendingCount() const { return pendingCount_; }
+    cysokl::i32 slotOf(cysokl::u32 agent) const;
+    const LocalPose& slotPose(cysokl::u32 slot) const { return slots_[slot].pose; }
+    const ModelPose& slotModel(cysokl::u32 slot) const { return slots_[slot].model; }
+    const SkinPalette& slotPalette(cysokl::u32 slot) const { return slots_[slot].palette; }
+    std::span<const DualQuat> slotDualQuats(cysokl::u32 slot) const { return slots_[slot].dq.span(); }
+    bool slotDemoting(cysokl::u32 slot) const { return slots_[slot].demoting; }
+    cysokl::u32 activeRigCount() const { return activeRigs_; }
+    cysokl::u32 pendingCount() const { return pendingCount_; }
 
     /// BAT pose of a driver as a local pose (reference decode + inverse FK). Zero allocation.
     void decodeBatPose(const gpu::GpuAnimDriver& driver, LocalPose& out, ModelPose& scratchModel) const;
 
 private:
     struct Slot {
-        int32_t agent = -1;
+        cysokl::i32 agent = -1;
         AnimTier tier = AnimTier::FullPhysicalRig;
         LocalPose pose;
         LocalPose target;
@@ -72,10 +72,10 @@ private:
         ClipSampler sampler;
         bool demoting = false;
         AnimTier demoteTarget = AnimTier::GpuBat;
-        uint32_t uroCounter = 0;
+        cysokl::u32 uroCounter = 0;
     };
     struct Request {
-        uint32_t agent = 0;
+        cysokl::u32 agent = 0;
         AnimTier target = AnimTier::GpuBat;
     };
 
@@ -89,11 +89,11 @@ private:
     std::vector<const AnimClip*> clips_;
     PromoterSettings settings_{};
     std::vector<Slot> slots_;
-    std::vector<int32_t> slotOfAgent_;
+    std::vector<cysokl::i32> slotOfAgent_;
     std::vector<Request> pending_;
-    std::vector<uint8_t> fresh_;
-    uint32_t pendingCount_ = 0;
-    uint32_t activeRigs_ = 0;
+    std::vector<cysokl::u8> fresh_;
+    cysokl::u32 pendingCount_ = 0;
+    cysokl::u32 activeRigs_ = 0;
     mutable AlignedArray<DualQuat> scratchDq_;
     mutable ModelPose scratchModel_;
     LocalPose scratchPose_;

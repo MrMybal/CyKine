@@ -3,7 +3,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <span>
 #include <vector>
 
@@ -14,7 +14,7 @@
 
 namespace cykine {
 
-enum class BodyRegion : uint8_t {
+enum class BodyRegion : cysokl::u8 {
     Pelvis = 0,
     Spine,
     Chest,
@@ -31,7 +31,7 @@ enum class BodyRegion : uint8_t {
     Other,
     Count
 };
-inline constexpr uint32_t kBodyRegionCount = static_cast<uint32_t>(BodyRegion::Count);
+inline constexpr cysokl::u32 kBodyRegionCount = static_cast<cysokl::u32>(BodyRegion::Count);
 
 struct BoneDrive {
     float stiffness = 600.0f;
@@ -46,11 +46,11 @@ public:
     /// Assigns regions from bone names (pelvis/spine/chest/neck/head, l_/r_ + arm/hand/leg/foot...).
     void autoAssignRegions(const Skeleton& skeleton);
 
-    uint32_t boneCount() const { return static_cast<uint32_t>(drives_.size()); }
-    BoneDrive& drive(uint32_t bone) { return drives_[bone]; }
-    const BoneDrive& drive(uint32_t bone) const { return drives_[bone]; }
-    BodyRegion region(uint32_t bone) const { return regions_[bone]; }
-    void setRegion(uint32_t bone, BodyRegion region) { regions_[bone] = region; }
+    cysokl::u32 boneCount() const { return static_cast<cysokl::u32>(drives_.size()); }
+    BoneDrive& drive(cysokl::u32 bone) { return drives_[bone]; }
+    const BoneDrive& drive(cysokl::u32 bone) const { return drives_[bone]; }
+    BodyRegion region(cysokl::u32 bone) const { return regions_[bone]; }
+    void setRegion(cysokl::u32 bone, BodyRegion region) { regions_[bone] = region; }
     void setRegionDrive(BodyRegion region, const BoneDrive& drive);
     void scaleAll(float stiffnessScale, float dampingScale = 1.0f);
 
@@ -70,7 +70,7 @@ public:
 private:
     std::vector<BoneDrive> drives_;
     std::vector<BodyRegion> regions_;
-    std::vector<int16_t> parents_;
+    std::vector<cysokl::i16> parents_;
 };
 
 }  // namespace cykine

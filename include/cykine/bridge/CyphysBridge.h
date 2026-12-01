@@ -9,7 +9,7 @@
 // (localized hit reactions, limp blends, catch-fall...).
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <span>
 #include <vector>
 
@@ -37,7 +37,7 @@ inline Vec3 fromCyphys(const cyphys::Vec3d& v) {
 inline Quat fromCyphys(const cyphys::Quat& q) { return {q.x, q.y, q.z, q.w}; }
 
 struct CyphysRigBone {
-    uint32_t bone = 0;     // skeleton bone simulated by this body
+    cysokl::u32 bone = 0;     // skeleton bone simulated by this body
     float mass = 2.0f;     // kg
     float radius = 0.06f;  // capsule radius (meters)
 };
@@ -72,28 +72,28 @@ public:
     /// subtree inertia of the joint, so stiff motors on light bodies stay stable. Zero allocation.
     void applyDrives(float dt);
     /// Convenience: `subSteps` x { applyDrives(dt / n); world.step(dt / n); } (higher PD rate).
-    void step(cyphys::PhysicsWorld& world, float dt, uint32_t subSteps = 4);
+    void step(cyphys::PhysicsWorld& world, float dt, cysokl::u32 subSteps = 4);
 
-    cyphys::BodyId body(uint32_t i) const { return bodies_[i].id; }
-    cyphys::ConstraintId joint(uint32_t i) const { return bodies_[i].joint; }
+    cyphys::BodyId body(cysokl::u32 i) const { return bodies_[i].id; }
+    cyphys::ConstraintId joint(cysokl::u32 i) const { return bodies_[i].joint; }
 
     // IPhysicsRigBridge
-    uint32_t bodyCount() const override { return static_cast<uint32_t>(bodies_.size()); }
-    uint32_t bodyBone(uint32_t body) const override { return bodies_[body].bone; }
-    int32_t bodyParent(uint32_t body) const override { return bodies_[body].parent; }
+    cysokl::u32 bodyCount() const override { return static_cast<cysokl::u32>(bodies_.size()); }
+    cysokl::u32 bodyBone(cysokl::u32 body) const override { return bodies_[body].bone; }
+    cysokl::i32 bodyParent(cysokl::u32 body) const override { return bodies_[body].parent; }
     void readBodies(std::span<PhysicsBodyState> out) const override;
     void setKinematicTargets(std::span<const Transform> worldTransforms, float dt) override;
     void writeDrives(std::span<const JointDriveTarget> drives) override;
-    void setBodyMode(uint32_t body, PhysicsBodyMode mode) override;
+    void setBodyMode(cysokl::u32 body, PhysicsBodyMode mode) override;
     void setMotorsEnabled(bool enabled) override { motors_ = enabled; }
-    void applyImpulse(uint32_t body, Vec3 impulse, Vec3 worldPoint) override;
+    void applyImpulse(cysokl::u32 body, Vec3 impulse, Vec3 worldPoint) override;
     void teleport(std::span<const PhysicsBodyState> states) override;
     Vec3 gravity() const override;
 
 private:
     struct Body {
-        uint32_t bone = 0;
-        int32_t parent = -1;
+        cysokl::u32 bone = 0;
+        cysokl::i32 parent = -1;
         float mass = 1.0f;
         Transform offset{};  // bone frame -> capsule frame
         cyphys::BodyId id{};

@@ -5,6 +5,7 @@
 //  * terrain raycasts on Cyphys scene queries,
 //  * PhysicalAnimationController running on Cyphys (finite, state machine sane).
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
+#include <cysokl/types/Primitives.h>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -68,8 +69,8 @@ void testCreation() {
     CYK_CHECK(model.create(s.skel) == Status::Ok);
     localToModel(s.skel, s.pose, model);
     float worst = 0.0f, worstRot = 0.0f;
-    for (uint32_t b = 0; b < s.rig.bodyCount(); ++b) {
-        const uint32_t bone = s.rig.bodyBone(b);
+    for (cysokl::u32 b = 0; b < s.rig.bodyCount(); ++b) {
+        const cysokl::u32 bone = s.rig.bodyBone(b);
         const Transform expected = compose(s.charWorld, toTransform(model[bone]));
         worst = std::max(worst, distance(bodies[b].position, expected.translation));
         worstRot = std::max(worstRot, quatAngleBetween(bodies[b].rotation, expected.rotation));
@@ -94,9 +95,9 @@ void testKinematicAndDrives() {
         std::vector<Transform> targets(s.rig.bodyCount());
         std::vector<PhysicsBodyState> bodies(s.rig.bodyCount());
         s.rig.readBodies(bodies);
-        for (uint32_t b = 0; b < s.rig.bodyCount(); ++b) {
+        for (cysokl::u32 b = 0; b < s.rig.bodyCount(); ++b) {
             targets[b] = Transform{bodies[b].rotation, bodies[b].position, {1, 1, 1}};
-            const uint32_t bone = s.rig.bodyBone(b);
+            const cysokl::u32 bone = s.rig.bodyBone(b);
             if (bone == kPelvis || bone == kSpine || bone == kChest || bone == kNeck || bone == kHead ||
                 bone == kLThigh || bone == kRThigh || bone == kLCalf || bone == kRCalf || bone == kLFoot ||
                 bone == kRFoot) {
@@ -109,7 +110,7 @@ void testKinematicAndDrives() {
         }
         s.rig.readBodies(bodies);
         float err = 0.0f;
-        const uint32_t arm = s.rig.bodyBone(5) == kLUpperArm ? 5u : 0u;
+        const cysokl::u32 arm = s.rig.bodyBone(5) == kLUpperArm ? 5u : 0u;
         const Quat parentRot = bodies[2].rotation;  // chest
         const Quat local = normalize(conjugate(parentRot) * bodies[arm].rotation);
         err = quatAngleBetween(local, s.pose.rotation(kLUpperArm));

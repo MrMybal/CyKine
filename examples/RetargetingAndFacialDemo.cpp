@@ -2,6 +2,7 @@
 // longer arms) + ARKit/FACS facial rig driven by clip curves and a procedural
 // viseme override (e.g. from CyPhonyr lip sync).
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
+#include <cysokl/types/Primitives.h>
 #include <cstdio>
 #include <vector>
 
@@ -17,7 +18,7 @@ using namespace cyktest;
 int main() {
     const Skeleton human = makeHumanoid(1.80f);
     std::vector<BoneDesc> giantDescs = humanoidDescs(3.20f);
-    for (const uint32_t b : {kLForeArm, kLHand, kRForeArm, kRHand}) {
+    for (const cysokl::u32 b : {kLForeArm, kLHand, kRForeArm, kRHand}) {
         giantDescs[b].bindLocal.translation = giantDescs[b].bindLocal.translation * 1.15f;
     }
     giantDescs[kLUpperArm].bindLocal.rotation = quatFromAxisAngle({0, 0, 1}, -0.6f);
@@ -59,7 +60,7 @@ int main() {
 
     // Facial rig: 52 ARKit targets on a tiny face mesh.
     MorphTargetSet targets;
-    for (uint32_t i = 0; i < kArkitBlendshapeCount; ++i) {
+    for (cysokl::u32 i = 0; i < kArkitBlendshapeCount; ++i) {
         MorphTarget t;
         t.name = arkitBlendshapeName(i);
         t.vertices = {i % 16};
@@ -70,7 +71,7 @@ int main() {
     fd.boneDrivers = {{17, kHead, {1, 0, 0}, 0.3f}};  // jawOpen -> head pitch (stand-in for a jaw bone)
     FacialRig face;
     (void)face.create(fd, targets);
-    std::vector<int32_t> binding;
+    std::vector<cysokl::i32> binding;
     (void)face.bindClip(walk, binding);
     MorphWeights weights;
     (void)weights.create(targets.count());

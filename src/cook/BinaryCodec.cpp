@@ -10,13 +10,13 @@
 namespace cykine {
 namespace {
 
-constexpr uint32_t kMagic = makeTag('C', 'Y', 'K', 'N');
-constexpr size_t kHeaderSize = 4 + 2 + 2 + 4 + 4 + 8;
+constexpr cysokl::u32 kMagic = makeTag('C', 'Y', 'K', 'N');
+constexpr cysokl::usize kHeaderSize = 4 + 2 + 2 + 4 + 4 + 8;
 
 }  // namespace
 
-const CykineSection* CykineAsset::findSection(uint32_t tag, uint32_t index) const {
-    uint32_t seen = 0;
+const CykineSection* CykineAsset::findSection(cysokl::u32 tag, cysokl::u32 index) const {
+    cysokl::u32 seen = 0;
     for (const CykineSection& s : sections) {
         if (s.tag == tag) {
             if (seen == index) {
@@ -28,12 +28,12 @@ const CykineSection* CykineAsset::findSection(uint32_t tag, uint32_t index) cons
     return nullptr;
 }
 
-Status encodeSkeleton(const Skeleton& skeleton, std::vector<uint8_t>& out) {
+Status encodeSkeleton(const Skeleton& skeleton, std::vector<cysokl::u8>& out) {
     BinaryWriter w;
     w.u32(skeleton.boneCount());
-    for (uint32_t i = 0; i < skeleton.boneCount(); ++i) {
+    for (cysokl::u32 i = 0; i < skeleton.boneCount(); ++i) {
         w.str(skeleton.boneName(i));
-        w.u16(static_cast<uint16_t>(skeleton.parent(i)));
+        w.u16(static_cast<cysokl::u16>(skeleton.parent(i)));
         w.u8(skeleton.boneMaxLod(i));
         w.pod(skeleton.bindLocal(i));
         w.pod(skeleton.inverseBindModel(i));
@@ -42,21 +42,21 @@ Status encodeSkeleton(const Skeleton& skeleton, std::vector<uint8_t>& out) {
     return Status::Ok;
 }
 
-Status decodeSkeleton(std::span<const uint8_t> bytes, Skeleton& out) {
+Status decodeSkeleton(std::span<const cysokl::u8> bytes, Skeleton& out) {
     BinaryReader r(bytes);
-    const uint32_t n = r.u32();
+    const cysokl::u32 n = r.u32();
     if (!r.ok() || n == 0 || n > kMaxBones) {
         return Status::CorruptData;
     }
     std::vector<BoneDesc> bones(n);
     std::vector<Mat3x4> invBind(n);
-    for (uint32_t i = 0; i < n; ++i) {
+    for (cysokl::u32 i = 0; i < n; ++i) {
         bones[i].name = r.str();
-        bones[i].parent = static_cast<int16_t>(r.u16());
+        bones[i].parent = static_cast<cysokl::i16>(r.u16());
         bones[i].maxLod = r.u8();
         bones[i].bindLocal = r.pod<Transform>();
         invBind[i] = r.pod<Mat3x4>();
-        if (bones[i].parent >= static_cast<int32_t>(i)) {
+        if (bones[i].parent >= static_cast<cysokl::i32>(i)) {
             return Status::CorruptData;  // stored skeletons are topologically sorted
         }
     }
@@ -76,7 +76,7 @@ Status decodeSkeleton(std::span<const uint8_t> bytes, Skeleton& out) {
     return Status::Ok;
 }
 
-Status encodeClip(const AnimClip& clip, std::vector<uint8_t>& out) {
+Status encodeClip(const AnimClip& clip, std::vector<cysokl::u8>& out) {
     const AnimClipData& d = clip.data();
     BinaryWriter w;
     w.str(d.name);
@@ -85,7 +85,7 @@ Status encodeClip(const AnimClip& clip, std::vector<uint8_t>& out) {
     w.u32(d.frameCount);
     w.u32(d.boneCount);
     w.u8(d.loop ? 1 : 0);
-    w.u8(static_cast<uint8_t>(d.rootMotion));
+    w.u8(static_cast<cysokl::u8>(d.rootMotion));
     w.u32(d.rootBone);
     w.u32(d.frameStrideBits);
     w.podArray(d.tracks);
@@ -99,7 +99,7 @@ Status encodeClip(const AnimClip& clip, std::vector<uint8_t>& out) {
     return Status::Ok;
 }
 
-Status decodeClip(std::span<const uint8_t> bytes, AnimClip& out) {
+Status decodeClip(std::span<const cysokl::u8> bytes, AnimClip& out) {
     BinaryReader r(bytes);
     AnimClipData d;
     d.name = r.str();
@@ -108,8 +108,8 @@ Status decodeClip(std::span<const uint8_t> bytes, AnimClip& out) {
     d.frameCount = r.u32();
     d.boneCount = r.u32();
     d.loop = r.u8() != 0;
-    const uint8_t rm = r.u8();
-    if (rm > static_cast<uint8_t>(RootMotionMode::TranslationAndYaw)) {
+    const cysokl::u8 rm = r.u8();
+    if (rm > static_cast<cysokl::u8>(RootMotionMode::TranslationAndYaw)) {
         return Status::CorruptData;
     }
     d.rootMotion = static_cast<RootMotionMode>(rm);
@@ -126,11 +126,11 @@ Status decodeClip(std::span<const uint8_t> bytes, AnimClip& out) {
         return Status::CorruptData;
     }
     for (const BoneTrackFormat& t : d.tracks) {
-        if (static_cast<uint8_t>(t.rotationMode) > 2 || static_cast<uint8_t>(t.translationMode) > 2 ||
-            static_cast<uint8_t>(t.scaleMode) > 2) {
+        if (static_cast<cysokl::u8>(t.rotationMode) > 2 || static_cast<cysokl::u8>(t.translationMode) > 2 ||
+            static_cast<cysokl::u8>(t.scaleMode) > 2) {
             return Status::CorruptData;
         }
-        const uint64_t endBit = static_cast<uint64_t>(t.rotationBitOffset) + 2 + 3ull * t.rotationBits;
+        const cysokl::u64 endBit = static_cast<cysokl::u64>(t.rotationBitOffset) + 2 + 3ull * t.rotationBits;
         if (t.rotationMode == TrackMode::Animated && endBit > d.frameStrideBits) {
             return Status::CorruptData;
         }
@@ -138,17 +138,17 @@ Status decodeClip(std::span<const uint8_t> bytes, AnimClip& out) {
             (t.scaleMode == TrackMode::Animated && t.rangeOffset + 6 > d.ranges.size())) {
             return Status::CorruptData;
         }
-        const uint32_t constantCount = (t.rotationMode == TrackMode::Constant ? 4u : 0u) +
+        const cysokl::u32 constantCount = (t.rotationMode == TrackMode::Constant ? 4u : 0u) +
                                        (t.translationMode == TrackMode::Constant ? 3u : 0u) +
                                        (t.scaleMode == TrackMode::Constant ? 3u : 0u);
-        if (static_cast<uint64_t>(t.constantOffset) + constantCount > d.constants.size()) {
+        if (static_cast<cysokl::u64>(t.constantOffset) + constantCount > d.constants.size()) {
             return Status::CorruptData;
         }
     }
     return AnimClip::fromData(std::move(d), out) == Status::Ok ? Status::Ok : Status::CorruptData;
 }
 
-Status writeCykine(const CykineAsset& asset, std::vector<uint8_t>& out) {
+Status writeCykine(const CykineAsset& asset, std::vector<cysokl::u8>& out) {
     std::vector<CykineSection> sections;
     if (asset.hasSkeleton) {
         CykineSection s;
@@ -175,14 +175,14 @@ Status writeCykine(const CykineAsset& asset, std::vector<uint8_t>& out) {
     for (const CykineSection& s : sections) {
         payload.u32(s.tag);
         payload.u32(s.version);
-        payload.u64(static_cast<uint64_t>(s.bytes.size()));
+        payload.u64(static_cast<cysokl::u64>(s.bytes.size()));
         payload.raw(s.bytes.data(), s.bytes.size());
     }
     BinaryWriter file;
     file.u32(kMagic);
     file.u16(kBinaryFormatMajor);
     file.u16(kBinaryFormatMinor);
-    file.u32(static_cast<uint32_t>(sections.size()));
+    file.u32(static_cast<cysokl::u32>(sections.size()));
     file.u32(0);
     file.u64(fnv1a64Bytes(payload.bytes().data(), payload.bytes().size()));
     file.raw(payload.bytes().data(), payload.bytes().size());
@@ -190,7 +190,7 @@ Status writeCykine(const CykineAsset& asset, std::vector<uint8_t>& out) {
     return Status::Ok;
 }
 
-Status readCykine(std::span<const uint8_t> bytes, CykineAsset& out) {
+Status readCykine(std::span<const cysokl::u8> bytes, CykineAsset& out) {
     if (bytes.size() < kHeaderSize) {
         return Status::CorruptData;
     }
@@ -198,27 +198,27 @@ Status readCykine(std::span<const uint8_t> bytes, CykineAsset& out) {
     if (r.u32() != kMagic) {
         return Status::CorruptData;
     }
-    const uint16_t major = r.u16();
+    const cysokl::u16 major = r.u16();
     (void)r.u16();
     if (major != kBinaryFormatMajor) {
         return Status::VersionMismatch;
     }
-    const uint32_t sectionCount = r.u32();
+    const cysokl::u32 sectionCount = r.u32();
     (void)r.u32();
-    const uint64_t hash = r.u64();
+    const cysokl::u64 hash = r.u64();
     const auto payload = bytes.subspan(kHeaderSize);
     if (fnv1a64Bytes(payload.data(), payload.size()) != hash) {
         return Status::CorruptData;
     }
     CykineAsset asset;
-    for (uint32_t i = 0; i < sectionCount; ++i) {
-        const uint32_t tag = r.u32();
-        const uint32_t version = r.u32();
-        const uint64_t size = r.u64();
+    for (cysokl::u32 i = 0; i < sectionCount; ++i) {
+        const cysokl::u32 tag = r.u32();
+        const cysokl::u32 version = r.u32();
+        const cysokl::u64 size = r.u64();
         if (!r.ok() || size > r.remaining()) {
             return Status::CorruptData;
         }
-        const auto body = r.sub(static_cast<size_t>(size));
+        const auto body = r.sub(static_cast<cysokl::usize>(size));
         if (tag == kTagSkeleton) {
             const Status st = decodeSkeleton(body, asset.skeleton);
             if (failed(st)) {
@@ -248,7 +248,7 @@ Status readCykine(std::span<const uint8_t> bytes, CykineAsset& out) {
 }
 
 Status saveCykineFile(const std::string& path, const CykineAsset& asset) {
-    std::vector<uint8_t> bytes;
+    std::vector<cysokl::u8> bytes;
     const Status st = writeCykine(asset, bytes);
     if (failed(st)) {
         return st;
@@ -257,7 +257,7 @@ Status saveCykineFile(const std::string& path, const CykineAsset& asset) {
     if (f == nullptr) {
         return Status::IoError;
     }
-    const size_t written = std::fwrite(bytes.data(), 1, bytes.size(), f);
+    const cysokl::usize written = std::fwrite(bytes.data(), 1, bytes.size(), f);
     std::fclose(f);
     return written == bytes.size() ? Status::Ok : Status::IoError;
 }
@@ -267,10 +267,10 @@ Status loadCykineFile(const std::string& path, CykineAsset& out) {
     if (f == nullptr) {
         return Status::IoError;
     }
-    std::vector<uint8_t> bytes;
-    uint8_t buffer[64 * 1024];
+    std::vector<cysokl::u8> bytes;
+    cysokl::u8 buffer[64 * 1024];
     for (;;) {
-        const size_t n = std::fread(buffer, 1, sizeof(buffer), f);
+        const cysokl::usize n = std::fread(buffer, 1, sizeof(buffer), f);
         bytes.insert(bytes.end(), buffer, buffer + n);
         if (n < sizeof(buffer)) {
             break;

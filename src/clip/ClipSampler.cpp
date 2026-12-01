@@ -54,8 +54,8 @@ Status ClipSampler::create(const Skeleton& skeleton) {
     return Status::Ok;
 }
 
-void ClipSampler::decodeCached(const AnimClip& clip, uint32_t frame, LocalPose& dst, uint64_t& cacheUid,
-                               uint32_t& cacheFrame) {
+void ClipSampler::decodeCached(const AnimClip& clip, cysokl::u32 frame, LocalPose& dst, cysokl::u64& cacheUid,
+                               cysokl::u32& cacheFrame) {
     if (cacheUid == clip.uid() && cacheFrame == frame) {
         return;
     }
@@ -67,7 +67,7 @@ void ClipSampler::decodeCached(const AnimClip& clip, uint32_t frame, LocalPose& 
 void ClipSampler::sample(const AnimClip& clip, float timeSeconds, LocalPose& out, bool removeRootMotion) {
     const float t = wrapClipTime(clip, timeSeconds);
     const float f = t * clip.sampleRate();
-    uint32_t k = static_cast<uint32_t>(f);
+    cysokl::u32 k = static_cast<cysokl::u32>(f);
     if (k > clip.frameCount() - 2) {
         k = clip.frameCount() - 2;
     }
@@ -84,23 +84,23 @@ void ClipSampler::sample(const AnimClip& clip, float timeSeconds, LocalPose& out
     simd::activeKernels().blendPose(keyA_.data(), keyB_.data(), out.data(), out.stride(), alpha);
 
     if (removeRootMotion && clip.rootMotion() != RootMotionMode::None && clip.rootBone() < out.boneCount()) {
-        const uint32_t r = clip.rootBone();
+        const cysokl::u32 r = clip.rootBone();
         const Transform root = out.get(r);
         const Transform ref = rootMotionReference(root, clip.rootMotion());
         out.set(r, compose(inverse(ref), root));
     }
 }
 
-void ClipSampler::sampleCurves(const AnimClip& clip, float timeSeconds, float* out, uint32_t count) const {
+void ClipSampler::sampleCurves(const AnimClip& clip, float timeSeconds, float* out, cysokl::u32 count) const {
     const float t = wrapClipTime(clip, timeSeconds);
     const float f = t * clip.sampleRate();
-    uint32_t k = static_cast<uint32_t>(f);
+    cysokl::u32 k = static_cast<cysokl::u32>(f);
     if (k > clip.frameCount() - 2) {
         k = clip.frameCount() - 2;
     }
     const float alpha = clamp(f - static_cast<float>(k), 0.0f, 1.0f);
-    const uint32_t n = count < clip.curveCount() ? count : clip.curveCount();
-    for (uint32_t c = 0; c < n; ++c) {
+    const cysokl::u32 n = count < clip.curveCount() ? count : clip.curveCount();
+    for (cysokl::u32 c = 0; c < n; ++c) {
         const float a = clip.decodeCurve(c, k);
         const float b = clip.decodeCurve(c, k + 1);
         out[c] = a + (b - a) * alpha;
@@ -110,12 +110,12 @@ void ClipSampler::sampleCurves(const AnimClip& clip, float timeSeconds, float* o
 Transform ClipSampler::sampleRoot(const AnimClip& clip, float timeSeconds) const {
     const float t = clamp(timeSeconds, 0.0f, clip.duration());
     const float f = t * clip.sampleRate();
-    uint32_t k = static_cast<uint32_t>(f);
+    cysokl::u32 k = static_cast<cysokl::u32>(f);
     if (k > clip.frameCount() - 2) {
         k = clip.frameCount() - 2;
     }
     const float alpha = clamp(f - static_cast<float>(k), 0.0f, 1.0f);
-    const uint32_t r = clip.rootBone();
+    const cysokl::u32 r = clip.rootBone();
     return lerpTransform(clip.decodeBone(*skeleton_, r, k), clip.decodeBone(*skeleton_, r, k + 1), alpha);
 }
 

@@ -1,6 +1,7 @@
 // CyKine — Jalon 0 regression: clip compression error / ratio, `.cykine` codec,
 // SIMD vs scalar parity on every compiled ISA, root motion, zero allocation.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
+#include <cysokl/types/Primitives.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -25,10 +26,10 @@ namespace {
 float modelPoseError(const Skeleton& skel, const LocalPose& a, const std::vector<Transform>& bLocal, float vvd) {
     std::vector<Transform> ma(skel.boneCount()), mb(skel.boneCount());
     float worst = 0.0f;
-    for (uint32_t i = 0; i < skel.boneCount(); ++i) {
-        const int16_t p = skel.parent(i);
-        ma[i] = p < 0 ? a.get(i) : compose(ma[static_cast<uint32_t>(p)], a.get(i));
-        mb[i] = p < 0 ? bLocal[i] : compose(mb[static_cast<uint32_t>(p)], bLocal[i]);
+    for (cysokl::u32 i = 0; i < skel.boneCount(); ++i) {
+        const cysokl::i16 p = skel.parent(i);
+        ma[i] = p < 0 ? a.get(i) : compose(ma[static_cast<cysokl::u32>(p)], a.get(i));
+        mb[i] = p < 0 ? bLocal[i] : compose(mb[static_cast<cysokl::u32>(p)], bLocal[i]);
         const float reach = std::max(skel.descendantExtent(i), vvd);
         const Vec3 verts[4] = {{0, 0, 0}, {reach, 0, 0}, {0, reach, 0}, {0, 0, reach}};
         for (const Vec3& v : verts) {
@@ -62,10 +63,10 @@ void testCompression(const Skeleton& skel, const RawAnimClip& raw, const char* l
     CYK_CHECK(pose.create(skel) == Status::Ok);
     float midErr = 0.0f;
     std::vector<Transform> ref(skel.boneCount());
-    for (uint32_t k = 0; k + 1 < raw.frameCount; ++k) {
+    for (cysokl::u32 k = 0; k + 1 < raw.frameCount; ++k) {
         const float t = (static_cast<float>(k) + 0.37f) / raw.sampleRate;
         sampler.sample(outClip, t, pose, false);
-        for (uint32_t b = 0; b < skel.boneCount(); ++b) {
+        for (cysokl::u32 b = 0; b < skel.boneCount(); ++b) {
             ref[b] = cyktest::sampleRawInterpolated(skel, raw, b, t);
         }
         midErr = std::max(midErr, modelPoseError(skel, pose, ref, settings.virtualVertexDistance));
@@ -82,7 +83,7 @@ void testCurves(const Skeleton& skel, const RawAnimClip& raw, const AnimClip& cl
     CYK_CHECK(sampler.create(skel) == Status::Ok);
     float maxErr = 0.0f;
     float out[4] = {};
-    for (uint32_t f = 0; f < raw.frameCount; ++f) {
+    for (cysokl::u32 f = 0; f < raw.frameCount; ++f) {
         sampler.sampleCurves(clip, static_cast<float>(f) / raw.sampleRate, out, 4);
         maxErr = std::max(maxErr, std::fabs(out[0] - raw.curves[0].values[f]));
         maxErr = std::max(maxErr, std::fabs(out[1] - raw.curves[1].values[f]));
@@ -102,7 +103,7 @@ void testCodec(const Skeleton& skel, const AnimClip& clip) {
     extra.tag = makeTag('T', 'E', 'S', 'T');
     extra.bytes = {1, 2, 3, 4};
     asset.sections.push_back(extra);
-    std::vector<uint8_t> bytes;
+    std::vector<cysokl::u8> bytes;
     CYK_CHECK(writeCykine(asset, bytes) == Status::Ok);
     CykineAsset loaded;
     CYK_CHECK(readCykine(bytes, loaded) == Status::Ok);
@@ -121,13 +122,13 @@ void testCodec(const Skeleton& skel, const AnimClip& clip) {
     sb.sample(loaded.clips[0], 0.77f, pb);
     CYK_CHECK(std::memcmp(pa.data(), pb.data(), sizeof(float) * pa.stride() * kSoaStreamCount) == 0);
     // Corruption / version detection.
-    std::vector<uint8_t> corrupt = bytes;
+    std::vector<cysokl::u8> corrupt = bytes;
     corrupt[corrupt.size() / 2] ^= 0x5A;
     CYK_CHECK(readCykine(corrupt, loaded) == Status::CorruptData);
-    std::vector<uint8_t> version = bytes;
+    std::vector<cysokl::u8> version = bytes;
     version[4] = 99;
     CYK_CHECK(readCykine(version, loaded) == Status::VersionMismatch);
-    std::vector<uint8_t> truncated(bytes.begin(), bytes.begin() + 10);
+    std::vector<cysokl::u8> truncated(bytes.begin(), bytes.begin() + 10);
     CYK_CHECK(readCykine(truncated, loaded) == Status::CorruptData);
     // File round trip.
     const std::string path = "cykine_codec_test.cykine";
@@ -138,18 +139,18 @@ void testCodec(const Skeleton& skel, const AnimClip& clip) {
     std::remove(path.c_str());
 }
 
-std::vector<float> randomPose(Rng& rng, uint32_t stride) {
-    std::vector<float> p(static_cast<size_t>(stride) * kSoaStreamCount);
-    for (uint32_t i = 0; i < stride; ++i) {
+std::vector<float> randomPose(Rng& rng, cysokl::u32 stride) {
+    std::vector<float> p(static_cast<cysokl::usize>(stride) * kSoaStreamCount);
+    for (cysokl::u32 i = 0; i < stride; ++i) {
         const Quat q = rng.quat();
         p[i] = q.x;
         p[stride + i] = q.y;
         p[2 * stride + i] = q.z;
         p[3 * stride + i] = q.w;
-        for (uint32_t k = 4; k < 7; ++k) {
+        for (cysokl::u32 k = 4; k < 7; ++k) {
             p[k * stride + i] = rng.range(-2.0f, 2.0f);
         }
-        for (uint32_t k = 7; k < 10; ++k) {
+        for (cysokl::u32 k = 7; k < 10; ++k) {
             p[k * stride + i] = rng.range(0.5f, 1.5f);
         }
     }
@@ -159,7 +160,7 @@ std::vector<float> randomPose(Rng& rng, uint32_t stride) {
 void testSimdParity() {
     CYK_SECTION("SIMD parity vs scalar (every compiled + supported ISA)");
     const simd::SimdKernels& ref = simd::scalarKernels();
-    const uint32_t stride = 48;
+    const cysokl::u32 stride = 48;
     Rng rng;
     const std::vector<float> a = randomPose(rng, stride);
     const std::vector<float> b = randomPose(rng, stride);
@@ -168,21 +169,21 @@ void testSimdParity() {
         w = rng.next01();
     }
     std::vector<Mat3x4> ma(37), mb(37);
-    for (size_t i = 0; i < ma.size(); ++i) {
+    for (cysokl::usize i = 0; i < ma.size(); ++i) {
         ma[i] = toMat3x4(Transform{rng.quat(), {rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)}, {1, 1, 1}});
         mb[i] = toMat3x4(Transform{rng.quat(), {rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)}, {1.1f, 0.9f, 1}});
     }
-    const uint32_t rows = 333, rowStride = 336, dims = 27;
-    std::vector<float> feats(static_cast<size_t>(rowStride) * dims), query(dims), fw(dims);
+    const cysokl::u32 rows = 333, rowStride = 336, dims = 27;
+    std::vector<float> feats(static_cast<cysokl::usize>(rowStride) * dims), query(dims), fw(dims);
     for (float& f : feats) {
         f = rng.range(-3, 3);
     }
-    for (uint32_t d = 0; d < dims; ++d) {
+    for (cysokl::u32 d = 0; d < dims; ++d) {
         query[d] = rng.range(-3, 3);
         fw[d] = rng.range(0.1f, 2.0f);
     }
     std::vector<float> times(103), rates(103), loops(103);
-    for (size_t i = 0; i < times.size(); ++i) {
+    for (cysokl::usize i = 0; i < times.size(); ++i) {
         times[i] = rng.next01();
         rates[i] = rng.range(-1.5f, 3.0f);
         loops[i] = (i % 3) != 0 ? 1.0f : 0.0f;
@@ -204,11 +205,11 @@ void testSimdParity() {
         out.insert(out.end(), acc.begin(), acc.end());
         std::vector<Mat3x4> m(stride);
         k.poseToMatrices(a.data(), stride, 45, m.data());
-        for (uint32_t i = 0; i < 45; ++i) {
+        for (cysokl::u32 i = 0; i < 45; ++i) {
             out.insert(out.end(), &m[i].m[0][0], &m[i].m[0][0] + 12);
         }
         std::vector<Mat3x4> mm(ma.size());
-        k.multiplyMatrices(ma.data(), mb.data(), mm.data(), static_cast<uint32_t>(ma.size()));
+        k.multiplyMatrices(ma.data(), mb.data(), mm.data(), static_cast<cysokl::u32>(ma.size()));
         for (const Mat3x4& x : mm) {
             out.insert(out.end(), &x.m[0][0], &x.m[0][0] + 12);
         }
@@ -217,14 +218,14 @@ void testSimdParity() {
         out.insert(out.end(), dist.begin(), dist.end() - 3);
         std::vector<float> t = times;
         for (int step = 0; step < 20; ++step) {
-            k.advanceNormalizedTimes(t.data(), rates.data(), loops.data(), static_cast<uint32_t>(t.size()), 0.05f);
+            k.advanceNormalizedTimes(t.data(), rates.data(), loops.data(), static_cast<cysokl::u32>(t.size()), 0.05f);
         }
         out.insert(out.end(), t.begin(), t.end());
     };
 
     std::vector<float> expected;
     runAll(ref, expected);
-    for (uint32_t i = 2; i < kSimdLevelCount; ++i) {
+    for (cysokl::u32 i = 2; i < kSimdLevelCount; ++i) {
         const auto level = static_cast<SimdLevel>(i);
         const simd::SimdKernels* k = simd::kernelsFor(level);
         if (k == nullptr || !isSimdLevelSupported(level)) {
@@ -233,9 +234,9 @@ void testSimdParity() {
         std::vector<float> got;
         runAll(*k, got);
         CYK_CHECK(got.size() == expected.size());
-        size_t exact = 0;
+        cysokl::usize exact = 0;
         float worst = 0.0f;
-        for (size_t e = 0; e < got.size() && e < expected.size(); ++e) {
+        for (cysokl::usize e = 0; e < got.size() && e < expected.size(); ++e) {
             exact += (got[e] == expected[e]) ? 1u : 0u;
             worst = std::max(worst, std::fabs(got[e] - expected[e]));
         }
@@ -260,21 +261,21 @@ void testPublicApiParity(const Skeleton& skel, const AnimClip& clip) {
             sampler.sample(clip, t, pose);
             localToModel(skel, pose, model);
             buildSkinPalette(skel, model, palette);
-            for (uint32_t i = 0; i < skel.boneCount(); ++i) {
+            for (cysokl::u32 i = 0; i < skel.boneCount(); ++i) {
                 r.insert(r.end(), &palette[i].m[0][0], &palette[i].m[0][0] + 12);
             }
         }
         return r;
     };
     const std::vector<float> scalar = evalAt(SimdLevel::Scalar);
-    for (uint32_t i = 2; i < kSimdLevelCount; ++i) {
+    for (cysokl::u32 i = 2; i < kSimdLevelCount; ++i) {
         const auto level = static_cast<SimdLevel>(i);
         if (!isSimdLevelSupported(level)) {
             continue;
         }
         const std::vector<float> got = evalAt(level);
         float worst = 0.0f;
-        for (size_t e = 0; e < got.size(); ++e) {
+        for (cysokl::usize e = 0; e < got.size(); ++e) {
             worst = std::max(worst, std::fabs(got[e] - scalar[e]));
         }
         std::printf("  %-7s palette maxDiff=%.3g\n", simdLevelName(level), worst);
@@ -329,7 +330,7 @@ void testZeroAllocation(const Skeleton& skel, const AnimClip& clip) {
 /// read outside the clip: it reports an infinite error instead (it used to crash).
 void testMeasureErrorOnMismatchedClip(const Skeleton& skel, const RawAnimClip& walk, const RawAnimClip& run,
                                       const AnimClip& runClip) {
-    uint32_t worst = 123;
+    cysokl::u32 worst = 123;
     const AnimClip empty;
     CYK_CHECK(std::isinf(measureClipError(skel, walk, empty, 0.1f, &worst)));
     CYK_CHECK(worst == 0);

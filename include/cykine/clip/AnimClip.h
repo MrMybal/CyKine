@@ -9,7 +9,7 @@
 //  * frame-major bitstream: sampling time t touches two contiguous records.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <span>
 #include <string>
 #include <vector>
@@ -23,7 +23,7 @@ namespace cykine {
 class Skeleton;
 class LocalPose;
 
-enum class RootMotionMode : uint8_t {
+enum class RootMotionMode : cysokl::u8 {
     None = 0,
     Translation = 1,        // horizontal (XZ) root translation extracted
     TranslationAndYaw = 2,  // XZ translation + yaw around +Y extracted
@@ -34,7 +34,7 @@ struct AnimNotifyDesc {
     NotifyId id{};
     float time = 0.0f;      // seconds
     float duration = 0.0f;  // seconds
-    uint32_t payload = 0;   // user data (e.g. foot index for CyPhonyr footsteps)
+    cysokl::u32 payload = 0;   // user data (e.g. foot index for CyPhonyr footsteps)
 };
 
 /// Sync marker used by SyncGroups (e.g. "LeftFootDown").
@@ -63,10 +63,10 @@ struct RawCurveTrack {
 struct RawAnimClip {
     std::string name;
     float sampleRate = 30.0f;
-    uint32_t frameCount = 0;  // >= 2 (first and last inclusive)
+    cysokl::u32 frameCount = 0;  // >= 2 (first and last inclusive)
     bool loop = true;
     RootMotionMode rootMotion = RootMotionMode::None;
-    uint32_t rootBone = 0;
+    cysokl::u32 rootBone = 0;
     std::vector<RawBoneTrack> tracks;  // one per skeleton bone (sorted order)
     std::vector<RawCurveTrack> curves;
     std::vector<AnimNotifyDesc> notifies;
@@ -74,37 +74,37 @@ struct RawAnimClip {
 
     float duration() const { return frameCount > 1 ? static_cast<float>(frameCount - 1) / sampleRate : 0.0f; }
     /// Raw sample at a key frame (fills bind values for empty tracks).
-    Transform sampleBone(const Skeleton& skeleton, uint32_t bone, uint32_t frame) const;
+    Transform sampleBone(const Skeleton& skeleton, cysokl::u32 bone, cysokl::u32 frame) const;
     /// Uncompressed footprint (10 floats per bone per frame + curves).
-    size_t rawSizeBytes() const;
+    cysokl::usize rawSizeBytes() const;
 };
 
 // ---------------------------------------------------------------------------
 // Compressed clip
 // ---------------------------------------------------------------------------
-enum class TrackMode : uint8_t { Bind = 0, Constant = 1, Animated = 2 };
+enum class TrackMode : cysokl::u8 { Bind = 0, Constant = 1, Animated = 2 };
 
 struct BoneTrackFormat {
     TrackMode rotationMode = TrackMode::Bind;
     TrackMode translationMode = TrackMode::Bind;
     TrackMode scaleMode = TrackMode::Bind;
-    uint8_t rotationBits = 0;     // bits per Smallest-Three component
-    uint8_t translationBits = 0;  // bits per component
-    uint8_t scaleBits = 0;        // bits per component
-    uint16_t reserved = 0;
-    uint32_t rotationBitOffset = 0;     // inside a frame record
-    uint32_t translationBitOffset = 0;
-    uint32_t scaleBitOffset = 0;
-    uint32_t constantOffset = 0;  // floats in constants: [rot4][trans3][scale3] (only Constant modes)
-    uint32_t rangeOffset = 0;     // floats in ranges: [transMin3 transExt3][scaleMin3 scaleExt3]
+    cysokl::u8 rotationBits = 0;     // bits per Smallest-Three component
+    cysokl::u8 translationBits = 0;  // bits per component
+    cysokl::u8 scaleBits = 0;        // bits per component
+    cysokl::u16 reserved = 0;
+    cysokl::u32 rotationBitOffset = 0;     // inside a frame record
+    cysokl::u32 translationBitOffset = 0;
+    cysokl::u32 scaleBitOffset = 0;
+    cysokl::u32 constantOffset = 0;  // floats in constants: [rot4][trans3][scale3] (only Constant modes)
+    cysokl::u32 rangeOffset = 0;     // floats in ranges: [transMin3 transExt3][scaleMin3 scaleExt3]
 };
 
 struct CurveFormat {
     CurveId id{};
     TrackMode mode = TrackMode::Constant;
-    uint8_t bits = 16;
-    uint16_t reserved = 0;
-    uint32_t bitOffset = 0;
+    cysokl::u8 bits = 16;
+    cysokl::u16 reserved = 0;
+    cysokl::u32 bitOffset = 0;
     float minValue = 0.0f;
     float extent = 0.0f;  // Constant: minValue holds the value
 };
@@ -113,17 +113,17 @@ struct AnimClipData {
     std::string name;
     ClipId id{};
     float sampleRate = 30.0f;
-    uint32_t frameCount = 0;
-    uint32_t boneCount = 0;
+    cysokl::u32 frameCount = 0;
+    cysokl::u32 boneCount = 0;
     bool loop = true;
     RootMotionMode rootMotion = RootMotionMode::None;
-    uint32_t rootBone = 0;
-    uint32_t frameStrideBits = 0;
+    cysokl::u32 rootBone = 0;
+    cysokl::u32 frameStrideBits = 0;
     std::vector<BoneTrackFormat> tracks;
     std::vector<CurveFormat> curves;
     std::vector<float> constants;
     std::vector<float> ranges;
-    std::vector<uint32_t> bits;  // frame-major bitstream (+1 guard word)
+    std::vector<cysokl::u32> bits;  // frame-major bitstream (+1 guard word)
     std::vector<AnimNotifyDesc> notifies;
     std::vector<SyncMarkerDesc> syncMarkers;
 };
@@ -138,52 +138,52 @@ public:
     const std::string& name() const { return data_.name; }
     ClipId id() const { return data_.id; }
     /// Unique runtime instance id (sampler caches).
-    uint64_t uid() const { return uid_; }
+    cysokl::u64 uid() const { return uid_; }
 
     float sampleRate() const { return data_.sampleRate; }
-    uint32_t frameCount() const { return data_.frameCount; }
-    uint32_t boneCount() const { return data_.boneCount; }
+    cysokl::u32 frameCount() const { return data_.frameCount; }
+    cysokl::u32 boneCount() const { return data_.boneCount; }
     float duration() const {
         return data_.frameCount > 1 ? static_cast<float>(data_.frameCount - 1) / data_.sampleRate : 0.0f;
     }
     bool looping() const { return data_.loop; }
     RootMotionMode rootMotion() const { return data_.rootMotion; }
-    uint32_t rootBone() const { return data_.rootBone; }
+    cysokl::u32 rootBone() const { return data_.rootBone; }
 
-    uint32_t curveCount() const { return static_cast<uint32_t>(data_.curves.size()); }
-    CurveId curveId(uint32_t i) const { return data_.curves[i].id; }
-    int32_t findCurve(CurveId id) const;
+    cysokl::u32 curveCount() const { return static_cast<cysokl::u32>(data_.curves.size()); }
+    CurveId curveId(cysokl::u32 i) const { return data_.curves[i].id; }
+    cysokl::i32 findCurve(CurveId id) const;
     std::span<const AnimNotifyDesc> notifies() const { return data_.notifies; }
     std::span<const SyncMarkerDesc> syncMarkers() const { return data_.syncMarkers; }
 
-    size_t compressedSizeBytes() const;
+    cysokl::usize compressedSizeBytes() const;
 
     /// Decodes a key frame for every bone into `out` (no allocation).
-    void decodeFrame(const Skeleton& skeleton, uint32_t frame, LocalPose& out) const;
-    Transform decodeBone(const Skeleton& skeleton, uint32_t bone, uint32_t frame) const;
-    float decodeCurve(uint32_t curve, uint32_t frame) const;
+    void decodeFrame(const Skeleton& skeleton, cysokl::u32 frame, LocalPose& out) const;
+    Transform decodeBone(const Skeleton& skeleton, cysokl::u32 bone, cysokl::u32 frame) const;
+    float decodeCurve(cysokl::u32 curve, cysokl::u32 frame) const;
 
 private:
     AnimClipData data_;
-    uint64_t uid_ = 0;
+    cysokl::u64 uid_ = 0;
 };
 
 // --- Bit packing helpers shared by the compressor / decoder ------------------
 namespace bitpack {
 
-inline uint32_t read(const uint32_t* words, uint64_t bitOffset, uint32_t bitCount) {
-    const uint64_t word = bitOffset >> 5;
-    const uint32_t shift = static_cast<uint32_t>(bitOffset & 31u);
-    const uint64_t v = static_cast<uint64_t>(words[word]) | (static_cast<uint64_t>(words[word + 1]) << 32);
-    const uint64_t mask = bitCount >= 32 ? 0xFFFFFFFFull : ((1ull << bitCount) - 1ull);
-    return static_cast<uint32_t>((v >> shift) & mask);
+inline cysokl::u32 read(const cysokl::u32* words, cysokl::u64 bitOffset, cysokl::u32 bitCount) {
+    const cysokl::u64 word = bitOffset >> 5;
+    const cysokl::u32 shift = static_cast<cysokl::u32>(bitOffset & 31u);
+    const cysokl::u64 v = static_cast<cysokl::u64>(words[word]) | (static_cast<cysokl::u64>(words[word + 1]) << 32);
+    const cysokl::u64 mask = bitCount >= 32 ? 0xFFFFFFFFull : ((1ull << bitCount) - 1ull);
+    return static_cast<cysokl::u32>((v >> shift) & mask);
 }
 
-inline void write(std::vector<uint32_t>& words, uint64_t bitOffset, uint32_t bitCount, uint32_t value) {
-    for (uint32_t i = 0; i < bitCount; ++i) {
-        const uint64_t bit = bitOffset + i;
-        const uint64_t w = bit >> 5;
-        const uint32_t mask = 1u << static_cast<uint32_t>(bit & 31u);
+inline void write(std::vector<cysokl::u32>& words, cysokl::u64 bitOffset, cysokl::u32 bitCount, cysokl::u32 value) {
+    for (cysokl::u32 i = 0; i < bitCount; ++i) {
+        const cysokl::u64 bit = bitOffset + i;
+        const cysokl::u64 w = bit >> 5;
+        const cysokl::u32 mask = 1u << static_cast<cysokl::u32>(bit & 31u);
         if ((value >> i) & 1u) {
             words[w] |= mask;
         } else {
@@ -195,14 +195,14 @@ inline void write(std::vector<uint32_t>& words, uint64_t bitOffset, uint32_t bit
 /// Smallest-Three quantization range: components lie in [-1/sqrt(2), 1/sqrt(2)].
 inline constexpr float kSmallestThreeRange = 0.70710678118654752f;
 
-inline uint32_t quantizeUnit(float u, uint32_t bits) {
+inline cysokl::u32 quantizeUnit(float u, cysokl::u32 bits) {
     const float maxV = static_cast<float>((1u << bits) - 1u);
     float q = u * maxV + 0.5f;
     q = q < 0.0f ? 0.0f : (q > maxV ? maxV : q);
-    return static_cast<uint32_t>(q);
+    return static_cast<cysokl::u32>(q);
 }
 
-inline float dequantizeUnit(uint32_t q, uint32_t bits) {
+inline float dequantizeUnit(cysokl::u32 q, cysokl::u32 bits) {
     return static_cast<float>(q) / static_cast<float>((1u << bits) - 1u);
 }
 

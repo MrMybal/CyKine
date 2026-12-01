@@ -2,6 +2,7 @@
 // GpuAnimDriver records; tiers follow the camera distance; one agent is "shot"
 // and promoted on demand GpuVat -> FullPhysicalRig without a visual pop.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
+#include <cysokl/types/Primitives.h>
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -37,7 +38,7 @@ int main() {
     const float durations[] = {clips[0].duration(), clips[1].duration()};
     AnimTierManager tiers;
     (void)tiers.create(10000, durations);
-    for (uint32_t i = 0; i < 10000; ++i) {
+    for (cysokl::u32 i = 0; i < 10000; ++i) {
         AgentDesc d;
         d.clip = i % 2;
         d.position = {static_cast<float>(i % 100) * 2.0f, 0.0f, static_cast<float>(i / 100) * 2.0f};
@@ -52,7 +53,7 @@ int main() {
     (void)promoter.create(tiers, skel, ptrs, bat, 32, ps);
 
     const float dt = 1.0f / 60.0f;
-    const uint32_t victim = 5050;
+    const cysokl::u32 victim = 5050;
     for (int frame = 0; frame <= 300; ++frame) {
         const Vec3 camera{100.0f, 1.7f, static_cast<float>(frame) * 0.5f};
         tiers.updateTiers(dt, camera);

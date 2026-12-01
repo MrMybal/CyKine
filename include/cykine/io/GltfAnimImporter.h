@@ -5,7 +5,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <span>
 #include <string>
 #include <vector>
@@ -21,7 +21,7 @@ namespace cykine {
 struct GltfImportSettings {
     float sampleRate = 30.0f;     // resampling rate of every animation
     float unitScale = 1.0f;       // applied to translations / positions (e.g. 0.01 for centimeters)
-    uint32_t skinIndex = 0;       // skin defining the skeleton
+    cysokl::u32 skinIndex = 0;       // skin defining the skeleton
     bool importMesh = true;       // first primitive skinned by the skin
     bool importMorphTargets = true;
     RootMotionMode rootMotion = RootMotionMode::None;
@@ -39,6 +39,6 @@ struct GltfImportResult {
 
 Status importGltfFile(const std::string& path, const GltfImportSettings& settings, GltfImportResult& out);
 /// GLB or .gltf JSON with data URIs (external buffers need importGltfFile).
-Status importGltfMemory(std::span<const uint8_t> bytes, const GltfImportSettings& settings, GltfImportResult& out);
+Status importGltfMemory(std::span<const cysokl::u8> bytes, const GltfImportSettings& settings, GltfImportResult& out);
 
 }  // namespace cykine

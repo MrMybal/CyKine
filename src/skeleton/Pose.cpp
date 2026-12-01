@@ -9,13 +9,13 @@
 namespace cykine {
 
 // --- LocalPose ---------------------------------------------------------------
-Status LocalPose::create(uint32_t boneCount) {
+Status LocalPose::create(cysokl::u32 boneCount) {
     if (boneCount == 0 || boneCount > kMaxBones) {
         return Status::InvalidArgument;
     }
     boneCount_ = boneCount;
     stride_ = roundUp(boneCount, kSoaPadding);
-    if (!storage_.resize(static_cast<size_t>(stride_) * kSoaStreamCount)) {
+    if (!storage_.resize(static_cast<cysokl::usize>(stride_) * kSoaStreamCount)) {
         return Status::OutOfMemory;
     }
     setIdentity();
@@ -28,7 +28,7 @@ void LocalPose::setIdentity() {
     float* sx = stream(SoaStream::Sx);
     float* sy = stream(SoaStream::Sy);
     float* sz = stream(SoaStream::Sz);
-    for (uint32_t i = 0; i < stride_; ++i) {
+    for (cysokl::u32 i = 0; i < stride_; ++i) {
         rw[i] = 1.0f;
         sx[i] = 1.0f;
         sy[i] = 1.0f;
@@ -36,9 +36,9 @@ void LocalPose::setIdentity() {
     }
 }
 
-Transform LocalPose::get(uint32_t bone) const {
+Transform LocalPose::get(cysokl::u32 bone) const {
     const float* d = storage_.data();
-    const uint32_t s = stride_;
+    const cysokl::u32 s = stride_;
     Transform t;
     t.rotation = {d[bone], d[s + bone], d[2 * s + bone], d[3 * s + bone]};
     t.translation = {d[4 * s + bone], d[5 * s + bone], d[6 * s + bone]};
@@ -46,9 +46,9 @@ Transform LocalPose::get(uint32_t bone) const {
     return t;
 }
 
-void LocalPose::set(uint32_t bone, const Transform& t) {
+void LocalPose::set(cysokl::u32 bone, const Transform& t) {
     float* d = storage_.data();
-    const uint32_t s = stride_;
+    const cysokl::u32 s = stride_;
     d[bone] = t.rotation.x;
     d[s + bone] = t.rotation.y;
     d[2 * s + bone] = t.rotation.z;
@@ -61,38 +61,38 @@ void LocalPose::set(uint32_t bone, const Transform& t) {
     d[9 * s + bone] = t.scale.z;
 }
 
-Quat LocalPose::rotation(uint32_t bone) const {
+Quat LocalPose::rotation(cysokl::u32 bone) const {
     const float* d = storage_.data();
-    const uint32_t s = stride_;
+    const cysokl::u32 s = stride_;
     return {d[bone], d[s + bone], d[2 * s + bone], d[3 * s + bone]};
 }
 
-void LocalPose::setRotation(uint32_t bone, Quat q) {
+void LocalPose::setRotation(cysokl::u32 bone, Quat q) {
     float* d = storage_.data();
-    const uint32_t s = stride_;
+    const cysokl::u32 s = stride_;
     d[bone] = q.x;
     d[s + bone] = q.y;
     d[2 * s + bone] = q.z;
     d[3 * s + bone] = q.w;
 }
 
-Vec3 LocalPose::translation(uint32_t bone) const {
+Vec3 LocalPose::translation(cysokl::u32 bone) const {
     const float* d = storage_.data();
-    const uint32_t s = stride_;
+    const cysokl::u32 s = stride_;
     return {d[4 * s + bone], d[5 * s + bone], d[6 * s + bone]};
 }
 
-void LocalPose::setTranslation(uint32_t bone, Vec3 t) {
+void LocalPose::setTranslation(cysokl::u32 bone, Vec3 t) {
     float* d = storage_.data();
-    const uint32_t s = stride_;
+    const cysokl::u32 s = stride_;
     d[4 * s + bone] = t.x;
     d[5 * s + bone] = t.y;
     d[6 * s + bone] = t.z;
 }
 
 void LocalPose::setBind(const Skeleton& skeleton) {
-    const uint32_t n = boneCount_ < skeleton.boneCount() ? boneCount_ : skeleton.boneCount();
-    for (uint32_t i = 0; i < n; ++i) {
+    const cysokl::u32 n = boneCount_ < skeleton.boneCount() ? boneCount_ : skeleton.boneCount();
+    for (cysokl::u32 i = 0; i < n; ++i) {
         set(i, skeleton.bindLocal(i));
     }
 }
@@ -102,8 +102,8 @@ void LocalPose::copyFrom(const LocalPose& other) {
         std::memcpy(storage_.data(), other.storage_.data(), sizeof(float) * stride_ * kSoaStreamCount);
         return;
     }
-    const uint32_t n = boneCount_ < other.boneCount_ ? boneCount_ : other.boneCount_;
-    for (uint32_t i = 0; i < n; ++i) {
+    const cysokl::u32 n = boneCount_ < other.boneCount_ ? boneCount_ : other.boneCount_;
+    for (cysokl::u32 i = 0; i < n; ++i) {
         set(i, other.get(i));
     }
 }
@@ -114,18 +114,18 @@ Status BoneMask::create(const Skeleton& skeleton, float defaultWeight) {
         return Status::OutOfMemory;
     }
     weights_.fill(0.0f);
-    for (uint32_t i = 0; i < skeleton.boneCount(); ++i) {
+    for (cysokl::u32 i = 0; i < skeleton.boneCount(); ++i) {
         weights_[i] = defaultWeight;
     }
     return Status::Ok;
 }
 
-void BoneMask::setWeight(const Skeleton& skeleton, uint32_t bone, float weight, bool recursive) {
+void BoneMask::setWeight(const Skeleton& skeleton, cysokl::u32 bone, float weight, bool recursive) {
     weights_[bone] = weight;
     if (!recursive) {
         return;
     }
-    for (uint32_t i = bone + 1; i < skeleton.boneCount(); ++i) {
+    for (cysokl::u32 i = bone + 1; i < skeleton.boneCount(); ++i) {
         if (skeleton.isAncestorOrSelf(bone, i)) {
             weights_[i] = weight;
         }
@@ -141,7 +141,7 @@ void blendPosesMasked(const LocalPose& a, const LocalPose& b, const BoneMask& ma
                       float* scratchWeights) {
     const float* weights = mask.data();
     if (weight != 1.0f && scratchWeights != nullptr) {
-        for (uint32_t i = 0; i < out.stride(); ++i) {
+        for (cysokl::u32 i = 0; i < out.stride(); ++i) {
             scratchWeights[i] = mask.data()[i] * weight;
         }
         weights = scratchWeights;
@@ -160,11 +160,11 @@ void blendPosesWeighted(std::span<const LocalPose* const> poses, std::span<const
     const simd::SimdKernels& k = simd::activeKernels();
     std::memset(out.data(), 0, sizeof(float) * out.stride() * kSoaStreamCount);
     float total = 0.0f;
-    for (size_t i = 0; i < poses.size(); ++i) {
+    for (cysokl::usize i = 0; i < poses.size(); ++i) {
         total += weights[i];
     }
     const float inv = total > kEpsilon ? 1.0f / total : 0.0f;
-    for (size_t i = 0; i < poses.size(); ++i) {
+    for (cysokl::usize i = 0; i < poses.size(); ++i) {
         k.accumulatePose(poses[i]->data(), poses[0]->data(), out.data(), out.stride(), weights[i] * inv);
     }
     // Padded lanes of every source are identity, the accumulation keeps them
@@ -173,7 +173,7 @@ void blendPosesWeighted(std::span<const LocalPose* const> poses, std::span<const
 }
 
 void makeAdditive(const LocalPose& pose, const LocalPose& reference, LocalPose& out) {
-    for (uint32_t i = 0; i < out.boneCount(); ++i) {
+    for (cysokl::u32 i = 0; i < out.boneCount(); ++i) {
         const Transform p = pose.get(i);
         const Transform r = reference.get(i);
         Transform d;
@@ -184,18 +184,18 @@ void makeAdditive(const LocalPose& pose, const LocalPose& reference, LocalPose& 
     }
 }
 
-void localToModel(const Skeleton& skeleton, const LocalPose& local, ModelPose& model, uint32_t lod) {
-    const uint32_t n = skeleton.boneCount();
+void localToModel(const Skeleton& skeleton, const LocalPose& local, ModelPose& model, cysokl::u32 lod) {
+    const cysokl::u32 n = skeleton.boneCount();
     Mat3x4* m = model.data();
     simd::activeKernels().poseToMatrices(local.data(), local.stride(), n, m);
     const auto parents = skeleton.parents();
-    for (uint32_t i = 0; i < n; ++i) {
+    for (cysokl::u32 i = 0; i < n; ++i) {
         if (lod > 0 && skeleton.boneMaxLod(i) < lod) {
             m[i] = toMat3x4(skeleton.bindLocal(i));
         }
-        const int16_t p = parents[i];
+        const cysokl::i16 p = parents[i];
         if (p >= 0) {
-            m[i] = mul(m[static_cast<uint32_t>(p)], m[i]);
+            m[i] = mul(m[static_cast<cysokl::u32>(p)], m[i]);
         }
     }
 }
@@ -206,15 +206,15 @@ void buildSkinPalette(const Skeleton& skeleton, const ModelPose& model, SkinPale
 }
 
 void modelToLocal(const Skeleton& skeleton, const ModelPose& model, LocalPose& local) {
-    for (uint32_t i = 0; i < skeleton.boneCount(); ++i) {
-        const int16_t p = skeleton.parent(i);
-        const Mat3x4 rel = p < 0 ? model[i] : mul(inverseAffine(model[static_cast<uint32_t>(p)]), model[i]);
+    for (cysokl::u32 i = 0; i < skeleton.boneCount(); ++i) {
+        const cysokl::i16 p = skeleton.parent(i);
+        const Mat3x4 rel = p < 0 ? model[i] : mul(inverseAffine(model[static_cast<cysokl::u32>(p)]), model[i]);
         local.set(i, toTransform(rel));
     }
 }
 
 // --- EvalContext -------------------------------------------------------------
-Status EvalContext::create(const Skeleton& skeleton, uint32_t tempPoseCount, size_t frameBytes) {
+Status EvalContext::create(const Skeleton& skeleton, cysokl::u32 tempPoseCount, cysokl::usize frameBytes) {
     temps_.resize(tempPoseCount);
     for (auto& p : temps_) {
         const Status s = p.create(skeleton);

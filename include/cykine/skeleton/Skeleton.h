@@ -3,7 +3,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <span>
 #include <string>
 #include <string_view>
@@ -16,55 +16,55 @@
 
 namespace cykine {
 
-inline constexpr uint32_t kMaxBones = 4096;
-inline constexpr int16_t kNoParent = -1;
+inline constexpr cysokl::u32 kMaxBones = 4096;
+inline constexpr cysokl::i16 kNoParent = -1;
 /// SoA stream padding (lanes): multiple of the widest ISA (AVX-512 = 16 floats).
-inline constexpr uint32_t kSoaPadding = 16;
-inline constexpr uint32_t kMaxLodLevels = 8;
+inline constexpr cysokl::u32 kSoaPadding = 16;
+inline constexpr cysokl::u32 kMaxLodLevels = 8;
 
 struct BoneDesc {
     std::string name;
-    int32_t parent = -1;         // index in the *input* array, -1 for roots
+    cysokl::i32 parent = -1;         // index in the *input* array, -1 for roots
     Transform bindLocal{};       // bind pose relative to the parent
-    uint8_t maxLod = kMaxLodLevels - 1;  // bone evaluated for lod <= maxLod
+    cysokl::u8 maxLod = kMaxLodLevels - 1;  // bone evaluated for lod <= maxLod
 };
 
 class Skeleton {
 public:
     /// Builds a skeleton; input order is arbitrary, output is topologically
     /// sorted (stable). `remap` (optional) receives input index -> sorted index.
-    static Status build(std::span<const BoneDesc> bones, Skeleton& out, std::vector<uint16_t>* remap = nullptr);
+    static Status build(std::span<const BoneDesc> bones, Skeleton& out, std::vector<cysokl::u16>* remap = nullptr);
 
-    uint32_t boneCount() const { return static_cast<uint32_t>(parents_.size()); }
+    cysokl::u32 boneCount() const { return static_cast<cysokl::u32>(parents_.size()); }
     /// Padded SoA lane count (multiple of kSoaPadding).
-    uint32_t soaStride() const { return soaStride_; }
+    cysokl::u32 soaStride() const { return soaStride_; }
 
-    int16_t parent(uint32_t bone) const { return parents_[bone]; }
-    std::span<const int16_t> parents() const { return parents_; }
-    const std::string& boneName(uint32_t bone) const { return names_[bone]; }
-    BoneId boneId(uint32_t bone) const { return ids_[bone]; }
+    cysokl::i16 parent(cysokl::u32 bone) const { return parents_[bone]; }
+    std::span<const cysokl::i16> parents() const { return parents_; }
+    const std::string& boneName(cysokl::u32 bone) const { return names_[bone]; }
+    BoneId boneId(cysokl::u32 bone) const { return ids_[bone]; }
     /// Returns -1 when not found.
-    int32_t findBone(BoneId id) const;
-    int32_t findBone(std::string_view name) const { return findBone(BoneId(name)); }
+    cysokl::i32 findBone(BoneId id) const;
+    cysokl::i32 findBone(std::string_view name) const { return findBone(BoneId(name)); }
 
-    const Transform& bindLocal(uint32_t bone) const { return bindLocal_[bone]; }
+    const Transform& bindLocal(cysokl::u32 bone) const { return bindLocal_[bone]; }
     std::span<const Transform> bindLocals() const { return bindLocal_; }
-    const Mat3x4& bindModel(uint32_t bone) const { return bindModel_[bone]; }
+    const Mat3x4& bindModel(cysokl::u32 bone) const { return bindModel_[bone]; }
     std::span<const Mat3x4> bindModels() const { return bindModel_.span(); }
-    const Mat3x4& inverseBindModel(uint32_t bone) const { return inverseBind_[bone]; }
+    const Mat3x4& inverseBindModel(cysokl::u32 bone) const { return inverseBind_[bone]; }
     std::span<const Mat3x4> inverseBindModels() const { return inverseBind_.span(); }
 
     /// Highest LOD at which the bone is still evaluated (children <= parent).
-    uint8_t boneMaxLod(uint32_t bone) const { return maxLod_[bone]; }
+    cysokl::u8 boneMaxLod(cysokl::u32 bone) const { return maxLod_[bone]; }
     /// Number of bones evaluated at `lod`.
-    uint32_t lodBoneCount(uint32_t lod) const;
+    cysokl::u32 lodBoneCount(cysokl::u32 lod) const;
 
     /// Depth in the hierarchy (roots = 0).
-    uint32_t depth(uint32_t bone) const { return depth_[bone]; }
+    cysokl::u32 depth(cysokl::u32 bone) const { return depth_[bone]; }
     /// Max bind-space distance from the bone origin to any descendant origin.
-    float descendantExtent(uint32_t bone) const { return extent_[bone]; }
+    float descendantExtent(cysokl::u32 bone) const { return extent_[bone]; }
     /// True when `ancestor` is `bone` or one of its ancestors.
-    bool isAncestorOrSelf(uint32_t ancestor, uint32_t bone) const;
+    bool isAncestorOrSelf(cysokl::u32 ancestor, cysokl::u32 bone) const;
 
     /// Overrides the per-bone inverse bind matrices (e.g. from a glTF skin).
     Status setInverseBindModels(std::span<const Mat3x4> inverseBind);
@@ -72,16 +72,16 @@ public:
 private:
     void computeDerived();
 
-    std::vector<int16_t> parents_;
+    std::vector<cysokl::i16> parents_;
     std::vector<std::string> names_;
     std::vector<BoneId> ids_;
     std::vector<Transform> bindLocal_;
-    std::vector<uint8_t> maxLod_;
-    std::vector<uint32_t> depth_;
+    std::vector<cysokl::u8> maxLod_;
+    std::vector<cysokl::u32> depth_;
     std::vector<float> extent_;
     AlignedArray<Mat3x4> bindModel_;
     AlignedArray<Mat3x4> inverseBind_;
-    uint32_t soaStride_ = 0;
+    cysokl::u32 soaStride_ = 0;
 };
 
 }  // namespace cykine

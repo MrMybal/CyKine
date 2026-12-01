@@ -7,7 +7,7 @@
 // host steps it (Cyphys / mock) between PhysicalAnimationController updates.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <span>
 
 #include "cykine/core/Types.h"
@@ -22,7 +22,7 @@ struct PhysicsBodyState {
     float mass = 1.0f;
 };
 
-enum class PhysicsBodyMode : uint8_t {
+enum class PhysicsBodyMode : cysokl::u8 {
     Kinematic = 0,  // follows setKinematicTargets() exactly (animation driven)
     Dynamic = 1,    // simulated, joint motors track the drive targets
 };
@@ -41,19 +41,19 @@ class IPhysicsRigBridge {
 public:
     virtual ~IPhysicsRigBridge() = default;
 
-    virtual uint32_t bodyCount() const = 0;
+    virtual cysokl::u32 bodyCount() const = 0;
     /// Skeleton bone simulated by `body`.
-    virtual uint32_t bodyBone(uint32_t body) const = 0;
+    virtual cysokl::u32 bodyBone(cysokl::u32 body) const = 0;
     /// Parent body index (-1 for the root body, usually the pelvis).
-    virtual int32_t bodyParent(uint32_t body) const = 0;
+    virtual cysokl::i32 bodyParent(cysokl::u32 body) const = 0;
 
     virtual void readBodies(std::span<PhysicsBodyState> out) const = 0;
     /// Kinematic targets (world transforms, one per body).
     virtual void setKinematicTargets(std::span<const Transform> worldTransforms, float dt) = 0;
     virtual void writeDrives(std::span<const JointDriveTarget> drives) = 0;
-    virtual void setBodyMode(uint32_t body, PhysicsBodyMode mode) = 0;
+    virtual void setBodyMode(cysokl::u32 body, PhysicsBodyMode mode) = 0;
     virtual void setMotorsEnabled(bool enabled) = 0;
-    virtual void applyImpulse(uint32_t body, Vec3 impulse, Vec3 worldPoint) = 0;
+    virtual void applyImpulse(cysokl::u32 body, Vec3 impulse, Vec3 worldPoint) = 0;
     /// Places bodies (positions, rotations and velocities) instantly.
     virtual void teleport(std::span<const PhysicsBodyState> states) = 0;
     virtual Vec3 gravity() const = 0;
@@ -69,10 +69,10 @@ inline Vec3 computePdTorque(Quat current, Vec3 angularVelocity, const JointDrive
 }
 
 /// Index of the body simulating `bone` (-1 if none).
-inline int32_t findBodyForBone(const IPhysicsRigBridge& bridge, uint32_t bone) {
-    for (uint32_t b = 0; b < bridge.bodyCount(); ++b) {
+inline cysokl::i32 findBodyForBone(const IPhysicsRigBridge& bridge, cysokl::u32 bone) {
+    for (cysokl::u32 b = 0; b < bridge.bodyCount(); ++b) {
         if (bridge.bodyBone(b) == bone) {
-            return static_cast<int32_t>(b);
+            return static_cast<cysokl::i32>(b);
         }
     }
     return -1;

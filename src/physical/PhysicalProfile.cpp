@@ -30,7 +30,7 @@ Status PhysicalProfile::create(const Skeleton& skeleton, const BoneDrive& defaul
 }
 
 void PhysicalProfile::autoAssignRegions(const Skeleton& skeleton) {
-    for (uint32_t i = 0; i < skeleton.boneCount(); ++i) {
+    for (cysokl::u32 i = 0; i < skeleton.boneCount(); ++i) {
         const std::string n = lower(skeleton.boneName(i));
         const bool left = n.rfind("l_", 0) == 0 || has(n, "left") || has(n, ".l") || has(n, "_l_");
         const bool right = n.rfind("r_", 0) == 0 || has(n, "right") || has(n, ".r") || has(n, "_r_");
@@ -59,7 +59,7 @@ void PhysicalProfile::autoAssignRegions(const Skeleton& skeleton) {
 }
 
 void PhysicalProfile::setRegionDrive(BodyRegion region, const BoneDrive& drive) {
-    for (size_t i = 0; i < drives_.size(); ++i) {
+    for (cysokl::usize i = 0; i < drives_.size(); ++i) {
         if (regions_[i] == region) {
             drives_[i] = drive;
         }
@@ -102,11 +102,11 @@ PhysicalProfile PhysicalProfile::makeAnimated(const Skeleton& skeleton) {
 }
 
 void PhysicalProfile::blend(const PhysicalProfile& a, const PhysicalProfile& b, float t, PhysicalProfile& out) {
-    const size_t n = a.drives_.size() < b.drives_.size() ? a.drives_.size() : b.drives_.size();
+    const cysokl::usize n = a.drives_.size() < b.drives_.size() ? a.drives_.size() : b.drives_.size();
     if (out.drives_.size() != n) {
         out = a;
     }
-    for (size_t i = 0; i < n; ++i) {
+    for (cysokl::usize i = 0; i < n; ++i) {
         const BoneDrive& x = a.drives_[i];
         const BoneDrive& y = b.drives_[i];
         out.drives_[i] = {lerp(x.stiffness, y.stiffness, t), lerp(x.damping, y.damping, t),
@@ -116,18 +116,18 @@ void PhysicalProfile::blend(const PhysicalProfile& a, const PhysicalProfile& b, 
 
 void PhysicalProfile::buildDrives(const IPhysicsRigBridge& bridge, const LocalPose& target, const float* scale,
                                   float globalStiffness, float globalWeight, std::span<JointDriveTarget> out) const {
-    const uint32_t n = bridge.bodyCount() < out.size() ? bridge.bodyCount() : static_cast<uint32_t>(out.size());
-    for (uint32_t b = 0; b < n; ++b) {
-        const uint32_t bone = bridge.bodyBone(b);
+    const cysokl::u32 n = bridge.bodyCount() < out.size() ? bridge.bodyCount() : static_cast<cysokl::u32>(out.size());
+    for (cysokl::u32 b = 0; b < n; ++b) {
+        const cysokl::u32 bone = bridge.bodyBone(b);
         const BoneDrive& d = drives_[bone];
         const float s = (scale != nullptr ? scale[bone] : 1.0f) * globalStiffness;
         JointDriveTarget& t = out[b];
         Quat q = target.rotation(bone);
-        const int32_t parentBody = bridge.bodyParent(b);
+        const cysokl::i32 parentBody = bridge.bodyParent(b);
         if (parentBody >= 0 && !parents_.empty()) {
-            const int32_t stop = static_cast<int32_t>(bridge.bodyBone(static_cast<uint32_t>(parentBody)));
-            for (int32_t a = parents_[bone]; a >= 0 && a != stop; a = parents_[static_cast<uint32_t>(a)]) {
-                q = target.rotation(static_cast<uint32_t>(a)) * q;
+            const cysokl::i32 stop = static_cast<cysokl::i32>(bridge.bodyBone(static_cast<cysokl::u32>(parentBody)));
+            for (cysokl::i32 a = parents_[bone]; a >= 0 && a != stop; a = parents_[static_cast<cysokl::u32>(a)]) {
+                q = target.rotation(static_cast<cysokl::u32>(a)) * q;
             }
         }
         t.targetLocalRotation = normalize(q);

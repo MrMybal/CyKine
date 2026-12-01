@@ -3,6 +3,7 @@
 // motion matching controller follows a scripted desired velocity, and the
 // resulting pose is adapted to a staircase through FootLock + Two-Bone IK.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
+#include <cysokl/types/Primitives.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -94,7 +95,7 @@ int main() {
     (void)pose.create(skel);
     (void)model.create(skel);
     Transform world{};
-    uint32_t lastClip = 0xFFFFFFFFu;
+    cysokl::u32 lastClip = 0xFFFFFFFFu;
     const float dt = 1.0f / 60.0f;
     for (int frame = 0; frame < 600; ++frame) {
         const float t = static_cast<float>(frame) * dt;

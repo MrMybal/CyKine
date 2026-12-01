@@ -7,7 +7,7 @@
 
 #include <cmath>
 #include <cstddef>
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 
 namespace cykine {
 
@@ -402,9 +402,9 @@ inline void fromDualQuat(const DualQuat& dqIn, Quat& rotation, Vec3& translation
 // SoA transform packets (4 / 8 lanes). The LocalPose storage uses the same
 // stream order: rx, ry, rz, rw, tx, ty, tz, sx, sy, sz.
 // ---------------------------------------------------------------------------
-inline constexpr uint32_t kSoaStreamCount = 10;
+inline constexpr cysokl::u32 kSoaStreamCount = 10;
 
-template <uint32_t Lanes>
+template <cysokl::u32 Lanes>
 struct alignas(Lanes * 4 >= 16 ? Lanes * 4 : 16) SoaTransform {
     float rx[Lanes];
     float ry[Lanes];

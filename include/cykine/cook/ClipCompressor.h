@@ -5,7 +5,7 @@
 #pragma once
 
 #include <cstddef>
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 
 #include "cykine/clip/AnimClip.h"
 #include "cykine/core/Status.h"
@@ -20,23 +20,23 @@ struct CompressionSettings {
     float virtualVertexDistance = 0.10f;
     /// Fraction of the tolerance under which a track is considered static.
     float staticThresholdFraction = 0.05f;
-    uint8_t minBits = 4;
-    uint8_t maxRotationBits = 16;
-    uint8_t maxTranslationBits = 20;
-    uint8_t curveBits = 16;
-    uint32_t maxIterations = 512;
+    cysokl::u8 minBits = 4;
+    cysokl::u8 maxRotationBits = 16;
+    cysokl::u8 maxTranslationBits = 20;
+    cysokl::u8 curveBits = 16;
+    cysokl::u32 maxIterations = 512;
 };
 
 struct CompressionReport {
-    size_t rawBytes = 0;
-    size_t compressedBytes = 0;
+    cysokl::usize rawBytes = 0;
+    cysokl::usize compressedBytes = 0;
     float ratio = 0.0f;
     float maxErrorMeters = 0.0f;  // verified at every key frame
-    uint32_t worstBone = 0;
-    uint32_t iterations = 0;
-    uint32_t bindTracks = 0;
-    uint32_t constantTracks = 0;
-    uint32_t animatedTracks = 0;
+    cysokl::u32 worstBone = 0;
+    cysokl::u32 iterations = 0;
+    cysokl::u32 bindTracks = 0;
+    cysokl::u32 constantTracks = 0;
+    cysokl::u32 animatedTracks = 0;
     float averageRotationBits = 0.0f;
 };
 
@@ -49,6 +49,6 @@ Status compressClip(const Skeleton& skeleton, const RawAnimClip& raw, const Comp
 /// Returns +infinity (and worstBone = 0) when `clip` does not match `skeleton` and `raw`
 /// (empty clip, failed compression, other bone or frame count).
 float measureClipError(const Skeleton& skeleton, const RawAnimClip& raw, const AnimClip& clip,
-                       float virtualVertexDistance = 0.10f, uint32_t* worstBone = nullptr);
+                       float virtualVertexDistance = 0.10f, cysokl::u32* worstBone = nullptr);
 
 }  // namespace cykine

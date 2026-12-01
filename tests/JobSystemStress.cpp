@@ -3,6 +3,7 @@
 // job system, and the real per-character evaluation run in parallel and compared bit for bit
 // with the serial one. ThreadPoolJobSystem has one caller at a time (the thread that owns it).
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
+#include <cysokl/types/Primitives.h>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
@@ -18,14 +19,14 @@ using namespace cykine;
 namespace {
 
 struct Counts {
-    std::vector<std::atomic<uint32_t>>* hits;
-    std::atomic<uint64_t>* sum;
+    std::vector<std::atomic<cysokl::u32>>* hits;
+    std::atomic<cysokl::u64>* sum;
 };
 
-void countRange(void* context, uint32_t begin, uint32_t end) {
+void countRange(void* context, cysokl::u32 begin, cysokl::u32 end) {
     auto* c = static_cast<Counts*>(context);
-    uint64_t local = 0;
-    for (uint32_t i = begin; i < end; ++i) {
+    cysokl::u64 local = 0;
+    for (cysokl::u32 i = begin; i < end; ++i) {
         (*c->hits)[i].fetch_add(1, std::memory_order_relaxed);
         local += i;
     }
@@ -36,20 +37,20 @@ void countRange(void* context, uint32_t begin, uint32_t end) {
 void testCoverage() {
     CYK_SECTION("every item once: pools of 0 (automatic), 2, 4, 6 threads, grains 1..300, 40 passes each");
     bool ok = true;
-    for (uint32_t threads = 0; threads <= 6; threads += 2) {
+    for (cysokl::u32 threads = 0; threads <= 6; threads += 2) {
         ThreadPoolJobSystem pool(threads);
-        for (uint32_t grain : {1u, 7u, 64u, 300u}) {
-            const uint32_t count = 2000;
-            std::vector<std::atomic<uint32_t>> hits(count);
-            std::atomic<uint64_t> sum{0};
+        for (cysokl::u32 grain : {1u, 7u, 64u, 300u}) {
+            const cysokl::u32 count = 2000;
+            std::vector<std::atomic<cysokl::u32>> hits(count);
+            std::atomic<cysokl::u64> sum{0};
             Counts c{&hits, &sum};
             for (int pass = 0; pass < 40; ++pass) {
                 pool.parallelFor(count, grain, &countRange, &c);
             }
-            for (uint32_t i = 0; i < count; ++i) {
+            for (cysokl::u32 i = 0; i < count; ++i) {
                 ok &= hits[i].load() == 40u;
             }
-            ok &= sum.load() == 40ull * (static_cast<uint64_t>(count) * (count - 1) / 2);
+            ok &= sum.load() == 40ull * (static_cast<cysokl::u64>(count) * (count - 1) / 2);
         }
         // 0 asks for one thread per remaining hardware thread.
         ok &= threads == 0 ? pool.workerCount() >= 1 : pool.workerCount() == threads + 1;
@@ -61,8 +62,8 @@ void testCoverage() {
 void testEdges() {
     CYK_SECTION("empty ranges, ranges smaller than one grain, null function");
     ThreadPoolJobSystem pool(3);
-    std::vector<std::atomic<uint32_t>> hits(10);
-    std::atomic<uint64_t> sum{0};
+    std::vector<std::atomic<cysokl::u32>> hits(10);
+    std::atomic<cysokl::u64> sum{0};
     Counts c{&hits, &sum};
     pool.parallelFor(0, 1, &countRange, &c);
     pool.parallelFor(10, 0, nullptr, &c);
@@ -79,11 +80,11 @@ void testEdges() {
 /// Pools created and destroyed in a loop, some never used, some destroyed right after a job.
 void testLifetime() {
     CYK_SECTION("create / destroy 50 pools");
-    std::vector<std::atomic<uint32_t>> hits(500);
-    std::atomic<uint64_t> sum{0};
+    std::vector<std::atomic<cysokl::u32>> hits(500);
+    std::atomic<cysokl::u64> sum{0};
     Counts c{&hits, &sum};
     for (int i = 0; i < 50; ++i) {
-        ThreadPoolJobSystem pool(static_cast<uint32_t>(i % 5));
+        ThreadPoolJobSystem pool(static_cast<cysokl::u32>(i % 5));
         if (i % 3 != 0) {
             pool.parallelFor(500, 3, &countRange, &c);
         }
@@ -110,9 +111,9 @@ struct RigJob {
     float time;
 };
 
-void evaluateRigs(void* context, uint32_t begin, uint32_t end) {
+void evaluateRigs(void* context, cysokl::u32 begin, cysokl::u32 end) {
     auto* job = static_cast<RigJob*>(context);
-    for (uint32_t i = begin; i < end; ++i) {
+    for (cysokl::u32 i = begin; i < end; ++i) {
         Rig& r = (*job->rigs)[i];
         const float t = job->time + 0.013f * static_cast<float>(i);
         r.sampler.sample(*job->walk, t, r.a);
@@ -138,7 +139,7 @@ void testRigEvaluation() {
               Status::Ok);
     CYK_CHECK(compressClip(skeleton, cyktest::makeLocomotionClip(skeleton, runParams), CompressionSettings{}, run) ==
               Status::Ok);
-    const uint32_t rigCount = 64;
+    const cysokl::u32 rigCount = 64;
     std::vector<Rig> serial(rigCount), parallel(rigCount);
     for (std::vector<Rig>* rigs : {&serial, &parallel}) {
         for (Rig& r : *rigs) {
@@ -162,7 +163,7 @@ void testRigEvaluation() {
             defaultJobSystem().parallelFor(rigCount, 1, &evaluateRigs, &parallelJob);
             setDefaultJobSystem(nullptr);
         }
-        for (uint32_t i = 0; i < rigCount; ++i) {
+        for (cysokl::u32 i = 0; i < rigCount; ++i) {
             same &= std::memcmp(serial[i].palette.data(), parallel[i].palette.data(),
                                 sizeof(Mat3x4) * skeleton.boneCount()) == 0;
         }

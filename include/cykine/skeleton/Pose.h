@@ -3,7 +3,7 @@
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <span>
 #include <utility>
 #include <vector>
@@ -17,31 +17,31 @@
 
 namespace cykine {
 
-enum class SoaStream : uint32_t { Rx = 0, Ry, Rz, Rw, Tx, Ty, Tz, Sx, Sy, Sz };
+enum class SoaStream : cysokl::u32 { Rx = 0, Ry, Rz, Rw, Tx, Ty, Tz, Sx, Sy, Sz };
 
 /// Local-space pose stored as 10 SoA float streams of `stride` lanes each.
 /// Padded lanes always hold identity transforms (keeps SIMD kernels branch-free).
 class LocalPose {
 public:
     LocalPose() = default;
-    Status create(uint32_t boneCount);
+    Status create(cysokl::u32 boneCount);
     Status create(const Skeleton& skeleton) { return create(skeleton.boneCount()); }
 
-    uint32_t boneCount() const { return boneCount_; }
-    uint32_t stride() const { return stride_; }
+    cysokl::u32 boneCount() const { return boneCount_; }
+    cysokl::u32 stride() const { return stride_; }
     bool valid() const { return !storage_.empty(); }
 
     float* data() { return storage_.data(); }
     const float* data() const { return storage_.data(); }
-    float* stream(SoaStream s) { return storage_.data() + static_cast<uint32_t>(s) * stride_; }
-    const float* stream(SoaStream s) const { return storage_.data() + static_cast<uint32_t>(s) * stride_; }
+    float* stream(SoaStream s) { return storage_.data() + static_cast<cysokl::u32>(s) * stride_; }
+    const float* stream(SoaStream s) const { return storage_.data() + static_cast<cysokl::u32>(s) * stride_; }
 
-    Transform get(uint32_t bone) const;
-    void set(uint32_t bone, const Transform& t);
-    Quat rotation(uint32_t bone) const;
-    void setRotation(uint32_t bone, Quat q);
-    Vec3 translation(uint32_t bone) const;
-    void setTranslation(uint32_t bone, Vec3 t);
+    Transform get(cysokl::u32 bone) const;
+    void set(cysokl::u32 bone, const Transform& t);
+    Quat rotation(cysokl::u32 bone) const;
+    void setRotation(cysokl::u32 bone, Quat q);
+    Vec3 translation(cysokl::u32 bone) const;
+    void setTranslation(cysokl::u32 bone, Vec3 t);
 
     void setIdentity();
     void setBind(const Skeleton& skeleton);
@@ -55,22 +55,22 @@ public:
 
 private:
     AlignedArray<float> storage_;
-    uint32_t boneCount_ = 0;
-    uint32_t stride_ = 0;
+    cysokl::u32 boneCount_ = 0;
+    cysokl::u32 stride_ = 0;
 };
 
 /// Model-space (character-space) bone matrices.
 class ModelPose {
 public:
-    Status create(uint32_t boneCount) { return matrices_.resize(boneCount) ? Status::Ok : Status::OutOfMemory; }
+    Status create(cysokl::u32 boneCount) { return matrices_.resize(boneCount) ? Status::Ok : Status::OutOfMemory; }
     Status create(const Skeleton& s) { return create(s.boneCount()); }
-    uint32_t boneCount() const { return static_cast<uint32_t>(matrices_.size()); }
-    Mat3x4& operator[](uint32_t i) { return matrices_[i]; }
-    const Mat3x4& operator[](uint32_t i) const { return matrices_[i]; }
+    cysokl::u32 boneCount() const { return static_cast<cysokl::u32>(matrices_.size()); }
+    Mat3x4& operator[](cysokl::u32 i) { return matrices_[i]; }
+    const Mat3x4& operator[](cysokl::u32 i) const { return matrices_[i]; }
     Mat3x4* data() { return matrices_.data(); }
     const Mat3x4* data() const { return matrices_.data(); }
     std::span<const Mat3x4> span() const { return matrices_.span(); }
-    Vec3 position(uint32_t i) const { return translationOf(matrices_[i]); }
+    Vec3 position(cysokl::u32 i) const { return translationOf(matrices_[i]); }
 
 private:
     AlignedArray<Mat3x4> matrices_;
@@ -79,11 +79,11 @@ private:
 /// Skinning matrices (model * inverseBind) ready for upload as GpuMat3x4[].
 class SkinPalette {
 public:
-    Status create(uint32_t boneCount) { return matrices_.resize(boneCount) ? Status::Ok : Status::OutOfMemory; }
+    Status create(cysokl::u32 boneCount) { return matrices_.resize(boneCount) ? Status::Ok : Status::OutOfMemory; }
     Status create(const Skeleton& s) { return create(s.boneCount()); }
-    uint32_t boneCount() const { return static_cast<uint32_t>(matrices_.size()); }
-    Mat3x4& operator[](uint32_t i) { return matrices_[i]; }
-    const Mat3x4& operator[](uint32_t i) const { return matrices_[i]; }
+    cysokl::u32 boneCount() const { return static_cast<cysokl::u32>(matrices_.size()); }
+    Mat3x4& operator[](cysokl::u32 i) { return matrices_[i]; }
+    const Mat3x4& operator[](cysokl::u32 i) const { return matrices_[i]; }
     Mat3x4* data() { return matrices_.data(); }
     const Mat3x4* data() const { return matrices_.data(); }
     /// Byte-compatible view for GPU upload.
@@ -96,23 +96,23 @@ private:
 /// Morph target / FACS weights.
 class MorphWeights {
 public:
-    Status create(uint32_t count) {
+    Status create(cysokl::u32 count) {
         if (!weights_.resize(roundUp(count, kSoaPadding))) {
             return Status::OutOfMemory;
         }
         count_ = count;
         return Status::Ok;
     }
-    uint32_t count() const { return count_; }
+    cysokl::u32 count() const { return count_; }
     float* data() { return weights_.data(); }
     const float* data() const { return weights_.data(); }
-    float& operator[](uint32_t i) { return weights_[i]; }
-    float operator[](uint32_t i) const { return weights_[i]; }
+    float& operator[](cysokl::u32 i) { return weights_[i]; }
+    float operator[](cysokl::u32 i) const { return weights_[i]; }
     void clear() { weights_.fill(0.0f); }
 
 private:
     AlignedArray<float> weights_;
-    uint32_t count_ = 0;
+    cysokl::u32 count_ = 0;
 };
 
 /// Per-bone blend weights (padded to the SoA stride) used by layered blends.
@@ -120,10 +120,10 @@ class BoneMask {
 public:
     Status create(const Skeleton& skeleton, float defaultWeight = 0.0f);
     /// Sets the weight of `bone` and (optionally) all its descendants.
-    void setWeight(const Skeleton& skeleton, uint32_t bone, float weight, bool recursive = true);
+    void setWeight(const Skeleton& skeleton, cysokl::u32 bone, float weight, bool recursive = true);
     const float* data() const { return weights_.data(); }
-    float weight(uint32_t bone) const { return weights_[bone]; }
-    uint32_t stride() const { return static_cast<uint32_t>(weights_.size()); }
+    float weight(cysokl::u32 bone) const { return weights_[bone]; }
+    cysokl::u32 stride() const { return static_cast<cysokl::u32>(weights_.size()); }
 
 private:
     AlignedArray<float> weights_;
@@ -140,7 +140,7 @@ void blendPosesWeighted(std::span<const LocalPose* const> poses, std::span<const
 void makeAdditive(const LocalPose& pose, const LocalPose& reference, LocalPose& out);
 
 /// Local -> model space (FK). Bones above `lod` reuse parent * bindLocal.
-void localToModel(const Skeleton& skeleton, const LocalPose& local, ModelPose& model, uint32_t lod = 0);
+void localToModel(const Skeleton& skeleton, const LocalPose& local, ModelPose& model, cysokl::u32 lod = 0);
 /// model * inverseBind.
 void buildSkinPalette(const Skeleton& skeleton, const ModelPose& model, SkinPalette& palette);
 /// Model -> local (inverse FK), used by IK / physics / BAT promotion.
@@ -149,9 +149,9 @@ void modelToLocal(const Skeleton& skeleton, const ModelPose& model, LocalPose& l
 /// Per-thread evaluation scratch: temporary poses + frame allocator.
 class EvalContext {
 public:
-    Status create(const Skeleton& skeleton, uint32_t tempPoseCount = 8, size_t frameBytes = 64 * 1024);
-    uint32_t tempPoseCount() const { return static_cast<uint32_t>(temps_.size()); }
-    LocalPose& tempPose(uint32_t i) { return temps_[i]; }
+    Status create(const Skeleton& skeleton, cysokl::u32 tempPoseCount = 8, cysokl::usize frameBytes = 64 * 1024);
+    cysokl::u32 tempPoseCount() const { return static_cast<cysokl::u32>(temps_.size()); }
+    LocalPose& tempPose(cysokl::u32 i) { return temps_[i]; }
     ModelPose& tempModel() { return tempModel_; }
     FrameAllocator& frame() { return frame_; }
     float* scratchWeights() { return scratchWeights_.data(); }

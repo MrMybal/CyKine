@@ -3,6 +3,7 @@
 // zero-allocation proof of evaluate() (rig evaluation) and updateTiers().
 //   cykine_measurements [--quick] [--json <file>]
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
+#include <cysokl/types/Primitives.h>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -52,9 +53,9 @@ struct RigJob {
     float dt;
 };
 
-void evaluateRigs(void* ctx, uint32_t begin, uint32_t end) {
+void evaluateRigs(void* ctx, cysokl::u32 begin, cysokl::u32 end) {
     auto* job = static_cast<RigJob*>(ctx);
-    for (uint32_t i = begin; i < end; ++i) {
+    for (cysokl::u32 i = begin; i < end; ++i) {
         Rig& r = (*job->rigs)[i];
         r.time += job->dt;
         r.sampler.sample(*job->walk, r.time, r.a);
@@ -78,8 +79,8 @@ int main(int argc, char** argv) {
         }
     }
     const int iterations = quick ? 5 : 60;
-    const uint32_t rigCount = quick ? 100 : 1000;
-    const uint32_t driverCount = 50000;
+    const cysokl::u32 rigCount = quick ? 100 : 1000;
+    const cysokl::u32 driverCount = 50000;
     Results res;
     std::printf("CyKine measurements (%s, active SIMD = %s)\n", quick ? "quick" : "full", simdLevelName(activeSimdLevel()));
 
@@ -107,8 +108,8 @@ int main(int argc, char** argv) {
         (void)r.sampler.create(skel);
     }
     RigJob job{&rigs, &skel, &walk, &run, 1.0f / 60.0f};
-    uint64_t rigAllocs = 0;
-    for (uint32_t l = 1; l < kSimdLevelCount; ++l) {
+    cysokl::u64 rigAllocs = 0;
+    for (cysokl::u32 l = 1; l < kSimdLevelCount; ++l) {
         const auto level = static_cast<SimdLevel>(l);
         if (!isSimdLevelSupported(level)) {
             continue;
@@ -143,7 +144,7 @@ int main(int argc, char** argv) {
     const float durations[] = {walk.duration(), run.duration()};
     AnimTierManager mgr;
     (void)mgr.create(driverCount, durations);
-    for (uint32_t i = 0; i < driverCount; ++i) {
+    for (cysokl::u32 i = 0; i < driverCount; ++i) {
         AgentDesc d;
         d.clip = i % 2;
         d.position = {static_cast<float>(i % 250), 0, static_cast<float>(i / 250)};
@@ -152,13 +153,13 @@ int main(int argc, char** argv) {
         (void)mgr.addAgent(d);
     }
     mgr.updateTiers(1.0f / 60.0f, {0, 0, 0});
-    uint64_t tierAllocs = 0;
+    cysokl::u64 tierAllocs = 0;
     {
         AllocationProbe probe;
         const auto t0 = Clock::now();
         for (int it = 0; it < iterations * 4; ++it) {
             if (it % 10 == 0) {
-                mgr.play(static_cast<uint32_t>(it) % driverCount, static_cast<uint32_t>(it / 10) % 2, 0.25f);
+                mgr.play(static_cast<cysokl::u32>(it) % driverCount, static_cast<cysokl::u32>(it / 10) % 2, 0.25f);
             }
             mgr.updateTiers(1.0f / 60.0f, {static_cast<float>(it), 0, 0});
         }
@@ -179,9 +180,9 @@ int main(int argc, char** argv) {
     res.add("100 clips x 1 s @30 Hz x 40 bones BAT estimate (MB)", 100.0 * 31.0 * 40.0 * 16.0 / (1024.0 * 1024.0));
     {
         std::vector<DualQuat> palette(skel.boneCount());
-        const uint32_t agents = quick ? 500 : 5000;
+        const cysokl::u32 agents = quick ? 500 : 5000;
         const auto t0 = Clock::now();
-        for (uint32_t a = 0; a < agents; ++a) {
+        for (cysokl::u32 a = 0; a < agents; ++a) {
             bat.evaluatePalette(mgr.driver(a), palette);
         }
         res.add(std::to_string(agents) + " BAT palettes CPU reference decode (ms)", msSince(t0, 1));
@@ -218,7 +219,7 @@ int main(int argc, char** argv) {
     if (jsonPath != nullptr) {
         if (std::FILE* f = std::fopen(jsonPath, "wb")) {
             std::fprintf(f, "{\n");
-            for (size_t i = 0; i < res.rows.size(); ++i) {
+            for (cysokl::usize i = 0; i < res.rows.size(); ++i) {
                 std::fprintf(f, "  \"%s\": %.6f%s\n", res.rows[i].first.c_str(), res.rows[i].second,
                              i + 1 < res.rows.size() ? "," : "");
             }

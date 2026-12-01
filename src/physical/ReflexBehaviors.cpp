@@ -8,8 +8,8 @@
 namespace cykine {
 
 Status ReflexBehaviors::create(const Skeleton& skeleton, const ReflexBones& bones, const ReflexSettings& settings) {
-    const uint32_t n = skeleton.boneCount();
-    for (const uint32_t b : {bones.leftShoulder, bones.rightShoulder, bones.leftHand, bones.rightHand, bones.neck, bones.head}) {
+    const cysokl::u32 n = skeleton.boneCount();
+    for (const cysokl::u32 b : {bones.leftShoulder, bones.rightShoulder, bones.leftHand, bones.rightHand, bones.neck, bones.head}) {
         if (b >= n) {
             return Status::InvalidArgument;
         }
@@ -20,11 +20,11 @@ Status ReflexBehaviors::create(const Skeleton& skeleton, const ReflexBones& bone
     scale_.assign(n, 1.0f);
     visit_.assign(n, 0);
     neighbors_.assign(n, {});
-    for (uint32_t i = 0; i < n; ++i) {
-        const int16_t p = skeleton.parent(i);
+    for (cysokl::u32 i = 0; i < n; ++i) {
+        const cysokl::i16 p = skeleton.parent(i);
         if (p >= 0) {
-            neighbors_[i].push_back(static_cast<uint16_t>(p));
-            neighbors_[static_cast<uint32_t>(p)].push_back(static_cast<uint16_t>(i));
+            neighbors_[i].push_back(static_cast<cysokl::u16>(p));
+            neighbors_[static_cast<cysokl::u32>(p)].push_back(static_cast<cysokl::u16>(i));
         }
     }
     for (Hit& h : hits_) {
@@ -36,7 +36,7 @@ Status ReflexBehaviors::create(const Skeleton& skeleton, const ReflexBones& bone
     return Status::Ok;
 }
 
-void ReflexBehaviors::onHit(uint32_t bone, Vec3 impulse) {
+void ReflexBehaviors::onHit(cysokl::u32 bone, Vec3 impulse) {
     if (skeleton_ == nullptr || bone >= scale_.size()) {
         return;
     }
@@ -46,26 +46,26 @@ void ReflexBehaviors::onHit(uint32_t bone, Vec3 impulse) {
     h.strength = clamp(0.5f + 0.1f * length(impulse), 0.5f, 1.0f);
     h.count = 0;
     // Breadth-first walk in a fixed buffer (no allocation).
-    for (uint8_t& v : visit_) {
+    for (cysokl::u8& v : visit_) {
         v = 0;
     }
-    h.bones[h.count] = static_cast<uint16_t>(bone);
+    h.bones[h.count] = static_cast<cysokl::u16>(bone);
     h.hops[h.count] = 0;
     ++h.count;
     visit_[bone] = 1;
-    for (uint32_t head = 0; head < h.count; ++head) {
-        const uint32_t b = h.bones[head];
-        const uint8_t hop = h.hops[head];
+    for (cysokl::u32 head = 0; head < h.count; ++head) {
+        const cysokl::u32 b = h.bones[head];
+        const cysokl::u8 hop = h.hops[head];
         if (hop >= settings_.hitHops) {
             continue;
         }
-        for (const uint16_t nb : neighbors_[b]) {
+        for (const cysokl::u16 nb : neighbors_[b]) {
             if (visit_[nb] != 0 || h.count >= kMaxHitBones) {
                 continue;
             }
             visit_[nb] = 1;
             h.bones[h.count] = nb;
-            h.hops[h.count] = static_cast<uint8_t>(hop + 1);
+            h.hops[h.count] = static_cast<cysokl::u8>(hop + 1);
             ++h.count;
         }
     }
@@ -88,7 +88,7 @@ const ReflexOutput& ReflexBehaviors::update(float dt, const BalanceStatus& balan
             continue;
         }
         const float decay = (1.0f - r) * (1.0f - r);
-        for (uint32_t i = 0; i < h.count; ++i) {
+        for (cysokl::u32 i = 0; i < h.count; ++i) {
             const float drop = settings_.hitStiffnessDrop * h.strength * decay * std::pow(settings_.hopFalloff, static_cast<float>(h.hops[i]));
             scale_[h.bones[i]] = std::min(scale_[h.bones[i]], 1.0f - drop);
         }
@@ -106,8 +106,8 @@ const ReflexOutput& ReflexBehaviors::update(float dt, const BalanceStatus& balan
         };
         output_.leftHandTarget = target(leftShoulder);
         output_.rightHandTarget = target(rightShoulder);
-        for (const uint32_t b : {bones_.leftShoulder, bones_.rightShoulder}) {
-            for (uint32_t i = b; i < scale_.size(); ++i) {
+        for (const cysokl::u32 b : {bones_.leftShoulder, bones_.rightShoulder}) {
+            for (cysokl::u32 i = b; i < scale_.size(); ++i) {
                 if (skeleton_->isAncestorOrSelf(b, i)) {
                     scale_[i] = std::max(scale_[i], 1.0f) * settings_.catchFallArmStiffness;
                 }

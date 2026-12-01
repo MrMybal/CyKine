@@ -26,7 +26,7 @@ float SupportPolygon::signedDistance(Vec2 p) const {
     }
     bool inside = count >= 3;
     float best = 1.0e30f;
-    for (uint32_t i = 0; i < count; ++i) {
+    for (cysokl::u32 i = 0; i < count; ++i) {
         const Vec2 a = points[i];
         const Vec2 b = points[(i + 1) % count];
         if (cross(b - a, p - a) < 0.0f) {
@@ -49,7 +49,7 @@ Vec2 SupportPolygon::closestPoint(Vec2 p) const {
     }
     float best = 1.0e30f;
     Vec2 r = points[0];
-    for (uint32_t i = 0; i < count; ++i) {
+    for (cysokl::u32 i = 0; i < count; ++i) {
         const Vec2 q = closestOnSegment(p, points[i], points[(i + 1) % count]);
         const float d = length(p - q);
         if (d < best) {
@@ -60,7 +60,7 @@ Vec2 SupportPolygon::closestPoint(Vec2 p) const {
     return r;
 }
 
-void buildSupportPolygon(std::span<const Vec3> feet, std::span<const Quat> rotations, std::span<const uint8_t> planted,
+void buildSupportPolygon(std::span<const Vec3> feet, std::span<const Quat> rotations, std::span<const cysokl::u8> planted,
                          float footLength, float footWidth, float heelOffset, Vec3 up, SupportPolygon& out) {
     out.count = 0;
     up = normalize(up);
@@ -68,7 +68,7 @@ void buildSupportPolygon(std::span<const Vec3> feet, std::span<const Quat> rotat
     out.e2 = normalize(cross(up, out.e1));
     // Plane origin: lowest planted foot along up.
     bool any = false;
-    for (size_t i = 0; i < feet.size(); ++i) {
+    for (cysokl::usize i = 0; i < feet.size(); ++i) {
         if (planted.empty() || planted[i] != 0) {
             if (!any || dot(feet[i], up) < dot(out.origin, up)) {
                 out.origin = feet[i];
@@ -77,8 +77,8 @@ void buildSupportPolygon(std::span<const Vec3> feet, std::span<const Quat> rotat
         }
     }
     Vec2 pts[kMaxSupportPoints];
-    uint32_t n = 0;
-    for (size_t i = 0; i < feet.size() && n + 4 <= kMaxSupportPoints; ++i) {
+    cysokl::u32 n = 0;
+    for (cysokl::usize i = 0; i < feet.size() && n + 4 <= kMaxSupportPoints; ++i) {
         if (!planted.empty() && planted[i] == 0) {
             continue;
         }
@@ -98,23 +98,23 @@ void buildSupportPolygon(std::span<const Vec3> feet, std::span<const Quat> rotat
     // Andrew's monotone chain (CCW).
     std::sort(pts, pts + n, [](Vec2 a, Vec2 b) { return a.x < b.x || (a.x == b.x && a.y < b.y); });
     Vec2 hull[2 * kMaxSupportPoints];
-    uint32_t k = 0;
-    for (uint32_t i = 0; i < n; ++i) {
+    cysokl::u32 k = 0;
+    for (cysokl::u32 i = 0; i < n; ++i) {
         while (k >= 2 && cross(hull[k - 1] - hull[k - 2], pts[i] - hull[k - 2]) <= 0.0f) {
             --k;
         }
         hull[k++] = pts[i];
     }
-    for (int32_t i = static_cast<int32_t>(n) - 2, t = static_cast<int32_t>(k) + 1; i >= 0; --i) {
-        while (static_cast<int32_t>(k) >= t &&
-               cross(hull[k - 1] - hull[k - 2], pts[static_cast<uint32_t>(i)] - hull[k - 2]) <= 0.0f) {
+    for (cysokl::i32 i = static_cast<cysokl::i32>(n) - 2, t = static_cast<cysokl::i32>(k) + 1; i >= 0; --i) {
+        while (static_cast<cysokl::i32>(k) >= t &&
+               cross(hull[k - 1] - hull[k - 2], pts[static_cast<cysokl::u32>(i)] - hull[k - 2]) <= 0.0f) {
             --k;
         }
-        hull[k++] = pts[static_cast<uint32_t>(i)];
+        hull[k++] = pts[static_cast<cysokl::u32>(i)];
     }
     k = k > 1 ? k - 1 : k;
     out.count = std::min(k, kMaxSupportPoints);
-    for (uint32_t i = 0; i < out.count; ++i) {
+    for (cysokl::u32 i = 0; i < out.count; ++i) {
         out.points[i] = hull[i];
     }
 }
@@ -187,11 +187,11 @@ const BalanceStatus& BalanceController::update(float dt, Vec3 com, Vec3 comVeloc
     }
     s.com = com;
     s.comVelocity = comVelocity;
-    const uint8_t plantedMask[2] = {static_cast<uint8_t>(s.steppingFoot == 0 ? 0 : 1),
-                                    static_cast<uint8_t>(s.steppingFoot == 1 ? 0 : 1)};
+    const cysokl::u8 plantedMask[2] = {static_cast<cysokl::u8>(s.steppingFoot == 0 ? 0 : 1),
+                                    static_cast<cysokl::u8>(s.steppingFoot == 1 ? 0 : 1)};
     // Measured feet build the polygon (the physical result, not the plan).
     const Vec3 support[2] = {feet[0], feet.size() > 1 ? feet[1] : feet[0]};
-    for (uint32_t i = 0; i < 2; ++i) {
+    for (cysokl::u32 i = 0; i < 2; ++i) {
         if (plantedMask[i] != 0 && i < feet.size()) {
             planted_[i] = feet[i];
         }
@@ -229,15 +229,15 @@ const BalanceStatus& BalanceController::update(float dt, Vec3 com, Vec3 comVeloc
             s.steppingFoot = d0 <= d1 ? 0 : 1;
             s.state = BalanceState::Stumbling;
             s.stepProgress = 0.0f;
-            stepStart_ = planted_[static_cast<uint32_t>(s.steppingFoot)];
+            stepStart_ = planted_[static_cast<cysokl::u32>(s.steppingFoot)];
             landingWait_ = 0.0f;
         } else {
             return s;
         }
     }
     // Stumbling: advance the swing foot along an arc toward the predicted landing.
-    const uint32_t swing = static_cast<uint32_t>(s.steppingFoot);
-    const uint32_t stance = 1u - swing;
+    const cysokl::u32 swing = static_cast<cysokl::u32>(s.steppingFoot);
+    const cysokl::u32 stance = 1u - swing;
     const float remaining = settings_.stepDuration * (1.0f - s.stepProgress);
     if (s.stepProgress < 0.7f) {
         s.stepLanding = predictLanding(s.capturePoint, cop2, omega0, remaining, up, planted_[stance],
@@ -245,7 +245,7 @@ const BalanceStatus& BalanceController::update(float dt, Vec3 com, Vec3 comVeloc
         // Capturability: will the capture point lie inside stance + landing at touch-down?
         const Vec2 future = cop2 + (cp2 - cop2) * std::exp(omega0 * remaining);
         const Vec3 both[2] = {swing == 0 ? s.stepLanding : planted_[0], swing == 1 ? s.stepLanding : planted_[1]};
-        const uint8_t all[2] = {1, 1};
+        const cysokl::u8 all[2] = {1, 1};
         SupportPolygon landingPoly;
         buildSupportPolygon(both, footRotations.first(2), all, settings_.footLength, settings_.footWidth,
                             settings_.heelOffset, up, landingPoly);
@@ -271,7 +271,7 @@ const BalanceStatus& BalanceController::update(float dt, Vec3 com, Vec3 comVeloc
         ++s.stepsTaken;
         s.steppingFoot = -1;
         const Vec3 both[2] = {feet[0], feet[1]};
-        const uint8_t all[2] = {1, 1};
+        const cysokl::u8 all[2] = {1, 1};
         buildSupportPolygon(both, footRotations.first(2), all, settings_.footLength, settings_.footWidth,
                             settings_.heelOffset, up, s.polygon);
         s.margin = s.polygon.signedDistance(s.polygon.project(s.capturePoint));

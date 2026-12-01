@@ -8,7 +8,7 @@
 // with delta = (skinned position - rest position) / positionScale.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 #include <span>
 #include <vector>
 
@@ -20,34 +20,34 @@ namespace cykine {
 
 class VatAtlas {
 public:
-    Status assign(uint32_t vertexCount, float positionScale, std::vector<gpu::GpuAtlasClip> clips,
-                  std::vector<uint32_t> records);
+    Status assign(cysokl::u32 vertexCount, float positionScale, std::vector<gpu::GpuAtlasClip> clips,
+                  std::vector<cysokl::u32> records);
 
     const gpu::GpuVatAtlasDesc& desc() const { return desc_; }
-    uint32_t vertexCount() const { return desc_.vertexCount; }
-    uint32_t clipCount() const { return desc_.clipCount; }
-    const gpu::GpuAtlasClip& clip(uint32_t i) const { return clips_[i]; }
-    std::span<const uint8_t> gpuBuffer() const {
-        return {reinterpret_cast<const uint8_t*>(buffer_.data()), buffer_.size() * sizeof(uint32_t)};
+    cysokl::u32 vertexCount() const { return desc_.vertexCount; }
+    cysokl::u32 clipCount() const { return desc_.clipCount; }
+    const gpu::GpuAtlasClip& clip(cysokl::u32 i) const { return clips_[i]; }
+    std::span<const cysokl::u8> gpuBuffer() const {
+        return {reinterpret_cast<const cysokl::u8*>(buffer_.data()), buffer_.size() * sizeof(cysokl::u32)};
     }
-    size_t recordBytes() const { return static_cast<size_t>(desc_.totalFrames) * desc_.vertexCount * 8u; }
+    cysokl::usize recordBytes() const { return static_cast<cysokl::usize>(desc_.totalFrames) * desc_.vertexCount * 8u; }
 
     /// Vertex position delta + normal of a driver (CyKineVatEval.slang math).
-    void evaluateVertex(const gpu::GpuAnimDriver& driver, uint32_t vertex, Vec3& delta, Vec3& normal) const;
+    void evaluateVertex(const gpu::GpuAnimDriver& driver, cysokl::u32 vertex, Vec3& delta, Vec3& normal) const;
     /// out = rest + delta for every vertex. Zero allocation.
     void evaluateVertices(const gpu::GpuAnimDriver& driver, std::span<const Vec3> rest, std::span<Vec3> outPositions,
                           std::span<Vec3> outNormals) const;
 
-    Status encode(std::vector<uint8_t>& out) const;
-    Status decode(std::span<const uint8_t> bytes);
+    Status encode(std::vector<cysokl::u8>& out) const;
+    Status decode(std::span<const cysokl::u8> bytes);
 
 private:
-    void sampleClip(uint32_t clipIndex, float t, uint32_t vertex, Vec3& delta, Vec3& normal) const;
-    void record(uint32_t globalFrame, uint32_t vertex, Vec3& delta, Vec3& normal) const;
+    void sampleClip(cysokl::u32 clipIndex, float t, cysokl::u32 vertex, Vec3& delta, Vec3& normal) const;
+    void record(cysokl::u32 globalFrame, cysokl::u32 vertex, Vec3& delta, Vec3& normal) const;
 
     gpu::GpuVatAtlasDesc desc_{};
     std::vector<gpu::GpuAtlasClip> clips_;
-    std::vector<uint32_t> buffer_;
+    std::vector<cysokl::u32> buffer_;
 };
 
 }  // namespace cykine

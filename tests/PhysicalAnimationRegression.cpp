@@ -7,6 +7,7 @@
 //    FaceDown / FaceUp detection -> seamless get-up by inertialization (no pop),
 //  * zero allocation in the controller update.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
+#include <cysokl/types/Primitives.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -34,7 +35,7 @@ constexpr float kGravity = 9.81f;
 
 void stancePose(const Skeleton& skel, LocalPose& pose) {
     pose.setBind(skel);
-    for (uint32_t side = 0; side < 2; ++side) {
+    for (cysokl::u32 side = 0; side < 2; ++side) {
         pose.setRotation(side == 0 ? kLThigh : kRThigh, quatFromAxisAngle({1, 0, 0}, -0.15f));
         pose.setRotation(side == 0 ? kLCalf : kRCalf, quatFromAxisAngle({1, 0, 0}, 0.30f));
         pose.setRotation(side == 0 ? kLFoot : kRFoot, quatFromAxisAngle({1, 0, 0}, -0.15f));
@@ -43,7 +44,7 @@ void stancePose(const Skeleton& skel, LocalPose& pose) {
     pose.setRotation(kRUpperArm, quatFromAxisAngle({0, 0, 1}, 1.1f));
 }
 
-float boneMass(uint32_t bone) {
+float boneMass(cysokl::u32 bone) {
     switch (bone) {
         case kPelvis: return 11.0f;
         case kSpine:
@@ -81,7 +82,7 @@ public:
         (void)scratchPose_.create(skel);
         (void)scratchModel_.create(skel);
         pose_.copyFrom(pose);
-        const uint32_t n = skel.boneCount() - 1;
+        const cysokl::u32 n = skel.boneCount() - 1;
         drives_.assign(n, JointDriveTarget{});
         omega_.assign(n, Vec3{});
         prevPos_.assign(n, Vec3{});
@@ -90,11 +91,11 @@ public:
         kinematic_.assign(n, Transform{});
         inertia_.assign(n, 0.0f);
         localToModel(skel, pose_, model_);
-        for (uint32_t b = 0; b < n; ++b) {
-            const uint32_t bone = b + 1;
+        for (cysokl::u32 b = 0; b < n; ++b) {
+            const cysokl::u32 bone = b + 1;
             const Vec3 p = model_.position(bone);
             float I = 0.0f;
-            for (uint32_t k = bone; k < skel.boneCount(); ++k) {
+            for (cysokl::u32 k = bone; k < skel.boneCount(); ++k) {
                 if (skel.isAncestorOrSelf(bone, k)) {
                     I += boneMass(k) * (lengthSq(model_.position(k) - p) + 0.01f);
                 }
@@ -107,14 +108,14 @@ public:
     }
 
     // --- IPhysicsRigBridge --------------------------------------------------
-    uint32_t bodyCount() const override { return skel_->boneCount() - 1; }
-    uint32_t bodyBone(uint32_t body) const override { return body + 1; }
-    int32_t bodyParent(uint32_t body) const override {
-        const int16_t p = skel_->parent(body + 1);
+    cysokl::u32 bodyCount() const override { return skel_->boneCount() - 1; }
+    cysokl::u32 bodyBone(cysokl::u32 body) const override { return body + 1; }
+    cysokl::i32 bodyParent(cysokl::u32 body) const override {
+        const cysokl::i16 p = skel_->parent(body + 1);
         return p <= 0 ? -1 : p - 1;
     }
     void readBodies(std::span<PhysicsBodyState> out) const override {
-        for (uint32_t b = 0; b < bodyCount() && b < out.size(); ++b) {
+        for (cysokl::u32 b = 0; b < bodyCount() && b < out.size(); ++b) {
             out[b].position = model_.position(b + 1);
             out[b].rotation = quatFromMat3x4(model_[b + 1]);
             out[b].linearVelocity = vel_[b];
@@ -123,18 +124,18 @@ public:
         }
     }
     void setKinematicTargets(std::span<const Transform> world, float) override {
-        for (uint32_t b = 0; b < bodyCount() && b < world.size(); ++b) {
+        for (cysokl::u32 b = 0; b < bodyCount() && b < world.size(); ++b) {
             kinematic_[b] = world[b];
         }
         hasKinematic_ = true;
     }
     void writeDrives(std::span<const JointDriveTarget> d) override {
-        for (uint32_t b = 0; b < bodyCount() && b < d.size(); ++b) {
+        for (cysokl::u32 b = 0; b < bodyCount() && b < d.size(); ++b) {
             drives_[b] = d[b];
         }
     }
-    void setBodyMode(uint32_t body, PhysicsBodyMode mode) override {
-        const uint8_t dyn = mode == PhysicsBodyMode::Dynamic ? 1 : 0;
+    void setBodyMode(cysokl::u32 body, PhysicsBodyMode mode) override {
+        const cysokl::u8 dyn = mode == PhysicsBodyMode::Dynamic ? 1 : 0;
         if (dyn != 0 && dynamic_[body] == 0 && body == 0) {
             regime_ = Regime::Standing;
             comVel_ = {};
@@ -142,20 +143,20 @@ public:
         dynamic_[body] = dyn;
     }
     void setMotorsEnabled(bool enabled) override { motors_ = enabled; }
-    void applyImpulse(uint32_t body, Vec3 impulse, Vec3 point) override {
-        const uint32_t bone = body + 1;
+    void applyImpulse(cysokl::u32 body, Vec3 impulse, Vec3 point) override {
+        const cysokl::u32 bone = body + 1;
         comVel_ += impulse / totalMass_;
-        const int16_t p = skel_->parent(bone);
+        const cysokl::i16 p = skel_->parent(bone);
         if (p > 0) {
             const Vec3 jointPos = model_.position(bone);
             const Vec3 L = cross(point - jointPos, impulse);
-            const Quat parentRot = quatFromMat3x4(model_[static_cast<uint32_t>(p)]);
+            const Quat parentRot = quatFromMat3x4(model_[static_cast<cysokl::u32>(p)]);
             omega_[body] += rotate(conjugate(parentRot), L) / inertia_[body];
         }
     }
     void teleport(std::span<const PhysicsBodyState> states) override {
         std::vector<Transform> t(states.size());
-        for (size_t i = 0; i < states.size(); ++i) {
+        for (cysokl::usize i = 0; i < states.size(); ++i) {
             t[i] = Transform{states[i].rotation, states[i].position, {1, 1, 1}};
         }
         setKinematicTargets(t, 0.0f);
@@ -174,12 +175,12 @@ public:
 
     Regime regime() const { return regime_; }
     const ModelPose& world() const { return model_; }
-    float jointError(uint32_t body) const {
+    float jointError(cysokl::u32 body) const {
         return quatAngleBetween(pose_.rotation(body + 1), drives_[body].targetLocalRotation);
     }
     Vec3 com() const {
         Vec3 c{};
-        for (uint32_t b = 0; b < bodyCount(); ++b) {
+        for (cysokl::u32 b = 0; b < bodyCount(); ++b) {
             c += model_.position(b + 1) * boneMass(b + 1);
         }
         return c / totalMass_;
@@ -187,10 +188,10 @@ public:
 
 private:
     void applyKinematic() {
-        for (uint32_t b = 0; b < bodyCount(); ++b) {
-            const uint32_t bone = b + 1;
-            const int16_t p = skel_->parent(bone);
-            const Transform parentWorld = p <= 0 ? Transform{} : toTransform(model_[static_cast<uint32_t>(p)]);
+        for (cysokl::u32 b = 0; b < bodyCount(); ++b) {
+            const cysokl::u32 bone = b + 1;
+            const cysokl::i16 p = skel_->parent(bone);
+            const Transform parentWorld = p <= 0 ? Transform{} : toTransform(model_[static_cast<cysokl::u32>(p)]);
             Transform local = compose(inverse(parentWorld), kinematic_[b]);
             if (bone != kPelvis) {
                 local.translation = skel_->bindLocal(bone).translation;
@@ -205,8 +206,8 @@ private:
     }
 
     void integrateJoints(float h) {
-        for (uint32_t b = 0; b < bodyCount(); ++b) {
-            const uint32_t bone = b + 1;
+        for (cysokl::u32 b = 0; b < bodyCount(); ++b) {
+            const cysokl::u32 bone = b + 1;
             if (bone == kPelvis || dynamic_[b] == 0) {
                 continue;
             }
@@ -233,11 +234,11 @@ private:
     }
 
     void pinFeet() {
-        const uint32_t legs[2][3] = {{kLThigh, kLCalf, kLFoot}, {kRThigh, kRCalf, kRFoot}};
+        const cysokl::u32 legs[2][3] = {{kLThigh, kLCalf, kLFoot}, {kRThigh, kRCalf, kRFoot}};
         // Contacts release when the motors drive the foot up (lift-off).
         scratchPose_.copyFrom(pose_);
         for (int f = 0; f < 2; ++f) {
-            for (const uint32_t bone : legs[f]) {
+            for (const cysokl::u32 bone : legs[f]) {
                 scratchPose_.setRotation(bone, drives_[bone - 1].targetLocalRotation);
             }
         }
@@ -256,7 +257,7 @@ private:
             ik.usePole = true;
             ik.pole = model_.position(legs[f][1]) + Vec3{0, 0, 0.5f};
             const IkResult r = solveTwoBoneIk(*skel_, pose_, model_, legs[f][0], legs[f][1], legs[f][2], ik);
-            for (const uint32_t bone : legs[f]) {
+            for (const cysokl::u32 bone : legs[f]) {
                 omega_[bone - 1] = {};  // the contact constraint absorbs the leg joint velocities
             }
             if (r.error > 0.03f) {
@@ -268,7 +269,7 @@ private:
     void substep(float h) {
         if (hasKinematic_ && dynamic_[0] == 0) {
             applyKinematic();
-            for (uint32_t b = 0; b < bodyCount(); ++b) {
+            for (cysokl::u32 b = 0; b < bodyCount(); ++b) {
                 vel_[b] = {};
                 prevPos_[b] = model_.position(b + 1);
             }
@@ -279,10 +280,10 @@ private:
         Transform pelvis = pose_.get(kPelvis);
         if (regime_ == Regime::Standing) {
             // Feet contacts.
-            const uint32_t feet[2] = {kLFoot, kRFoot};
+            const cysokl::u32 feet[2] = {kLFoot, kRFoot};
             Vec3 fp[2];
             Quat fr[2];
-            uint8_t planted[2];
+            cysokl::u8 planted[2];
             for (int f = 0; f < 2; ++f) {
                 fp[f] = model_.position(feet[f]);
                 fr[f] = quatFromMat3x4(model_[feet[f]]);
@@ -314,7 +315,7 @@ private:
             localToModel(*skel_, pose_, model_);
             // The pelvis height is carried by the planted legs in their commanded configuration.
             scratchPose_.copyFrom(pose_);
-            for (const uint32_t bone : {kLThigh, kLCalf, kLFoot, kRThigh, kRCalf, kRFoot}) {
+            for (const cysokl::u32 bone : {kLThigh, kLCalf, kLFoot, kRThigh, kRCalf, kRFoot}) {
                 scratchPose_.setRotation(bone, drives_[bone - 1].targetLocalRotation);
             }
             localToModel(*skel_, scratchPose_, scratchModel_);
@@ -362,7 +363,7 @@ private:
         } else {
             restTimer_ += h;
         }
-        for (uint32_t b = 0; b < bodyCount(); ++b) {
+        for (cysokl::u32 b = 0; b < bodyCount(); ++b) {
             const Vec3 p = model_.position(b + 1);
             vel_[b] = (p - prevPos_[b]) / h;
             prevPos_[b] = p;
@@ -378,7 +379,7 @@ private:
     std::vector<Vec3> omega_;
     std::vector<Vec3> prevPos_;
     std::vector<Vec3> vel_;
-    std::vector<uint8_t> dynamic_;
+    std::vector<cysokl::u8> dynamic_;
     std::vector<Transform> kinematic_;
     std::vector<float> inertia_;
     float totalMass_ = 0.0f;
@@ -404,7 +405,7 @@ RawAnimClip makeGetUpClip(const Skeleton& skel, bool faceDown) {
     c.loop = false;
     c.tracks.resize(skel.boneCount());
     const Quat lying = quatFromAxisAngle({1, 0, 0}, faceDown ? kHalfPi : -kHalfPi);
-    for (uint32_t f = 0; f < c.frameCount; ++f) {
+    for (cysokl::u32 f = 0; f < c.frameCount; ++f) {
         const float t = static_cast<float>(f) / static_cast<float>(c.frameCount - 1);
         const float u = t * t * (3.0f - 2.0f * t);
         c.tracks[kPelvis].rotations.push_back(slerp(lying, quatIdentity(), u));
@@ -465,7 +466,7 @@ struct Scene {
         (void)m.create(skel);
         localToModel(skel, displayed, m);
         std::vector<Vec3> r(skel.boneCount());
-        for (uint32_t i = 0; i < skel.boneCount(); ++i) {
+        for (cysokl::u32 i = 0; i < skel.boneCount(); ++i) {
             r[i] = transformPoint(world, m.position(i));
         }
         return r;
@@ -483,7 +484,7 @@ void testPdTracking() {
     CYK_CHECK(s.ctl.transition().state() == RagdollState::ActiveRagdoll);
     CYK_CHECK_NEAR(s.ctl.transition().physicsWeight(), 1.0f, 1e-6f);
     float worst = 0.0f;
-    for (uint32_t b = 0; b < s.rig.bodyCount(); ++b) {
+    for (cysokl::u32 b = 0; b < s.rig.bodyCount(); ++b) {
         if (b + 1 != kPelvis) {
             worst = std::max(worst, s.rig.jointError(b));
         }
@@ -607,9 +608,9 @@ void testFallAndGetUp(bool forward) {
     GetUpSide side = GetUpSide::FaceUp;
     int framesAfterGetUp = -1;
     cyktest::AllocationProbe probe;
-    uint64_t allocsInUpdate = 0;
+    cysokl::u64 allocsInUpdate = 0;
     for (int i = 0; i < 600; ++i) {
-        const uint64_t before = cyktest::allocationCount();
+        const cysokl::u64 before = cyktest::allocationCount();
         s.ctl.update(kDt, s.animated, s.world, s.displayed);
         allocsInUpdate += cyktest::allocationCount() - before;
         s.rig.step(kDt);
@@ -625,13 +626,13 @@ void testFallAndGetUp(bool forward) {
         if (s.ctl.transition().getUpStartedThisFrame()) {
             started = true;
             side = s.ctl.transition().getUpSide();
-            for (size_t b = 1; b < cur.size(); ++b) {  // simulated bones (root = character reference)
+            for (cysokl::usize b = 1; b < cur.size(); ++b) {  // simulated bones (root = character reference)
                 popMax = std::max(popMax, distance(cur[b], prev[b]));
             }
             framesAfterGetUp = 0;
         } else if (framesAfterGetUp >= 0) {
             ++framesAfterGetUp;
-            for (size_t b = 1; b < cur.size(); ++b) {
+            for (cysokl::usize b = 1; b < cur.size(); ++b) {
                 // Second difference: a pop shows up as an acceleration spike.
                 if (framesAfterGetUp >= 1) {
                     stepMax = std::max(stepMax, length(cur[b] - prev[b] * 2.0f + prev2[b]));
@@ -668,7 +669,7 @@ void testSupportPolygon() {
     CYK_SECTION("support polygon / capture point primitives");
     const Vec3 feet[2] = {{0.1f, 0.05f, 0.0f}, {-0.1f, 0.05f, 0.0f}};
     const Quat rots[2] = {quatIdentity(), quatIdentity()};
-    const uint8_t planted[2] = {1, 1};
+    const cysokl::u8 planted[2] = {1, 1};
     SupportPolygon poly;
     buildSupportPolygon(feet, rots, planted, 0.24f, 0.10f, 0.06f, {0, 1, 0}, poly);
     CYK_CHECK(poly.count == 4);

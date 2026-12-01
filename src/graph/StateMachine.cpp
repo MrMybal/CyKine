@@ -9,7 +9,7 @@ Status ParamTable::create(std::span<const ParamDesc> params) {
     defaults_.resize(params.size());
     types_.resize(params.size());
     ids_.resize(params.size());
-    for (size_t i = 0; i < params.size(); ++i) {
+    for (cysokl::usize i = 0; i < params.size(); ++i) {
         ids_[i] = params[i].id.valid() ? params[i].id : ParamId(std::string_view(params[i].name));
         types_[i] = params[i].type;
         defaults_[i] = params[i].type == ParamType::Trigger ? 0.0f : params[i].defaultValue;
@@ -19,25 +19,25 @@ Status ParamTable::create(std::span<const ParamDesc> params) {
 }
 
 void ParamTable::reset() {
-    for (size_t i = 0; i < values_.size(); ++i) {
+    for (cysokl::usize i = 0; i < values_.size(); ++i) {
         values_[i] = defaults_[i];
     }
 }
 
-int32_t ParamTable::find(ParamId id) const {
-    for (size_t i = 0; i < ids_.size(); ++i) {
+cysokl::i32 ParamTable::find(ParamId id) const {
+    for (cysokl::usize i = 0; i < ids_.size(); ++i) {
         if (ids_[i] == id) {
-            return static_cast<int32_t>(i);
+            return static_cast<cysokl::i32>(i);
         }
     }
     return -1;
 }
 
-int32_t StateMachineDesc::findState(StateId id) const {
-    for (size_t i = 0; i < states.size(); ++i) {
+cysokl::i32 StateMachineDesc::findState(StateId id) const {
+    for (cysokl::usize i = 0; i < states.size(); ++i) {
         const StateId sid = states[i].id.valid() ? states[i].id : StateId(std::string_view(states[i].name));
         if (sid == id) {
-            return static_cast<int32_t>(i);
+            return static_cast<cysokl::i32>(i);
         }
     }
     return -1;
@@ -48,7 +48,7 @@ Status StateMachineInstance::create(const StateMachineDesc& desc) {
         return Status::InvalidArgument;
     }
     for (const TransitionDesc& t : desc.transitions) {
-        if (t.to >= desc.states.size() || t.from >= static_cast<int32_t>(desc.states.size())) {
+        if (t.to >= desc.states.size() || t.from >= static_cast<cysokl::i32>(desc.states.size())) {
             return Status::InvalidArgument;
         }
     }
@@ -101,7 +101,7 @@ StateTransitionEvent StateMachineInstance::update(float dt, ParamTable& params, 
     }
     const TransitionDesc* best = nullptr;
     for (const TransitionDesc& t : desc_->transitions) {
-        if (t.from >= 0 && static_cast<uint32_t>(t.from) != current_) {
+        if (t.from >= 0 && static_cast<cysokl::u32>(t.from) != current_) {
             continue;
         }
         if (t.from < 0 && t.to == current_) {

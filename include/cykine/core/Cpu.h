@@ -9,13 +9,13 @@
 // the setting is shared by every Cyngine library of the process.
 #pragma once
 
-#include <cstdint>
+#include <cysokl/types/Primitives.h>
 
 #include "cykine/core/Status.h"
 
 namespace cykine {
 
-enum class SimdLevel : uint8_t {
+enum class SimdLevel : cysokl::u8 {
     Automatic = 0,
     Scalar,
     Sse2,
@@ -25,7 +25,7 @@ enum class SimdLevel : uint8_t {
     Sve,
 };
 
-inline constexpr uint32_t kSimdLevelCount = 7;
+inline constexpr cysokl::u32 kSimdLevelCount = 7;
 
 struct CpuFeatures {
     bool sse2 = false;

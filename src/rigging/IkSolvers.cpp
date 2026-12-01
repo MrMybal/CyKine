@@ -8,11 +8,11 @@
 namespace cykine {
 namespace {
 
-constexpr uint32_t kMaxChain = 64;
+constexpr cysokl::u32 kMaxChain = 64;
 
 inline float safeAcos(float v) { return std::acos(clamp(v, -1.0f, 1.0f)); }
 
-inline Vec3 pos(const ModelPose& m, uint32_t b) { return m.position(b); }
+inline Vec3 pos(const ModelPose& m, cysokl::u32 b) { return m.position(b); }
 
 /// Rotates `v` from `from` toward `to` by at most `maxAngle`.
 inline Vec3 limitDirection(Vec3 from, Vec3 to, float maxAngle) {
@@ -29,15 +29,15 @@ inline Vec3 limitDirection(Vec3 from, Vec3 to, float maxAngle) {
 
 struct SavedRotations {
     Quat q[kMaxChain];
-    uint32_t n = 0;
+    cysokl::u32 n = 0;
 };
 
-void blendBack(const Skeleton& s, LocalPose& local, ModelPose& model, std::span<const uint32_t> bones,
+void blendBack(const Skeleton& s, LocalPose& local, ModelPose& model, std::span<const cysokl::u32> bones,
                const SavedRotations& saved, float weight) {
     if (weight >= 1.0f) {
         return;
     }
-    for (uint32_t i = 0; i < saved.n; ++i) {
+    for (cysokl::u32 i = 0; i < saved.n; ++i) {
         local.setRotation(bones[i], nlerp(saved.q[i], local.rotation(bones[i]), weight));
     }
     updateModelSubtree(s, local, model, bones[0]);
@@ -45,37 +45,37 @@ void blendBack(const Skeleton& s, LocalPose& local, ModelPose& model, std::span<
 
 }  // namespace
 
-void updateModelSubtree(const Skeleton& skeleton, const LocalPose& local, ModelPose& model, uint32_t bone) {
-    const uint32_t n = skeleton.boneCount();
-    uint8_t dirty[kMaxBones];
-    for (uint32_t i = bone; i < n; ++i) {
-        const int16_t p = skeleton.parent(i);
-        const bool d = (i == bone) || (p >= static_cast<int16_t>(bone) && dirty[static_cast<uint32_t>(p)] != 0);
+void updateModelSubtree(const Skeleton& skeleton, const LocalPose& local, ModelPose& model, cysokl::u32 bone) {
+    const cysokl::u32 n = skeleton.boneCount();
+    cysokl::u8 dirty[kMaxBones];
+    for (cysokl::u32 i = bone; i < n; ++i) {
+        const cysokl::i16 p = skeleton.parent(i);
+        const bool d = (i == bone) || (p >= static_cast<cysokl::i16>(bone) && dirty[static_cast<cysokl::u32>(p)] != 0);
         dirty[i] = d ? 1 : 0;
         if (d) {
             const Mat3x4 l = toMat3x4(local.get(i));
-            model[i] = p < 0 ? l : mul(model[static_cast<uint32_t>(p)], l);
+            model[i] = p < 0 ? l : mul(model[static_cast<cysokl::u32>(p)], l);
         }
     }
 }
 
-void setModelRotation(const Skeleton& skeleton, LocalPose& local, ModelPose& model, uint32_t bone, Quat modelRot) {
-    const int16_t p = skeleton.parent(bone);
-    const Quat parentRot = p < 0 ? quatIdentity() : modelRotation(model, static_cast<uint32_t>(p));
+void setModelRotation(const Skeleton& skeleton, LocalPose& local, ModelPose& model, cysokl::u32 bone, Quat modelRot) {
+    const cysokl::i16 p = skeleton.parent(bone);
+    const Quat parentRot = p < 0 ? quatIdentity() : modelRotation(model, static_cast<cysokl::u32>(p));
     local.setRotation(bone, normalize(conjugate(parentRot) * modelRot));
     updateModelSubtree(skeleton, local, model, bone);
 }
 
-void setModelPosition(const Skeleton& skeleton, LocalPose& local, ModelPose& model, uint32_t bone, Vec3 modelPos) {
-    const int16_t p = skeleton.parent(bone);
-    const Vec3 t = p < 0 ? modelPos : transformPoint(inverseAffine(model[static_cast<uint32_t>(p)]), modelPos);
+void setModelPosition(const Skeleton& skeleton, LocalPose& local, ModelPose& model, cysokl::u32 bone, Vec3 modelPos) {
+    const cysokl::i16 p = skeleton.parent(bone);
+    const Vec3 t = p < 0 ? modelPos : transformPoint(inverseAffine(model[static_cast<cysokl::u32>(p)]), modelPos);
     local.setTranslation(bone, t);
     updateModelSubtree(skeleton, local, model, bone);
 }
 
 // --- Two-Bone ------------------------------------------------------------------------
-IkResult solveTwoBoneIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model, uint32_t rootBone,
-                        uint32_t midBone, uint32_t endBone, const TwoBoneIkSettings& s) {
+IkResult solveTwoBoneIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model, cysokl::u32 rootBone,
+                        cysokl::u32 midBone, cysokl::u32 endBone, const TwoBoneIkSettings& s) {
     IkResult r;
     const Vec3 a = pos(model, rootBone);
     const Vec3 b = pos(model, midBone);
@@ -135,29 +135,29 @@ IkResult solveTwoBoneIk(const Skeleton& skeleton, LocalPose& local, ModelPose& m
 }
 
 // --- Aim ---------------------------------------------------------------------------
-IkResult solveAimIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model, std::span<const uint32_t> chain,
+IkResult solveAimIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model, std::span<const cysokl::u32> chain,
                     std::span<const float> distribution, const AimIkSettings& s) {
     IkResult r;
-    const uint32_t n = static_cast<uint32_t>(std::min<size_t>(chain.size(), kMaxChain));
+    const cysokl::u32 n = static_cast<cysokl::u32>(std::min<cysokl::usize>(chain.size(), kMaxChain));
     if (n == 0) {
         return r;
     }
     SavedRotations saved;
     saved.n = n;
-    for (uint32_t i = 0; i < n; ++i) {
+    for (cysokl::u32 i = 0; i < n; ++i) {
         saved.q[i] = local.rotation(chain[i]);
     }
-    const uint32_t tip = chain[n - 1];
+    const cysokl::u32 tip = chain[n - 1];
     const Vec3 fwd0 = normalize(rotate(modelRotation(model, tip), s.forwardAxis));
     float total = 0.0f;
     float share[kMaxChain];
-    for (uint32_t i = 0; i < n; ++i) {
+    for (cysokl::u32 i = 0; i < n; ++i) {
         share[i] = distribution.size() == chain.size() ? std::max(distribution[i], 0.0f) : 1.0f;
         total += share[i];
     }
-    for (uint32_t it = 0; it < std::max(s.iterations, 1u); ++it) {
+    for (cysokl::u32 it = 0; it < std::max(s.iterations, 1u); ++it) {
         float remaining = total;
-        for (uint32_t k = 0; k < n; ++k) {
+        for (cysokl::u32 k = 0; k < n; ++k) {
             const Quat tipRot = modelRotation(model, tip);
             const Vec3 eye = pos(model, tip) + rotate(tipRot, s.eyeOffset);
             const Vec3 fwd = normalize(rotate(tipRot, s.forwardAxis));
@@ -178,10 +178,10 @@ IkResult solveAimIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model
 }
 
 // --- FABRIK ------------------------------------------------------------------------
-IkResult solveFabrik(const Skeleton& skeleton, LocalPose& local, ModelPose& model, std::span<const uint32_t> chain,
+IkResult solveFabrik(const Skeleton& skeleton, LocalPose& local, ModelPose& model, std::span<const cysokl::u32> chain,
                      const FabrikSettings& s) {
     IkResult r;
-    const uint32_t n = static_cast<uint32_t>(std::min<size_t>(chain.size(), kMaxChain));
+    const cysokl::u32 n = static_cast<cysokl::u32>(std::min<cysokl::usize>(chain.size(), kMaxChain));
     if (n < 2) {
         return r;
     }
@@ -190,11 +190,11 @@ IkResult solveFabrik(const Skeleton& skeleton, LocalPose& local, ModelPose& mode
     Vec3 p[kMaxChain];
     float len[kMaxChain];
     float total = 0.0f;
-    for (uint32_t i = 0; i < n; ++i) {
+    for (cysokl::u32 i = 0; i < n; ++i) {
         saved.q[i] = local.rotation(chain[i]);
         p[i] = pos(model, chain[i]);
     }
-    for (uint32_t i = 0; i + 1 < n; ++i) {
+    for (cysokl::u32 i = 0; i + 1 < n; ++i) {
         len[i] = length(p[i + 1] - p[i]);
         total += len[i];
     }
@@ -205,7 +205,7 @@ IkResult solveFabrik(const Skeleton& skeleton, LocalPose& local, ModelPose& mode
     const bool hasLimits = s.coneLimits.size() >= n;
     auto constrainForward = [&]() {
         p[0] = root;
-        for (uint32_t i = 0; i + 1 < n; ++i) {
+        for (cysokl::u32 i = 0; i + 1 < n; ++i) {
             Vec3 dir = normalize(p[i + 1] - p[i], baseDir);
             if (hasLimits) {
                 const Vec3 prev = i == 0 ? baseDir : normalize(p[i] - p[i - 1], baseDir);
@@ -216,17 +216,17 @@ IkResult solveFabrik(const Skeleton& skeleton, LocalPose& local, ModelPose& mode
     };
     if (length(t - root) >= total) {
         r.reachable = false;
-        for (uint32_t i = 0; i + 1 < n; ++i) {
+        for (cysokl::u32 i = 0; i + 1 < n; ++i) {
             p[i + 1] = p[i] + normalize(t - p[i], baseDir) * len[i];
         }
         if (hasLimits) {
             constrainForward();
         }
     } else {
-        for (uint32_t it = 0; it < s.maxIterations; ++it) {
+        for (cysokl::u32 it = 0; it < s.maxIterations; ++it) {
             p[n - 1] = t;
-            for (int32_t i = static_cast<int32_t>(n) - 2; i >= 0; --i) {
-                const uint32_t k = static_cast<uint32_t>(i);
+            for (cysokl::i32 i = static_cast<cysokl::i32>(n) - 2; i >= 0; --i) {
+                const cysokl::u32 k = static_cast<cysokl::u32>(i);
                 p[k] = p[k + 1] + normalize(p[k] - p[k + 1], baseDir) * len[k];
             }
             constrainForward();
@@ -236,7 +236,7 @@ IkResult solveFabrik(const Skeleton& skeleton, LocalPose& local, ModelPose& mode
             }
         }
     }
-    for (uint32_t i = 0; i + 1 < n; ++i) {
+    for (cysokl::u32 i = 0; i + 1 < n; ++i) {
         const Vec3 cur = pos(model, chain[i + 1]) - pos(model, chain[i]);
         const Vec3 want = p[i + 1] - p[i];
         if (lengthSq(cur) < 1.0e-12f || lengthSq(want) < 1.0e-12f) {
@@ -258,7 +258,7 @@ IkResult solveFullBodyIk(const Skeleton& skeleton, LocalPose& local, ModelPose& 
         return r;
     }
     const bool hasChest = s.chest < skeleton.boneCount();
-    for (uint32_t it = 0; it < std::max(s.iterations, 1u); ++it) {
+    for (cysokl::u32 it = 0; it < std::max(s.iterations, 1u); ++it) {
         ++r.iterations;
         // 1. Pelvis translation from the reach excess of every effector.
         Vec3 pull{};
