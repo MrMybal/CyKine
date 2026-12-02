@@ -9,6 +9,19 @@ if(@CYKINE_ENABLE_CYPHYS@)
     find_dependency(Cyphys CONFIG)
 endif()
 
+if(@CYKINE_TRACE@ AND NOT TARGET CyInsightLib::CyInsightLib)
+    find_dependency(CyInsightLib 0.1.0 CONFIG)
+endif()
+
+if(@CYKINE_TRACE@)
+    get_target_property(_cykine_trace_type CyInsightLib::CyInsightLib TYPE)
+    if(NOT _cykine_trace_type STREQUAL "SHARED_LIBRARY")
+        set(CyKine_FOUND FALSE)
+        set(CyKine_NOT_FOUND_MESSAGE "This CyKine package requires a shared CyInsightLib runtime")
+        return()
+    endif()
+endif()
+
 include("${CMAKE_CURRENT_LIST_DIR}/CyKineTargets.cmake")
 
 # Slang shaders (consumed by Cyveyl): pass every entry of CyKine_SHADER_INCLUDE_DIRS to slangc -I.
@@ -18,6 +31,7 @@ if(TARGET CyKine::GpuShaders)
     set_target_properties(CyKine::GpuShaders PROPERTIES CYKINE_SHADERS_DIR "${CyKine_SHADERS_DIR}")
 endif()
 
+set(CyKine_HAS_TRACE @CYKINE_TRACE@)
 set(CyKine_HAS_COOK @CYKINE_BUILD_COOK@)
 set(CyKine_HAS_GLTF @CYKINE_BUILD_GLTF@)
 set(CyKine_HAS_CYPHYS_BRIDGE @CYKINE_ENABLE_CYPHYS@)

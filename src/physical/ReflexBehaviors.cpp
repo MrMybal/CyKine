@@ -1,6 +1,7 @@
 // CyKine — Reflex behaviors.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/physical/ReflexBehaviors.h"
+#include "core/Trace.h"
 
 #include <algorithm>
 #include <cyskalyr/core/Math.h>
@@ -73,6 +74,7 @@ void ReflexBehaviors::onHit(cysokl::u32 bone, cyskalyr::Vec3 impulse) {
 
 const ReflexOutput& ReflexBehaviors::update(float dt, const BalanceStatus& balance, cyskalyr::Vec3 up, cyskalyr::Vec3 leftShoulder,
                                             cyskalyr::Vec3 rightShoulder, cyskalyr::Vec3 forward) {
+    CYKINE_TRACE_SCOPE("CyKine.ReflexBehaviors::update");
     for (float& s : scale_) {
         s = 1.0f;
     }

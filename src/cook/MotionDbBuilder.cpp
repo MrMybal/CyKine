@@ -1,6 +1,7 @@
 // CyKine — Motion matching database builder.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/cook/MotionDbBuilder.h"
+#include "core/Trace.h"
 
 #include <cyskalyr/core/Math.h>
 #include <vector>
@@ -135,6 +136,7 @@ void computeMotionFeatures(const Skeleton& skeleton, const AnimClip& clip, float
 
 Status buildMotionDatabase(const Skeleton& skeleton, std::span<const AnimClip* const> clips,
                            const MotionDbSettings& settings, MotionDatabase& out) {
+    CYKINE_TRACE_SCOPE("CyKine.buildMotionDatabase");
     if (clips.empty() || settings.leftFoot >= skeleton.boneCount() || settings.rightFoot >= skeleton.boneCount() ||
         settings.hip >= skeleton.boneCount()) {
         return Status::InvalidArgument;

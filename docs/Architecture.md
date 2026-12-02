@@ -15,7 +15,7 @@ unifié 4 tiers CPU ↔ GPU BAT ↔ GPU VAT. C++20 pur + Slang, licence MIT.
 | `CyKine::CyphysBridge` (opt-in `CYKINE_ENABLE_CYPHYS`, OFF par défaut) | `CyphysRigBridge`, `CyphysTerrainRaycaster` | `CyKine::Core`, `Cyphys::Runtime` |
 | `CyKine::CyKine` | interface Core + Cook + GpuShaders | — |
 
-Aucun téléchargement réseau au configure. `CyKine::Core` ne connaît ni Vulkan, ni Cyveyl, ni Cyphys,
+Le build ordinaire ne télécharge rien à la configuration. Le mode optionnel `CYKINE_TRACE` peut récupérer CyInsightLib si le runtime partagé n'est pas fourni par l'hôte ou un package installé. `CyKine::Core` ne connaît ni Vulkan, ni Cyveyl, ni Cyphys,
 ni Cyprisme : la physique passe par `IPhysicsRigBridge`, le sol par `ITerrainRaycastProvider`,
 le parallélisme par `IJobSystem`.
 

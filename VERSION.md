@@ -1,5 +1,9 @@
 # CyKine — Versions
 
+## Unreleased
+
+- Optional CyInsightLib instrumentation in CyKine: CPU scopes, workload gauges, warnings, a capture example and CMake package integration. Dependencies remain unchanged.
+
 ## 0.2.0 (2026-12-01)
 
 Port to the common Cyngine base. Incompatible with 0.1 APIs, units and binary assets.

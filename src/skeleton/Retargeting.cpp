@@ -1,6 +1,7 @@
 // CyKine — Retargeting.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/skeleton/Retargeting.h"
+#include "core/Trace.h"
 
 #include <cyskalyr/core/Math.h>
 
@@ -82,6 +83,7 @@ Status Retargeter::create(const Skeleton& source, const Skeleton& target, std::s
 }
 
 void Retargeter::retarget(const LocalPose& srcLocal, LocalPose& dst) {
+    CYKINE_TRACE_SCOPE("CyKine.Retargeter::retarget");
     const Skeleton& src = *source_;
     const Skeleton& tgt = *target_;
     localToModel(src, srcLocal, sourceModel_);

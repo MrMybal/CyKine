@@ -1,6 +1,7 @@
 // CyKine — `.cykine` container encoding / decoding.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/cook/BinaryCodec.h"
+#include "core/Trace.h"
 
 #include <cstdio>
 #include <string>
@@ -277,6 +278,7 @@ Status decodeClip(std::span<const cysokl::u8> bytes, AnimClip& out) {
 }
 
 Status writeCykine(const CykineAsset& asset, std::vector<cysokl::u8>& out) {
+    CYKINE_TRACE_SCOPE("CyKine.writeCykine");
     std::vector<CykineSection> sections;
     if (asset.hasSkeleton) {
         CykineSection s;
@@ -346,6 +348,7 @@ std::string versionMessage(CykineFormat f) {
 }
 
 Status fail(Status s, std::string* message, const char* what) {
+    CYKINE_TRACE_LOG(Warning, what);
     if (message != nullptr) {
         *message = what;
     }
@@ -355,6 +358,7 @@ Status fail(Status s, std::string* message, const char* what) {
 }  // namespace
 
 Status readCykine(std::span<const cysokl::u8> bytes, CykineAsset& out, std::string* message) {
+    CYKINE_TRACE_SCOPE("CyKine.readCykine");
     if (bytes.size() < kHeaderSize) {
         return fail(Status::CorruptData, message, "not a '.cykine' file: shorter than its header");
     }
@@ -415,6 +419,7 @@ Status readCykine(std::span<const cysokl::u8> bytes, CykineAsset& out, std::stri
 }
 
 Status saveCykineFile(const std::string& path, const CykineAsset& asset) {
+    CYKINE_TRACE_SCOPE("CyKine.saveCykineFile");
     std::vector<cysokl::u8> bytes;
     const Status st = writeCykine(asset, bytes);
     if (failed(st)) {
@@ -430,6 +435,7 @@ Status saveCykineFile(const std::string& path, const CykineAsset& asset) {
 }
 
 Status loadCykineFile(const std::string& path, CykineAsset& out, std::string* message) {
+    CYKINE_TRACE_SCOPE("CyKine.loadCykineFile");
     std::FILE* f = std::fopen(path.c_str(), "rb");
     if (f == nullptr) {
         if (message != nullptr) {

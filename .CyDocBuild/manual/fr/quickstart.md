@@ -5,7 +5,7 @@ description: Préparer les dépendances, choisir un preset et installer le packa
 section: CyKine
 order: 10
 parent: overview
-sourceRevision: 1
+sourceRevision: 2
 ---
 ## Prérequis {#requirements}
 
@@ -37,6 +37,7 @@ Utilisez `portable-tests-shared` pour les dépendances de base partagées. Andro
 
 | Option CMake | Défaut | Rôle |
 | --- | --- | --- |
+| `CYKINE_TRACE` | OFF | [Suivi CyInsightLib](doc:tracing), uniquement dans CyKine |
 | `CYKINE_BUILD_COOK` | ON | Compression, base de mouvements et cuisson d'atlas |
 | `CYKINE_BUILD_GLTF` | OFF | Importeur glTF/GLB ; nécessite Cook |
 | `CYKINE_ENABLE_CYPHYS` | OFF | Adaptateur optionnel Cyphys 0.3.1 |

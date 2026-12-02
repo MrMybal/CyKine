@@ -26,3 +26,4 @@ __pycache__/
 .codex/
 .agents/
 .CyDocBuild/internal/
+*.cytrace

@@ -1,6 +1,7 @@
 // CyKine — Animation graph instance.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/graph/AnimGraph.h"
+#include "core/Trace.h"
 
 #include <algorithm>
 #include <cyskalyr/core/Math.h>
@@ -434,6 +435,7 @@ void AnimGraphInstance::updateNode(cysokl::u32 node, float weight, float dt, boo
 }
 
 void AnimGraphInstance::update(float dt) {
+    CYKINE_TRACE_SCOPE("CyKine.AnimGraphInstance::update");
     lastDt_ = dt > 0.0f ? dt : lastDt_;
     notifies_.clear();
     rootMotion_ = cyskalyr::Transform{};
@@ -562,6 +564,7 @@ void AnimGraphInstance::evalNode(cysokl::u32 node, LocalPose& out, cysokl::u32 d
 }
 
 void AnimGraphInstance::evaluate(LocalPose& out) {
+    CYKINE_TRACE_SCOPE("CyKine.AnimGraphInstance::evaluate");
     evalNode(desc_->root, out, 0);
     if (!historyValid_) {
         history_[0].copyFrom(out);

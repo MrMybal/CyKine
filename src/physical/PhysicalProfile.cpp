@@ -1,6 +1,7 @@
 // CyKine — Physical drive profiles.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/physical/PhysicalProfile.h"
+#include "core/Trace.h"
 
 #include <cctype>
 #include <cyskalyr/core/Math.h>
@@ -122,6 +123,7 @@ void PhysicalProfile::blend(const PhysicalProfile& a, const PhysicalProfile& b, 
 
 void PhysicalProfile::buildDrives(const IPhysicsRigBridge& bridge, const LocalPose& target, const float* scale,
                                   float globalStiffness, float globalWeight, std::span<JointDriveTarget> out) const {
+    CYKINE_TRACE_SCOPE("CyKine.PhysicalProfile::buildDrives");
     const cysokl::u32 n = bridge.bodyCount() < out.size() ? bridge.bodyCount() : static_cast<cysokl::u32>(out.size());
     for (cysokl::u32 b = 0; b < n; ++b) {
         const cysokl::u32 bone = bridge.bodyBone(b);

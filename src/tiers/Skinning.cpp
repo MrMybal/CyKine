@@ -1,6 +1,7 @@
 // CyKine — CPU reference skinning.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/tiers/Skinning.h"
+#include "core/Trace.h"
 
 #include <cyskalyr/core/Math.h>
 
@@ -40,6 +41,7 @@ std::vector<gpu::GpuSkinInfluence> SkinnedMesh::packInfluences() const {
 
 void skinDualQuat(const SkinnedMesh& mesh, std::span<const cyskalyr::DualQuat> palette, std::span<cyskalyr::Vec3> outPositions,
                   std::span<cyskalyr::Vec3> outNormals) {
+    CYKINE_TRACE_SCOPE("CyKine.skinDualQuat");
     const cysokl::usize n = mesh.positions.size() < outPositions.size() ? mesh.positions.size() : outPositions.size();
     for (cysokl::usize v = 0; v < n; ++v) {
         const cyskalyr::DualQuat& first = palette[mesh.joints[v][0]];
@@ -64,6 +66,7 @@ void skinDualQuat(const SkinnedMesh& mesh, std::span<const cyskalyr::DualQuat> p
 
 void skinLinear(const SkinnedMesh& mesh, std::span<const cyskalyr::Mat3x4> palette, std::span<cyskalyr::Vec3> outPositions,
                 std::span<cyskalyr::Vec3> outNormals) {
+    CYKINE_TRACE_SCOPE("CyKine.skinLinear");
     const cysokl::usize n = mesh.positions.size() < outPositions.size() ? mesh.positions.size() : outPositions.size();
     for (cysokl::usize v = 0; v < n; ++v) {
         cyskalyr::Vec3 p{}, nn{};

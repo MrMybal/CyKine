@@ -1,6 +1,7 @@
 // CyKine — IK solvers.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/rigging/IkSolvers.h"
+#include "core/Trace.h"
 
 #include <algorithm>
 #include <cyskalyr/core/Math.h>
@@ -78,6 +79,7 @@ void setModelPosition(const Skeleton& skeleton, LocalPose& local, ModelPose& mod
 // --- Two-Bone ------------------------------------------------------------------------
 IkResult solveTwoBoneIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model, cysokl::u32 rootBone,
                         cysokl::u32 midBone, cysokl::u32 endBone, const TwoBoneIkSettings& s) {
+    CYKINE_TRACE_SCOPE("CyKine.solveTwoBoneIk");
     IkResult r;
     const cyskalyr::Vec3 a = pos(model, rootBone);
     const cyskalyr::Vec3 b = pos(model, midBone);
@@ -147,6 +149,7 @@ IkResult solveTwoBoneIk(const Skeleton& skeleton, LocalPose& local, ModelPose& m
 // --- Aim ---------------------------------------------------------------------------
 IkResult solveAimIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model, std::span<const cysokl::u32> chain,
                     std::span<const float> distribution, const AimIkSettings& s) {
+    CYKINE_TRACE_SCOPE("CyKine.solveAimIk");
     IkResult r;
     const cysokl::u32 n = static_cast<cysokl::u32>(std::min<cysokl::usize>(chain.size(), kMaxChain));
     if (n == 0) {
@@ -190,6 +193,7 @@ IkResult solveAimIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model
 // --- FABRIK ------------------------------------------------------------------------
 IkResult solveFabrik(const Skeleton& skeleton, LocalPose& local, ModelPose& model, std::span<const cysokl::u32> chain,
                      const FabrikSettings& s) {
+    CYKINE_TRACE_SCOPE("CyKine.solveFabrik");
     IkResult r;
     const cysokl::u32 n = static_cast<cysokl::u32>(std::min<cysokl::usize>(chain.size(), kMaxChain));
     if (n < 2) {
@@ -263,6 +267,7 @@ IkResult solveFabrik(const Skeleton& skeleton, LocalPose& local, ModelPose& mode
 // --- Full-Body IK ------------------------------------------------------------------
 IkResult solveFullBodyIk(const Skeleton& skeleton, LocalPose& local, ModelPose& model,
                          std::span<const FbikEffector> effectors, const FullBodyIkSettings& s) {
+    CYKINE_TRACE_SCOPE("CyKine.solveFullBodyIk");
     IkResult r;
     if (effectors.empty()) {
         return r;

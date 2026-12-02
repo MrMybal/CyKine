@@ -1,6 +1,7 @@
 // CyKine — Cyphys bridge implementation.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/bridge/CyphysBridge.h"
+#include "core/Trace.h"
 
 #include <algorithm>
 #include <memory>
@@ -70,6 +71,7 @@ void CyphysRigBridge::placeBody(Body& b, const cyskalyr::WorldRigidTransform& bo
 Status CyphysRigBridge::create(cyphys::PhysicsWorld& world, cyphys::JointManager& joints, const Skeleton& skeleton,
                                std::span<const CyphysRigBone> bones, const cyskalyr::Transform& characterWorld,
                                const LocalPose& pose, const CyphysRigSettings& settings) {
+    CYKINE_TRACE_SCOPE("CyKine.CyphysRigBridge::create");
     destroy();
     if (bones.empty()) {
         return Status::InvalidArgument;
@@ -265,6 +267,7 @@ void CyphysRigBridge::teleport(std::span<const PhysicsBodyState> states) {
 cyskalyr::Vec3 CyphysRigBridge::gravity() const { return world_->gravity(); }
 
 void CyphysRigBridge::applyDrives(float dt) {
+    CYKINE_TRACE_SCOPE("CyKine.CyphysRigBridge::applyDrives");
     if (!motors_) {
         return;
     }
@@ -303,6 +306,7 @@ void CyphysRigBridge::applyDrives(float dt) {
 }
 
 void CyphysRigBridge::step(cyphys::PhysicsWorld& world, float dt, cysokl::u32 subSteps) {
+    CYKINE_TRACE_SCOPE("CyKine.CyphysRigBridge::step");
     const cysokl::u32 n = subSteps == 0 ? 1u : subSteps;
     const float h = dt / static_cast<float>(n);
     for (cysokl::u32 i = 0; i < n; ++i) {

@@ -1,6 +1,7 @@
 // CyKine — Morph targets and FACS facial rig.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/rigging/FacialRig.h"
+#include "core/Trace.h"
 
 #include <algorithm>
 #include <cstring>
@@ -61,6 +62,7 @@ cysokl::i32 MorphTargetSet::find(CurveId id) const {
 }
 
 void MorphTargetSet::apply(std::span<const cyskalyr::Vec3> base, const float* weights, std::span<cyskalyr::Vec3> out, float minWeight) const {
+    CYKINE_TRACE_SCOPE("CyKine.MorphTargetSet::apply");
     const cysokl::usize n = std::min(base.size(), out.size());
     if (out.data() != base.data()) {
         std::memcpy(out.data(), base.data(), n * sizeof(cyskalyr::Vec3));
@@ -195,6 +197,7 @@ void FacialRig::clearOverrides() {
 }
 
 void FacialRig::evaluate(std::span<const float> curveValues, std::span<const cysokl::i32> binding, MorphWeights& out) {
+    CYKINE_TRACE_SCOPE("CyKine.FacialRig::evaluate");
     for (float& c : channels_) {
         c = 0.0f;
     }

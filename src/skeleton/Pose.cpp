@@ -1,6 +1,7 @@
 // CyKine — Pose buffers and SIMD-dispatched pose operations.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/skeleton/Pose.h"
+#include "core/Trace.h"
 
 #include <cstring>
 
@@ -134,11 +135,13 @@ void BoneMask::setWeight(const Skeleton& skeleton, cysokl::u32 bone, float weigh
 
 // --- Operations --------------------------------------------------------------
 void blendPoses(const LocalPose& a, const LocalPose& b, float weight, LocalPose& out) {
+    CYKINE_TRACE_SCOPE("CyKine.blendPoses");
     simd::activeKernels().blendPose(a.data(), b.data(), out.data(), out.stride(), weight);
 }
 
 void blendPosesMasked(const LocalPose& a, const LocalPose& b, const BoneMask& mask, float weight, LocalPose& out,
                       float* scratchWeights) {
+    CYKINE_TRACE_SCOPE("CyKine.blendPosesMasked");
     const float* weights = mask.data();
     if (weight != 1.0f && scratchWeights != nullptr) {
         for (cysokl::u32 i = 0; i < out.stride(); ++i) {
@@ -154,6 +157,7 @@ void addPose(const LocalPose& base, const LocalPose& additive, float weight, Loc
 }
 
 void blendPosesWeighted(std::span<const LocalPose* const> poses, std::span<const float> weights, LocalPose& out) {
+    CYKINE_TRACE_SCOPE("CyKine.blendPosesWeighted");
     if (poses.empty()) {
         return;
     }
@@ -185,6 +189,7 @@ void makeAdditive(const LocalPose& pose, const LocalPose& reference, LocalPose& 
 }
 
 void localToModel(const Skeleton& skeleton, const LocalPose& local, ModelPose& model, cysokl::u32 lod) {
+    CYKINE_TRACE_SCOPE("CyKine.localToModel");
     const cysokl::u32 n = skeleton.boneCount();
     cyskalyr::Mat3x4* m = model.data();
     simd::activeKernels().poseToMatrices(local.data(), local.stride(), n, simd::matrixFloats(m));
@@ -201,6 +206,7 @@ void localToModel(const Skeleton& skeleton, const LocalPose& local, ModelPose& m
 }
 
 void buildSkinPalette(const Skeleton& skeleton, const ModelPose& model, SkinPalette& palette) {
+    CYKINE_TRACE_SCOPE("CyKine.buildSkinPalette");
     simd::activeKernels().multiplyMatrices(simd::matrixFloats(model.data()),
                                            simd::matrixFloats(skeleton.inverseBindModels().data()),
                                            simd::matrixFloats(palette.data()),
@@ -208,6 +214,7 @@ void buildSkinPalette(const Skeleton& skeleton, const ModelPose& model, SkinPale
 }
 
 void modelToLocal(const Skeleton& skeleton, const ModelPose& model, LocalPose& local) {
+    CYKINE_TRACE_SCOPE("CyKine.modelToLocal");
     for (cysokl::u32 i = 0; i < skeleton.boneCount(); ++i) {
         const cysokl::i16 p = skeleton.parent(i);
         const cyskalyr::Mat3x4 rel = p < 0 ? model[i] : ((affineInverseOrZero(model[static_cast<cysokl::u32>(p)])) * model[i]);

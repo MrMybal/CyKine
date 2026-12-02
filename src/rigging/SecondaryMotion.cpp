@@ -1,6 +1,7 @@
 // CyKine — Secondary motion chains.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/rigging/SecondaryMotion.h"
+#include "core/Trace.h"
 
 #include <algorithm>
 #include <cyskalyr/core/Math.h>
@@ -58,6 +59,7 @@ void SecondaryMotion::reset(const ModelPose& model, const cyskalyr::Transform& w
 
 void SecondaryMotion::update(float dt, const cyskalyr::Transform& world, LocalPose& local, ModelPose& model, cyskalyr::Vec3 gravity,
                              cyskalyr::Vec3 wind) {
+    CYKINE_TRACE_SCOPE("CyKine.SecondaryMotion::update");
     if (!initialized_) {
         reset(model, world);
     }

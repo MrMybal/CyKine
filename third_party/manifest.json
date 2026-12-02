@@ -25,6 +25,18 @@
           "sha256": "8d647dbb257c36a88f460431c0242c6434b1aa69b23d137d808eeb30b2d1f14e"
         }
       ]
+    },
+    {
+      "name": "CyInsightLib",
+      "version": "0.1.0",
+      "license": "MIT",
+      "repository": "https://github.com/MrMybal/CyInsightLib",
+      "revision": "fc67532b4e4d4a848820e537b594ccb003ef3895",
+      "noticePath": "third_party/licenses/CyInsightLib.LICENSE.txt",
+      "copyrights": [
+        "Copyright (c) 2026 Cyberalien"
+      ],
+      "scope": "Optional shared tracing runtime for CYKINE_TRACE=ON. Reuses the host target or installed package; otherwise fetched at the pinned revision into the build tree. No instrumentation is added to CyKine dependencies."
     }
   ]
 }

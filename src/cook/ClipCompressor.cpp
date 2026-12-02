@@ -1,6 +1,7 @@
 // CyKine — ACL-style clip compression with model-space error verification.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/cook/ClipCompressor.h"
+#include "core/Trace.h"
 
 #include <algorithm>
 #include <cyskalyr/core/Math.h>
@@ -8,6 +9,11 @@
 #include <vector>
 
 namespace cykine {
+namespace {
+CYKINE_TRACE_VALUE(kCompressionError, "CyKine.CompressionError", "cm", Double);
+CYKINE_TRACE_VALUE(kCompressionRatio, "CyKine.CompressionRatio", "ratio", Double);
+}  // namespace
+
 namespace {
 
 struct TrackWork {
@@ -266,6 +272,7 @@ float measureClipError(const Skeleton& skeleton, const RawAnimClip& raw, const A
 
 Status compressClip(const Skeleton& skeleton, const RawAnimClip& raw, const CompressionSettings& settings,
                     AnimClip& out, CompressionReport* report) {
+    CYKINE_TRACE_SCOPE("CyKine.compressClip");
     const cysokl::u32 n = skeleton.boneCount();
     if (raw.frameCount < 2 || raw.sampleRate <= 0.0f || raw.tracks.size() > n || settings.tolerance <= 0.0f) {
         return Status::InvalidArgument;
@@ -374,6 +381,7 @@ Status compressClip(const Skeleton& skeleton, const RawAnimClip& raw, const Comp
             break;
         }
         if (iteration >= settings.maxIterations) {
+            CYKINE_TRACE_LOG(Warning, "Clip compression did not reach the requested tolerance");
             return Status::NotConverged;
         }
         // Bump the track with the largest contribution along the worst chain.
@@ -406,6 +414,7 @@ Status compressClip(const Skeleton& skeleton, const RawAnimClip& raw, const Comp
             }
         }
         if (bestBone < 0) {
+            CYKINE_TRACE_LOG(Warning, "Clip compression did not reach the requested tolerance");
             return Status::NotConverged;
         }
         TrackWork& w = work[static_cast<cysokl::u32>(bestBone)];
@@ -436,6 +445,8 @@ Status compressClip(const Skeleton& skeleton, const RawAnimClip& raw, const Comp
     rep.rawBytes = raw.rawSizeBytes();
     rep.compressedBytes = clip.compressedSizeBytes();
     rep.ratio = rep.compressedBytes > 0 ? static_cast<float>(rep.rawBytes) / static_cast<float>(rep.compressedBytes) : 0.0f;
+    CYKINE_TRACE_SET(kCompressionError, rep.maxError);
+    CYKINE_TRACE_SET(kCompressionRatio, rep.ratio);
     out = std::move(clip);
     if (report != nullptr) {
         *report = rep;

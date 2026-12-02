@@ -4,7 +4,7 @@ title: CyKine 0.2.0
 description: Animation squelettique, rigging procédural, animation physique et foules GPU.
 section: CyKine
 order: 0
-sourceRevision: 1
+sourceRevision: 2
 ---
 CyKine est la bibliothèque d'animation C++20 et Slang de Cyngine. Elle permet aux développeurs de moteurs de partager les clips entre personnages CPU, rigs physiques et foules GPU. Elle utilise CySkalyr 0.10 pour les mathématiques et CySokl 0.2 pour les types de base et la détection du CPU.
 
@@ -32,3 +32,5 @@ L'hôte gère le rendu et l'avancement de la physique. CyKine fournit poses, dis
 ## Compatibilité des versions {#compatibility}
 
 La version 0.2.0 change les types de l'API, les unités et le format binaire de la 0.1. Les assets utilisent le format `.cykine` **2** ; recuisez les assets du format 1 depuis leurs sources originales. Consultez la [compatibilité des assets](doc:assets#compatibility) et le [dépannage](doc:troubleshooting).
+
+[Déboguer avec CyInsightLib](doc:tracing) pour capturer les durées, métriques et diagnostics de CyKine.

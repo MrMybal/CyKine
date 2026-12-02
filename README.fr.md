@@ -56,9 +56,11 @@ cd CyKine
 python scripts/build.py --preset windows-x64-tests --install-prefix build/install
 ```
 
-Sous Linux, utilisez `--preset portable-tests`. `windows-x64-tests-shared` et `portable-tests-shared` choisissent les dépendances partagées. Pour Android : `python scripts/build_android.py`. L'importeur glTF est activé par les presets de test ; le pont **Cyphys 0.3.1** reste optionnel (`CYKINE_ENABLE_CYPHYS=OFF`). Aucun téléchargement de dépendance n'a lieu à la configuration CMake.
+Sous Linux, utilisez `--preset portable-tests`. `windows-x64-tests-shared` et `portable-tests-shared` choisissent les dépendances partagées. Pour Android : `python scripts/build_android.py`. L'importeur glTF est activé par les presets de test ; le pont **Cyphys 0.3.1** reste optionnel (`CYKINE_ENABLE_CYPHYS=OFF`). Le build CMake ordinaire ne télécharge aucune dépendance ; le build de suivi peut récupérer la révision figée du runtime CyInsightLib.
 
 Ouvrez [Documentation/Documentation.html](Documentation/Documentation.html#/fr/overview) après clonage ou depuis le package installé : le lecteur complet fonctionne en local, sans serveur. GitHub affiche le fichier HTML comme une source ; clonez le dépôt pour lire le manuel.
+
+Pour capturer les durées et diagnostics, utilisez `--preset windows-x64-trace` (ou `portable-trace`), puis `cykine_ex_trace`. Le mode `CYKINE_TRACE` est désactivé par défaut et ne modifie pas les dépendances. Consultez le [guide CyInsightLib](Documentation/Documentation.html#/fr/tracing).
 
 ---
 
@@ -72,6 +74,7 @@ CyKine est sous [licence MIT](LICENSE). Copyright © 2026 MrMybal CyberAlien.
 | [CySokl 0.2](https://github.com/MrMybal/CySokl) | [MIT](https://github.com/MrMybal/CySokl/blob/main/LICENSE) | Types et détection CPU, requis |
 | [cgltf 1.15](https://github.com/jkuhlmann/cgltf) | [MIT](third_party/licenses/cgltf.LICENSE.txt) | Importeur glTF optionnel, vendorisé |
 | [Cyphys 0.3.1](https://github.com/MrMybal/Cyphys) | [MIT](https://github.com/MrMybal/Cyphys/blob/main/LICENSE) | Pont physique optionnel ; conserver ses notices tierces |
+| [CyInsightLib 0.1.0](https://github.com/MrMybal/CyInsightLib) | [MIT](third_party/licenses/CyInsightLib.LICENSE.txt) | Runtime partagé optionnel pour le débogage |
 | [CyDoc 0.2.0](https://github.com/MrMybal/CyDoc) | [MIT](Documentation/DocData/assets/notices/CyDoc.LICENSE.txt) | Lecteur du manuel uniquement |
 | [marked](https://github.com/markedjs/marked) / [PrismJS](https://github.com/PrismJS/prism) / [esbuild](https://github.com/evanw/esbuild) | [MIT: marked](Documentation/DocData/assets/notices/marked.LICENSE.txt) · [PrismJS](Documentation/DocData/assets/notices/prismjs.LICENSE.txt) · [esbuild](Documentation/DocData/assets/notices/esbuild.LICENSE.txt) | Génération du manuel uniquement ; notices dans la chaîne npm |
 

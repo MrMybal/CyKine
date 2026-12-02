@@ -56,9 +56,11 @@ cd CyKine
 python scripts/build.py --preset windows-x64-tests --install-prefix build/install
 ```
 
-On Linux, use `--preset portable-tests`. `windows-x64-tests-shared` and `portable-tests-shared` select shared dependencies. For Android: `python scripts/build_android.py`. Test presets enable the glTF importer; the **Cyphys 0.3.1** adapter remains optional (`CYKINE_ENABLE_CYPHYS=OFF`). CMake configuration downloads no dependencies.
+On Linux, use `--preset portable-tests`. `windows-x64-tests-shared` and `portable-tests-shared` select shared dependencies. For Android: `python scripts/build_android.py`. Test presets enable the glTF importer; the **Cyphys 0.3.1** adapter remains optional (`CYKINE_ENABLE_CYPHYS=OFF`). Ordinary CMake builds download no dependencies; the optional trace build can fetch the pinned CyInsightLib runtime.
 
 Open [Documentation/Documentation.html](Documentation/Documentation.html#/en/overview) after cloning or from the installed package: the complete reader works locally without a server. GitHub displays HTML as source; clone the repository to read the manual.
+
+To capture timings and diagnostics, use `--preset windows-x64-trace` (or `portable-trace`), then run `cykine_ex_trace`. `CYKINE_TRACE` is off by default and does not instrument dependencies. See the [CyInsightLib guide](Documentation/Documentation.html#/en/tracing).
 
 ---
 
@@ -72,6 +74,7 @@ CyKine uses the [MIT license](LICENSE). Copyright © 2026 MrMybal CyberAlien.
 | [CySokl 0.2](https://github.com/MrMybal/CySokl) | [MIT](https://github.com/MrMybal/CySokl/blob/main/LICENSE) | Types and CPU detection, required |
 | [cgltf 1.15](https://github.com/jkuhlmann/cgltf) | [MIT](third_party/licenses/cgltf.LICENSE.txt) | Optional vendored glTF importer |
 | [Cyphys 0.3.1](https://github.com/MrMybal/Cyphys) | [MIT](https://github.com/MrMybal/Cyphys/blob/main/LICENSE) | Optional physics adapter; retain its third-party notices |
+| [CyInsightLib 0.1.0](https://github.com/MrMybal/CyInsightLib) | [MIT](third_party/licenses/CyInsightLib.LICENSE.txt) | Optional shared debugging runtime |
 | [CyDoc 0.2.0](https://github.com/MrMybal/CyDoc) | [MIT](Documentation/DocData/assets/notices/CyDoc.LICENSE.txt) | Manual reader only |
 | [marked](https://github.com/markedjs/marked) / [PrismJS](https://github.com/PrismJS/prism) / [esbuild](https://github.com/evanw/esbuild) | [MIT: marked](Documentation/DocData/assets/notices/marked.LICENSE.txt) · [PrismJS](Documentation/DocData/assets/notices/prismjs.LICENSE.txt) · [esbuild](Documentation/DocData/assets/notices/esbuild.LICENSE.txt) | Manual generation only; notices in the npm toolchain |
 

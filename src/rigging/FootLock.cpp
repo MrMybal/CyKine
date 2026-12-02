@@ -1,6 +1,7 @@
 // CyKine — Foot locking and ground adaptation.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/rigging/FootLock.h"
+#include "core/Trace.h"
 
 #include <algorithm>
 #include <cyskalyr/core/Math.h>
@@ -34,6 +35,7 @@ Status FootLock::create(const Skeleton& skeleton, std::span<const FootDesc> feet
 
 void FootLock::update(float dt, const cyskalyr::Transform& world, const ITerrainRaycastProvider* terrain, LocalPose& local,
                       ModelPose& model) {
+    CYKINE_TRACE_SCOPE("CyKine.FootLock::update");
     const cyskalyr::Vec3 up = cyskalyr::normalizeOr(rotate(world.rotation, cyskalyr::Vec3::up()), kNormalizeFallback, kUnitEpsilon);
     const cyskalyr::Transform toModel = cyskalyr::inverse(world);
     float minDelta = 0.0f;

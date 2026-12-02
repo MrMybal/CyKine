@@ -5,7 +5,7 @@ description: Understand CyKine and component license scopes.
 section: CyKine
 order: 100
 parent: overview
-revision: 1
+revision: 2
 ---
 ## CyKine {#cykine}
 
@@ -19,6 +19,7 @@ CyKine is distributed under the MIT license. Copyright (c) 2026 MrMybal CyberAli
 | CySokl 0.2 | MIT | Required base types and CPU detection |
 | cgltf 1.15 | MIT, Johannes Kuhlmann | Vendored, optional glTF importer only |
 | Cyphys 0.3.1 | MIT | Optional physics adapter dependency; preserve its distributed third-party notices |
+| CyInsightLib 0.1.0 | MIT, Cyberalien | Optional shared debugging runtime |
 | CyDoc 0.2.0 | MIT | This documentation reader, independent of the C++ runtime |
 | marked, PrismJS, esbuild | MIT | Documentation generation tools |
 

@@ -1,12 +1,16 @@
 // CyKine — Motion matching search and controller.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/locomotion/MotionMatcher.h"
+#include "core/Trace.h"
 
 #include <cyskalyr/core/Math.h>
 
 #include "simd/SimdKernels.h"
 
 namespace cykine {
+namespace {
+CYKINE_TRACE_VALUE(kSearchEntries, "CyKine.MotionSearchEntries", "entries", UInt64);
+}  // namespace
 
 Status MotionMatcher::create(const MotionDatabase& database, const MotionMatchSettings& settings) {
     if (database.entryCount() == 0) {
@@ -33,6 +37,8 @@ float MotionMatcher::cost(cysokl::u32 entry, const float* q) const {
 }
 
 MotionMatchResult MotionMatcher::search(const float* q, cysokl::i32 exclude) const {
+    CYKINE_TRACE_SCOPE("CyKine.MotionMatcher::search");
+    CYKINE_TRACE_SET(kSearchEntries, database_->entryCount());
     MotionMatchResult best;
     best.cost = 1.0e30f;
     const simd::SimdKernels& k = simd::activeKernels();
@@ -128,6 +134,7 @@ void MotionMatchingController::buildQuery(cyskalyr::Vec2 desiredVelocity, cyskal
 }
 
 void MotionMatchingController::update(float dt, cyskalyr::Vec2 desiredVelocity, cyskalyr::Vec2 desiredFacing) {
+    CYKINE_TRACE_SCOPE("CyKine.MotionMatchingController::update");
     jumped_ = false;
     lastDt_ = dt > 0.0f ? dt : lastDt_;
     const AnimClip& clip = *clips_[clip_];
@@ -173,6 +180,7 @@ void MotionMatchingController::update(float dt, cyskalyr::Vec2 desiredVelocity, 
 }
 
 void MotionMatchingController::evaluate(LocalPose& out) {
+    CYKINE_TRACE_SCOPE("CyKine.MotionMatchingController::evaluate");
     sampler_.sample(*clips_[clip_], time_, out);
     if (!historyValid_) {
         history_[0].copyFrom(out);

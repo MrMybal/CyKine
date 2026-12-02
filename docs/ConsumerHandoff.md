@@ -150,3 +150,13 @@ entrée `cykVatEvalMain`), `CyKineSkinning.slang` (`cykSkinDualQuat`, `cykSkinLi
 * Parité bit à bit des kernels SIMD (SSE2 / AVX2 / AVX-512 vs scalaire sur x64).
 * Promotion `GpuVat → GpuBat → FullPhysicalRig` et retour : < 1 mm de discontinuité.
 * Voir [Validation.md](Validation.md) pour la liste des tests et les mesures.
+
+## Suivi CyInsightLib optionnel
+
+`CYKINE_TRACE=ON` instrumente seulement les modules propres à CyKine. Le package expose
+`CyKine_HAS_TRACE` et retrouve le runtime partagé CyInsightLib avec `find_dependency`.
+L'application possède l'unique session et doit utiliser le même runtime ; elle marque ses
+frames et arrête la session après fermeture des portées et jonction des producteurs.
+Les dépendances de CyKine ne sont pas instrumentées par cette option.
+Le [manuel](../Documentation/Documentation.html#/fr/tracing) décrit les presets,
+le déploiement, les jauges et l'exemple `cykine_ex_trace`.

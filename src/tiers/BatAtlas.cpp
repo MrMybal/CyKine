@@ -1,6 +1,7 @@
 // CyKine — BAT atlas storage and reference decoder.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/tiers/BatAtlas.h"
+#include "core/Trace.h"
 
 #include <cyskalyr/core/Math.h>
 #include <cstring>
@@ -110,6 +111,7 @@ DualQuat8 BatAtlas::evaluateBone(const gpu::GpuAnimDriver& driver, cysokl::u32 b
 }
 
 void BatAtlas::evaluatePalette(const gpu::GpuAnimDriver& driver, std::span<cyskalyr::DualQuat> out) const {
+    CYKINE_TRACE_SCOPE("CyKine.BatAtlas::evaluatePalette");
     const cysokl::u32 n = out.size() < desc_.boneCount ? static_cast<cysokl::u32>(out.size()) : desc_.boneCount;
     for (cysokl::u32 b = 0; b < n; ++b) {
         out[b] = toDualQuat(evaluateBone(driver, b));
@@ -117,6 +119,7 @@ void BatAtlas::evaluatePalette(const gpu::GpuAnimDriver& driver, std::span<cyska
 }
 
 void BatAtlas::evaluatePaletteMatrices(const gpu::GpuAnimDriver& driver, std::span<cyskalyr::Mat3x4> out) const {
+    CYKINE_TRACE_SCOPE("CyKine.BatAtlas::evaluatePaletteMatrices");
     const cysokl::u32 n = out.size() < desc_.boneCount ? static_cast<cysokl::u32>(out.size()) : desc_.boneCount;
     for (cysokl::u32 b = 0; b < n; ++b) {
         cyskalyr::Quat r;

@@ -1,12 +1,14 @@
 // CyKine — Skeleton construction (topological sort, bind pose, LOD validation).
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/skeleton/Skeleton.h"
+#include "core/Trace.h"
 
 #include <algorithm>
 
 namespace cykine {
 
 Status Skeleton::build(std::span<const BoneDesc> bones, Skeleton& out, std::vector<cysokl::u16>* remap) {
+    CYKINE_TRACE_SCOPE("CyKine.Skeleton::build");
     const cysokl::usize n = bones.size();
     if (n == 0 || n > kMaxBones) {
         return Status::InvalidArgument;

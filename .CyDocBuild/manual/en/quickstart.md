@@ -5,7 +5,7 @@ description: Prepare dependencies, choose a preset and install the CMake package
 section: CyKine
 order: 10
 parent: overview
-revision: 1
+revision: 2
 ---
 ## Requirements {#requirements}
 
@@ -37,6 +37,7 @@ Use `portable-tests-shared` for shared base dependencies. Android uses `android-
 
 | CMake option | Default | Purpose |
 | --- | --- | --- |
+| `CYKINE_TRACE` | OFF | [CyInsightLib tracing](doc:tracing) inside CyKine only |
 | `CYKINE_BUILD_COOK` | ON | Compression, motion database and atlas baking |
 | `CYKINE_BUILD_GLTF` | OFF | glTF/GLB importer; requires Cook |
 | `CYKINE_ENABLE_CYPHYS` | OFF | Optional Cyphys 0.3.1 adapter |

@@ -1,6 +1,7 @@
 // CyKine — Balance controller.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/physical/BalanceController.h"
+#include "core/Trace.h"
 
 #include <algorithm>
 #include <cyskalyr/core/Math.h>
@@ -177,6 +178,7 @@ cyskalyr::Vec3 BalanceController::predictLanding(cyskalyr::Vec3 cp, cyskalyr::Ve
 const BalanceStatus& BalanceController::update(float dt, cyskalyr::Vec3 com, cyskalyr::Vec3 comVelocity, cyskalyr::Vec3 gravity,
                                                std::span<const cyskalyr::Vec3> feet, std::span<const cyskalyr::Quat> footRotations,
                                                const ITerrainRaycastProvider* terrain) {
+    CYKINE_TRACE_SCOPE("CyKine.BalanceController::update");
     BalanceStatus& s = status_;
     const float g = length(gravity);
     const cyskalyr::Vec3 up = g > 0.0f ? gravity * (-1.0f / g) : cyskalyr::Vec3::up();

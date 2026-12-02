@@ -1,12 +1,16 @@
 // CyKine — 4-tier manager.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/tiers/AnimTierManager.h"
+#include "core/Trace.h"
 
 #include <cyskalyr/core/Math.h>
 
 #include "simd/SimdKernels.h"
 
 namespace cykine {
+namespace {
+CYKINE_TRACE_VALUE(kTierAgents, "CyKine.TierAgents", "agents", UInt64);
+}  // namespace
 
 const char* toString(AnimTier tier) {
     switch (tier) {
@@ -186,6 +190,8 @@ void AnimTierManager::writeDriver(cysokl::u32 a) {
 }
 
 void AnimTierManager::updateTiers(float dt, cyskalyr::Vec3 cam) {
+    CYKINE_TRACE_SCOPE("CyKine.AnimTierManager::updateTiers");
+    CYKINE_TRACE_SET(kTierAgents, agentCount_);
     // 1. Every timer / crossfade weight in three SIMD passes.
     const simd::SimdKernels& k = simd::activeKernels();
     k.advanceNormalizedTimes(timeA_.data(), rateA_.data(), loopA_.data(), stride_, dt);

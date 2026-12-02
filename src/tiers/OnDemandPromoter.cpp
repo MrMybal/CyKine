@@ -1,6 +1,7 @@
 // CyKine — On-demand tier promotion / demotion.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/tiers/OnDemandPromoter.h"
+#include "core/Trace.h"
 
 #include <cmath>
 
@@ -168,6 +169,7 @@ void OnDemandPromoter::process(const Request& r) {
 }
 
 void OnDemandPromoter::update(float dt) {
+    CYKINE_TRACE_SCOPE("CyKine.OnDemandPromoter::update");
     if (settings_.followDesiredTiers) {
         cysokl::u32 queued = 0;
         for (cysokl::u32 a = 0; a < manager_->capacity() && queued < settings_.maxTransitionsPerFrame; ++a) {

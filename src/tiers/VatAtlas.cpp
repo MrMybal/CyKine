@@ -1,6 +1,7 @@
 // CyKine — VAT atlas storage and reference decoder.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/tiers/VatAtlas.h"
+#include "core/Trace.h"
 
 #include <algorithm>
 #include <cstring>
@@ -78,6 +79,7 @@ void VatAtlas::evaluateVertex(const gpu::GpuAnimDriver& driver, cysokl::u32 vert
 
 void VatAtlas::evaluateVertices(const gpu::GpuAnimDriver& driver, std::span<const cyskalyr::Vec3> rest,
                                 std::span<cyskalyr::Vec3> outPositions, std::span<cyskalyr::Vec3> outNormals) const {
+    CYKINE_TRACE_SCOPE("CyKine.VatAtlas::evaluateVertices");
     const cysokl::usize n = std::min<cysokl::usize>(std::min<cysokl::usize>(rest.size(), outPositions.size()), desc_.vertexCount);
     for (cysokl::usize v = 0; v < n; ++v) {
         cyskalyr::Vec3 d, nrm;

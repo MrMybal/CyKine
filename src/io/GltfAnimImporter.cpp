@@ -1,6 +1,7 @@
 // CyKine — glTF 2.0 importer (cgltf).
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/io/GltfAnimImporter.h"
+#include "core/Trace.h"
 
 #include <algorithm>
 #include <cyskalyr/conventions/CoordinateSystems.h>
@@ -387,13 +388,16 @@ Status convert(cgltf_data* data, const GltfImportSettings& settings, GltfImportR
 }  // namespace
 
 Status importGltfFile(const std::string& path, const GltfImportSettings& settings, GltfImportResult& out) {
+    CYKINE_TRACE_SCOPE("CyKine.importGltfFile");
     cgltf_options options{};
     cgltf_data* data = nullptr;
     if (cgltf_parse_file(&options, path.c_str(), &data) != cgltf_result_success) {
+        CYKINE_TRACE_LOG(Warning, "glTF file or external buffer could not be read");
         return Status::IoError;
     }
     if (cgltf_load_buffers(&options, data, path.c_str()) != cgltf_result_success) {
         cgltf_free(data);
+        CYKINE_TRACE_LOG(Warning, "glTF file or external buffer could not be read");
         return Status::IoError;
     }
     GltfImportResult result;
@@ -406,13 +410,16 @@ Status importGltfFile(const std::string& path, const GltfImportSettings& setting
 }
 
 Status importGltfMemory(std::span<const cysokl::u8> bytes, const GltfImportSettings& settings, GltfImportResult& out) {
+    CYKINE_TRACE_SCOPE("CyKine.importGltfMemory");
     cgltf_options options{};
     cgltf_data* data = nullptr;
     if (cgltf_parse(&options, bytes.data(), bytes.size(), &data) != cgltf_result_success) {
+        CYKINE_TRACE_LOG(Warning, "Invalid or incomplete glTF data");
         return Status::CorruptData;
     }
     if (cgltf_load_buffers(&options, data, nullptr) != cgltf_result_success) {
         cgltf_free(data);
+        CYKINE_TRACE_LOG(Warning, "Invalid or incomplete glTF data");
         return Status::CorruptData;
     }
     GltfImportResult result;

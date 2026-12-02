@@ -1,6 +1,7 @@
 // CyKine — Clip sampling and root motion extraction.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/clip/ClipSampler.h"
+#include "core/Trace.h"
 
 #include <cyskalyr/core/Math.h>
 #include <utility>
@@ -8,6 +9,9 @@
 #include "simd/SimdKernels.h"
 
 namespace cykine {
+namespace {
+CYKINE_TRACE_VALUE(kSampleBones, "CyKine.SampleBones", "bones", UInt64);
+}  // namespace
 
 float wrapClipTime(const AnimClip& clip, float timeSeconds) {
     const float d = clip.duration();
@@ -65,6 +69,8 @@ void ClipSampler::decodeCached(const AnimClip& clip, cysokl::u32 frame, LocalPos
 }
 
 void ClipSampler::sample(const AnimClip& clip, float timeSeconds, LocalPose& out, bool removeRootMotion) {
+    CYKINE_TRACE_SCOPE("CyKine.ClipSampler::sample");
+    CYKINE_TRACE_SET(kSampleBones, out.boneCount());
     const float t = wrapClipTime(clip, timeSeconds);
     const float f = t * clip.sampleRate();
     cysokl::u32 k = static_cast<cysokl::u32>(f);
@@ -92,6 +98,7 @@ void ClipSampler::sample(const AnimClip& clip, float timeSeconds, LocalPose& out
 }
 
 void ClipSampler::sampleCurves(const AnimClip& clip, float timeSeconds, float* out, cysokl::u32 count) const {
+    CYKINE_TRACE_SCOPE("CyKine.ClipSampler::sampleCurves");
     const float t = wrapClipTime(clip, timeSeconds);
     const float f = t * clip.sampleRate();
     cysokl::u32 k = static_cast<cysokl::u32>(f);
@@ -120,6 +127,7 @@ cyskalyr::Transform ClipSampler::sampleRoot(const AnimClip& clip, float timeSeco
 }
 
 cyskalyr::Transform ClipSampler::rootMotionDelta(const AnimClip& clip, float fromTime, float toTime, bool wrapped) const {
+    CYKINE_TRACE_SCOPE("CyKine.ClipSampler::rootMotionDelta");
     const RootMotionMode mode = clip.rootMotion();
     if (mode == RootMotionMode::None) {
         return {};

@@ -1,6 +1,7 @@
 // CyKine — Ragdoll transitions and the physical animation controller.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/physical/RagdollTransition.h"
+#include "core/Trace.h"
 
 #include <algorithm>
 #include <cyskalyr/core/Math.h>
@@ -142,6 +143,7 @@ void RagdollTransition::beginGetUp(std::span<const PhysicsBodyState> bodies, con
 
 void RagdollTransition::update(float dt, std::span<const PhysicsBodyState> bodies, const LocalPose& animated,
                                cyskalyr::Transform& world, LocalPose& out) {
+    CYKINE_TRACE_SCOPE("CyKine.RagdollTransition::update");
     getUpStarted_ = false;
     if (state_ != RagdollState::Animated && state_ != RagdollState::GettingUp) {
         bodiesToLocal(bodies, animated, world, physicsPose_);
@@ -282,6 +284,7 @@ void PhysicalAnimationController::applyModes(RagdollState state) {
 }
 
 void PhysicalAnimationController::update(float dt, const LocalPose& animated, cyskalyr::Transform& world, LocalPose& displayed) {
+    CYKINE_TRACE_SCOPE("CyKine.PhysicalAnimationController::update");
     bridge_->readBodies(bodies_);
     const cyskalyr::Vec3 gravity = bridge_->gravity();
     const float g = length(gravity);

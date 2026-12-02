@@ -1,5 +1,9 @@
 # CyKine — Versions
 
+## Non publié
+
+- Instrumentation optionnelle CyInsightLib de CyKine : portées CPU, jauges, avertissements, exemple de capture et intégration du package CMake. Les dépendances restent inchangées.
+
 ## 0.2.0 (2026-12-01)
 
 Portage sur la base commune de Cyngine. Incompatible avec la 0.1 (API, unités, format).

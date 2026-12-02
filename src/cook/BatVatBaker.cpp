@@ -1,6 +1,7 @@
 // CyKine — BAT / VAT baking.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/cook/BatVatBaker.h"
+#include "core/Trace.h"
 
 #include <algorithm>
 #include <cyskalyr/core/Math.h>
@@ -102,6 +103,7 @@ float interpolationDivergence(const Skeleton& skeleton, const ClipBake& c, const
 
 Status bakeBatAtlas(const Skeleton& skeleton, std::span<const AnimClip* const> clips, const BatVatBakeSettings& settings,
                     BatAtlas& out, BakeReport* report, const SkinnedMesh* mesh) {
+    CYKINE_TRACE_SCOPE("CyKine.bakeBatAtlas");
     if (clips.empty() || settings.sampleRate <= 0.0f) {
         return Status::InvalidArgument;
     }
@@ -203,6 +205,7 @@ Status bakeBatAtlas(const Skeleton& skeleton, std::span<const AnimClip* const> c
 }
 
 Status bakeVatAtlas(const SkinnedMesh& mesh, const BatAtlas& bat, VatAtlas& out, BakeReport* report) {
+    CYKINE_TRACE_SCOPE("CyKine.bakeVatAtlas");
     Status s = mesh.validate(bat.boneCount());
     if (failed(s)) {
         return s;

@@ -1,6 +1,7 @@
 // CyKine — Inertialization.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include "cykine/graph/Inertializer.h"
+#include "core/Trace.h"
 
 #include <algorithm>
 #include <cmath>
@@ -125,6 +126,7 @@ void Inertializer::startFromPose(const LocalPose& displayed, const LocalPose& ta
 }
 
 void Inertializer::apply(const LocalPose& target, float dt, LocalPose& out) {
+    CYKINE_TRACE_SCOPE("CyKine.Inertializer::apply");
     if (!active_) {
         if (&out != &target) {
             out.copyFrom(target);

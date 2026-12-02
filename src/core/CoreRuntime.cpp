@@ -1,6 +1,7 @@
 // CyKine — Core runtime pieces: aligned memory, frame allocator, job systems, version.
 // Copyright (c) 2026 MrMybal CyberAlien — MIT License.
 #include <cysokl/types/Primitives.h>
+#include "core/Trace.h"
 #include <atomic>
 #include <cstdlib>
 
@@ -76,6 +77,7 @@ void* FrameAllocator::allocate(cysokl::usize size, cysokl::usize alignment) {
 
 // --- Job systems -----------------------------------------------------------
 void InlineJobSystem::parallelFor(cysokl::u32 count, cysokl::u32 grain, RangeJobFn fn, void* context) {
+    CYKINE_TRACE_SCOPE("CyKine.InlineJobSystem::parallelFor");
     if (fn == nullptr || count == 0) {
         return;
     }
@@ -111,6 +113,7 @@ ThreadPoolJobSystem::~ThreadPoolJobSystem() {
 
 namespace {
 void runRange(std::atomic<cysokl::u32>& next, cysokl::u32 count, cysokl::u32 grain, RangeJobFn fn, void* context) {
+    CYKINE_TRACE_SCOPE("CyKine.runRange");
     for (;;) {
         const cysokl::u32 begin = next.fetch_add(grain);
         if (begin >= count) {
@@ -123,6 +126,7 @@ void runRange(std::atomic<cysokl::u32>& next, cysokl::u32 count, cysokl::u32 gra
 }  // namespace
 
 void ThreadPoolJobSystem::workerLoop() {
+    CYKINE_TRACE_THREAD("CyKine.Worker");
     cysokl::u64 seen = 0;
     for (;;) {
         RangeJobFn fn = nullptr;
@@ -154,6 +158,7 @@ void ThreadPoolJobSystem::workerLoop() {
 }
 
 void ThreadPoolJobSystem::parallelFor(cysokl::u32 count, cysokl::u32 grain, RangeJobFn fn, void* context) {
+    CYKINE_TRACE_SCOPE("CyKine.ThreadPoolJobSystem::parallelFor");
     if (fn == nullptr || count == 0) {
         return;
     }
