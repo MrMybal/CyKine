@@ -1,53 +1,83 @@
-# CyKine
+<table width="100%">
+  <tr>
+    <td width="300" align="left" valign="top">
+      <a href="Documentation/Documentation.html#/en/overview">Local manual</a><br>
+      <a href="https://github.com/MrMybal/CyKine">GitHub</a><br><br>
+      <sub>README</sub><br>
+      <a href="README.md">English</a> · <a href="README.fr.md">Français</a>
+    </td>
+    <td width="400" align="center" valign="middle"><strong>CyKine</strong><br><sub>C++20 · Slang</sub></td>
+    <td width="300" align="right" valign="top">
+      <p><sub>License</sub><br><a href="LICENSE"><strong>MIT</strong></a></p>
+      <p><sub>Version</sub><br><a href="VERSION.md"><strong>0.2.0</strong></a><br><sub>Source distribution</sub></p>
+      <sub>Windows x64 · Linux x64 · Android arm64</sub>
+    </td>
+  </tr>
+</table>
 
-**CyKine** is the skeletal animation, procedural rigging, physical animation and unified GPU crowd
-animation library of **Cyngine** — standalone C++20 + Slang, MIT licensed
-(Copyright © 2026 MrMybal CyberAlien).
+<h1 align="center">CyKine</h1>
 
-* **CPU SIMD animation**: topological SoA skeletons, runtime SIMD dispatch
-  (`scalar / sse2 / avx2 / avx512 / neon / sve`, bit-exact parity, no `-march=native`, no fast-math),
-  ACL-style clip compression (static track removal, adaptive Smallest-Three, < 0.5 mm error),
-  animation graph, hierarchical state machines, SyncGroups, BlendSpaces 1D/2D, inertialization,
-  SIMD motion matching.
-* **Rigging**: Two-Bone, Aim/Look-At, FABRIK, full-body IK, foot locking on floors, stairs and
-  90°/180° surfaces, retargeting, secondary motion, morph targets / ARKit-FACS facial rig.
-* **Physical animation (GTA / Euphoria style)**: physics-agnostic `IPhysicsRigBridge`, per-bone PD
-  profiles, balance (center of mass, support polygon, capture point, recovery steps), reflexes
-  (localized hit reaction, catch-fall, head protection), seamless
-  Animation ↔ ActiveRagdoll ↔ FullRagdoll ↔ GetUp transitions.
-* **Unified 4 tiers**: `FullPhysicalRig` / `CpuSkeletonLod` / `GpuBat` / `GpuVat`, all driven by the
-  same 32-byte `GpuAnimDriver`; BAT/VAT atlases baked from the same clips; on-demand promotion
-  `GpuVat → GpuBat → FullPhysicalRig` with < 1 mm discontinuity.
+The C++20 and Slang skeletal animation, procedural rigging, physical animation and GPU crowd library of **Cyngine**, for engine and game developers.
 
-Frame: +X forward, +Y right, +Z up (left-handed), 1 unit = 1 cm. `CyKine::Core` is built on the shared Cyngine base: **CySkalyr 0.10** (maths) and **CySokl 0.2**
-(base types, CPU detection), found by `find_package(CySkalyr 0.10)`. Optional targets: `CyKine::Gltf`
-(vendored cgltf, MIT), `CyKine::CyphysBridge` (Cyphys::Runtime, OFF by default).
+> **0.2.0** — This version changes 0.1 APIs, units and asset format. Read the [version notes and known limits](VERSION.md).
 
-## Build
+## Using CyKine
 
-Requires the installed prefixes of CySkalyr and CySokl next to this repository
-(`../CySkalyr/build/install*`, `../CySokl/build/install*`), in one flavour (static or shared). The
-presets point at them; for Debug and the sanitizers, `python scripts/build_deps.py --variant
-windows-debug|windows-asan|linux-tsan` builds them from their commits into `build/deps/`.
+Import clips from glTF, compress them and share them between CPU characters, physical rigs and GPU crowds. The host manages rendering, navigation and the physics world. Frame: **+X forward, +Y right, +Z up**, left-handed; **1 unit = 1 cm**.
 
-```powershell
-python scripts/build.py --preset windows-x64-tests
-python scripts/validate.py
-```
+## Features
 
-or directly with CMake ≥ 3.24 (`cmake --preset windows-x64-tests`, `portable-tests` for Ninja,
-`android-arm64` with the NDK; the Cyphys 0.3.1 bridge with `windows-x64-cyphys`, `windows-x64-cyphys-shared`,
-`portable-cyphys`, `portable-cyphys-shared` or `android-arm64-cyphys`). Assets use the `.cykine` format 2
-(centimetres, Cyngine frame); CyKine 0.1 files are refused with a message.
+- **CPU animation:** SoA skeletons, SIMD dispatch, adaptive Smallest-Three compression, graphs, state machines, SyncGroups, BlendSpaces and inertialization.
+- **Locomotion and rigging:** SIMD motion matching, Two-Bone/Aim/FABRIK/full-body IK, foot contacts, retargeting, secondary motion and ARKit/FACS facial channels.
+- **Physical animation:** agnostic bridge, per-bone PD profiles, balance, hit reactions, protection and ragdoll/get-up transitions; optional Cyphys adapter.
+- **CPU/GPU crowds:** four tiers, a shared 32-byte driver, BAT/VAT atlases and on-demand promotion.
 
-## Consume
+---
+
+## Installation
+
+Build CyKine from source. The project provides Windows x64 (MSVC 2022), Linux x64 (Ninja) and Android arm64 (NDK) presets. The renderer compiles Slang shaders for its own integration.
+
+After building, install the package with `--install-prefix build/install`, then link it from your application:
 
 ```cmake
-find_package(CyKine CONFIG REQUIRED)
-target_link_libraries(game PRIVATE CyKine::CyKine)   # + CyKine::Gltf / CyKine::CyphysBridge when built
-# Slang: slangc -I ${CyKine_SHADERS_DIR} ...
+find_package(CyKine 0.2 CONFIG REQUIRED)
+target_link_libraries(game PRIVATE CyKine::CyKine)
+# CyKine::Core / CyKine::Cook / CyKine::Gltf / CyKine::CyphysBridge
 ```
 
-Documentation: [docs/Architecture.md](docs/Architecture.md),
-[docs/ConsumerHandoff.md](docs/ConsumerHandoff.md), [docs/Validation.md](docs/Validation.md),
-[docs/ExecutionPlan.md](docs/ExecutionPlan.md). French version: [README.fr.md](README.fr.md).
+## Source, build and dependencies
+
+Requirements: a **C++20** compiler, **CMake ≥ 3.24**, Python 3 for the scripts, and **CySkalyr 0.10** / **CySokl 0.2** installed in sibling checkouts. Windows presets expect `../CySkalyr/build/install` and `../CySokl/build/install`; Linux uses `install-linux`. Supply `CMAKE_PREFIX_PATH` for other locations. Keep static/shared flavours consistent in the process.
+
+```bash
+git clone https://github.com/MrMybal/CyKine.git
+cd CyKine
+python scripts/build.py --preset windows-x64-tests --install-prefix build/install
+```
+
+On Linux, use `--preset portable-tests`. `windows-x64-tests-shared` and `portable-tests-shared` select shared dependencies. For Android: `python scripts/build_android.py`. Test presets enable the glTF importer; the **Cyphys 0.3.1** adapter remains optional (`CYKINE_ENABLE_CYPHYS=OFF`). CMake configuration downloads no dependencies.
+
+Open [Documentation/Documentation.html](Documentation/Documentation.html#/en/overview) after cloning or from the installed package: the complete reader works locally without a server. GitHub displays HTML as source; clone the repository to read the manual.
+
+---
+
+## License
+
+CyKine uses the [MIT license](LICENSE). Copyright © 2026 MrMybal CyberAlien.
+
+| Library · source | License · terms | Use / scope |
+| --- | --- | --- |
+| [CySkalyr 0.10](https://github.com/MrMybal/CySkalyr) | [MIT](https://github.com/MrMybal/CySkalyr/blob/main/LICENSE) | Mathematics, required |
+| [CySokl 0.2](https://github.com/MrMybal/CySokl) | [MIT](https://github.com/MrMybal/CySokl/blob/main/LICENSE) | Types and CPU detection, required |
+| [cgltf 1.15](https://github.com/jkuhlmann/cgltf) | [MIT](third_party/licenses/cgltf.LICENSE.txt) | Optional vendored glTF importer |
+| [Cyphys 0.3.1](https://github.com/MrMybal/Cyphys) | [MIT](https://github.com/MrMybal/Cyphys/blob/main/LICENSE) | Optional physics adapter; retain its third-party notices |
+| [CyDoc 0.2.0](https://github.com/MrMybal/CyDoc) | [MIT](Documentation/DocData/assets/notices/CyDoc.LICENSE.txt) | Manual reader only |
+| [marked](https://github.com/markedjs/marked) / [PrismJS](https://github.com/PrismJS/prism) / [esbuild](https://github.com/evanw/esbuild) | [MIT: marked](Documentation/DocData/assets/notices/marked.LICENSE.txt) · [PrismJS](Documentation/DocData/assets/notices/prismjs.LICENSE.txt) · [esbuild](Documentation/DocData/assets/notices/esbuild.LICENSE.txt) | Manual generation only; notices in the npm toolchain |
+
+Preserve the complete notices distributed with the components. This table is their index.
+
+## References
+
+- [Manual](Documentation/Documentation.html#/en/overview) · [Version notes](VERSION.md)
+- [Repository](https://github.com/MrMybal/CyKine) · [Issues](https://github.com/MrMybal/CyKine/issues)

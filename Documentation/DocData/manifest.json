@@ -1,0 +1,1502 @@
+{
+  "schemaVersion": 1,
+  "name": "CyKine",
+  "version": "0.2.0",
+  "defaultLocale": "en",
+  "locales": [
+    {
+      "code": "en",
+      "label": "English"
+    },
+    {
+      "code": "fr",
+      "label": "Français"
+    }
+  ],
+  "aliases": {},
+  "pages": [
+    {
+      "id": "animation",
+      "title": "Animation graphs and motion matching",
+      "description": "Blend clips, synchronize locomotion and transition between motion samples.",
+      "section": "CyKine",
+      "order": 30,
+      "parent": "overview",
+      "revision": "1",
+      "locale": "en",
+      "html": "<h2 id=\"graph\">Graphs and states<a class=\"heading-anchor\" href=\"#/en/animation/graph\" aria-label=\"Link to Graphs and states\">#</a></h2><p>Build an <code>AnimGraph</code> from clip, 1D/2D BlendSpace, two-way blend, layered, additive and state-machine nodes, then compile it before creating instances. A compiled graph uses a flat node table. Allocate each instance&#39;s pose stack before evaluation.</p>\n<p>State-machine parameters are float, bool or trigger values. Conditions combine with AND; transitions support normalized exit times, priorities, any-state transitions and interruption. Choose Crossfade, Inertialize or Immediate according to the desired continuity.</p>\n<h2 id=\"sync\">Synchronization and events<a class=\"heading-anchor\" href=\"#/en/animation/sync\" aria-label=\"Link to Synchronization and events\">#</a></h2><p>Use SyncGroups for locomotion clips that must agree on phase. The highest-weight member leads the shared phase accumulator. Marker mode aligns authored segments such as left/right foot contacts; normalized mode aligns the whole cycle. Notifies include instant events and Begin/End windows. Equal-time events and markers retain source order. Filter low-weight footstep events in the audio consumer when appropriate.</p>\n<h2 id=\"inertial\">Inertialization<a class=\"heading-anchor\" href=\"#/en/animation/inertial\" aria-label=\"Link to Inertialization\">#</a></h2><p><code>Inertializer</code> captures the offset and velocity between outgoing and incoming poses, then decays them with a quintic or cubic curve. It avoids evaluating two complete graphs throughout a transition. <code>start()</code> uses previous poses; <code>startFromPose()</code> starts with zero offset velocity and is used for GPU promotion and get-up transitions. Preserve pose history and use a consistent timestep.</p>\n<h2 id=\"matching\">Motion matching<a class=\"heading-anchor\" href=\"#/en/animation/matching\" aria-label=\"Link to Motion matching\">#</a></h2><p><code>MotionDbBuilder</code> samples clips into 27-dimensional root-space features: foot positions/velocities, hip velocity and predicted trajectory positions/directions. <code>MotionMatchingController</code> searches weighted normalized features at <code>searchInterval</code>, applies continuation bias and excludes nearby frames of the current clip. <code>trajectoryHalflife</code> controls trajectory smoothing. Each selected jump starts inertialization.</p>\n<p>Prepare the database during cooking and feed trajectory goals from navigation. See <code>examples/MotionMatchingAndIkDemo.cpp</code> in the source distribution for the combined workflow.</p>\n",
+      "text": "Graphs and states # Build an AnimGraph from clip, 1D/2D BlendSpace, two-way blend, layered, additive and state-machine nodes, then compile it before creating instances. A compiled graph uses a flat node table. Allocate each instance's pose stack before evaluation. State-machine parameters are float, bool or trigger values. Conditions combine with AND; transitions support normalized exit times, priorities, any-state transitions and interruption. Choose Crossfade, Inertialize or Immediate according to the desired continuity. Synchronization and events # Use SyncGroups for locomotion clips that must agree on phase. The highest-weight member leads the shared phase accumulator. Marker mode aligns authored segments such as left/right foot contacts; normalized mode aligns the whole cycle. Notifies include instant events and Begin/End windows. Equal-time events and markers retain source order. Filter low-weight footstep events in the audio consumer when appropriate. Inertialization # Inertializer captures the offset and velocity between outgoing and incoming poses, then decays them with a quintic or cubic curve. It avoids evaluating two complete graphs throughout a transition. start() uses previous poses; startFromPose() starts with zero offset velocity and is used for GPU promotion and get-up transitions. Preserve pose history and use a consistent timestep. Motion matching # MotionDbBuilder samples clips into 27-dimensional root-space features: foot positions/velocities, hip velocity and predicted trajectory positions/directions. MotionMatchingController searches weighted normalized features at searchInterval , applies continuation bias and excludes nearby frames of the current clip. trajectoryHalflife controls trajectory smoothing. Each selected jump starts inertialization. Prepare the database during cooking and feed trajectory goals from navigation. See examples/MotionMatchingAndIkDemo.cpp in the source distribution for the combined workflow.",
+      "headings": [
+        {
+          "id": "graph",
+          "text": "Graphs and states",
+          "level": 2
+        },
+        {
+          "id": "sync",
+          "text": "Synchronization and events",
+          "level": 2
+        },
+        {
+          "id": "inertial",
+          "text": "Inertialization",
+          "level": 2
+        },
+        {
+          "id": "matching",
+          "text": "Motion matching",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "graph",
+          "start": 20,
+          "end": 528
+        },
+        {
+          "anchor": "sync",
+          "start": 558,
+          "end": 972
+        },
+        {
+          "anchor": "inertial",
+          "start": 991,
+          "end": 1372
+        },
+        {
+          "anchor": "matching",
+          "start": 1391,
+          "end": 1972
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [],
+      "links": [],
+      "kind": "guide"
+    },
+    {
+      "id": "api",
+      "title": "Public API map",
+      "description": "Find public headers, functions, data types and package exports.",
+      "section": "CyKine",
+      "order": 80,
+      "parent": "overview",
+      "revision": "1",
+      "locale": "en",
+      "html": "<h2 id=\"headers\">Includes and targets<a class=\"heading-anchor\" href=\"#/en/api/headers\" aria-label=\"Link to Includes and targets\">#</a></h2><p>Include <code>cykine/CyKine.h</code> for Core. Optional APIs have separate includes and link targets:</p>\n<table>\n<thead>\n<tr>\n<th>Include</th>\n<th>Target</th>\n<th>Main entry points</th>\n</tr>\n</thead>\n<tbody><tr>\n<td><code>cykine/skeleton/Skeleton.h</code></td>\n<td>Core</td>\n<td><code>Skeleton::build</code>, topological bone indices</td>\n</tr>\n<tr>\n<td><code>cykine/skeleton/Pose.h</code></td>\n<td>Core</td>\n<td><code>LocalPose</code>, <code>ModelPose</code>, <code>SkinPalette</code>, <code>localToModel</code>, <code>buildSkinPalette</code></td>\n</tr>\n<tr>\n<td><code>cykine/clip/ClipSampler.h</code></td>\n<td>Core</td>\n<td><code>ClipSampler::create</code>, <code>sample</code>, <code>sampleCurves</code>, <code>rootMotionDelta</code></td>\n</tr>\n<tr>\n<td><code>cykine/graph/AnimGraph.h</code></td>\n<td>Core</td>\n<td><code>AnimGraph</code>, <code>AnimGraphInstance</code></td>\n</tr>\n<tr>\n<td><code>cykine/locomotion/MotionMatcher.h</code></td>\n<td>Core</td>\n<td><code>MotionMatchingController</code></td>\n</tr>\n<tr>\n<td><code>cykine/cook/ClipCompressor.h</code></td>\n<td>Cook</td>\n<td><code>compressClip</code>, <code>measureClipError</code></td>\n</tr>\n<tr>\n<td><code>cykine/cook/BatVatBaker.h</code></td>\n<td>Cook</td>\n<td>BAT/VAT cooking</td>\n</tr>\n<tr>\n<td><code>cykine/cook/BinaryCodec.h</code></td>\n<td>Core</td>\n<td><code>CykineAsset</code>, binary readers/writers</td>\n</tr>\n<tr>\n<td><code>cykine/io/GltfAnimImporter.h</code></td>\n<td>Gltf</td>\n<td><code>importGltfFile</code>, <code>importGltfMemory</code></td>\n</tr>\n<tr>\n<td><code>cykine/bridge/CyphysBridge.h</code></td>\n<td>CyphysBridge</td>\n<td><code>CyphysRigBridge</code>, <code>CyphysTerrainRaycaster</code></td>\n</tr>\n</tbody></table>\n<p>Target names use the <code>CyKine::</code> prefix. Types are explicitly <code>cyskalyr::Vec3</code>, <code>Quat</code>, <code>Transform</code>, <code>Mat3x4</code> and <code>DualQuat</code>; integer/size types use <code>cysokl::</code>. No CyKine math aliases are provided.</p>\n<h2 id=\"functions\">Pose and clip functions<a class=\"heading-anchor\" href=\"#/en/api/functions\" aria-label=\"Link to Pose and clip functions\">#</a></h2><div class=\"code-block\"><div class=\"code-toolbar\"><span>cpp</span><button type=\"button\" data-copy-code>Copy</button></div><pre><code class=\"language-cpp\"><span class=\"code-line\" id=\"L1\" data-line=\"1\">Status <span class=\"token function\">compressClip</span><span class=\"token punctuation\">(</span><span class=\"token keyword\">const</span> Skeleton<span class=\"token operator\">&amp;</span> skeleton<span class=\"token punctuation\">,</span> <span class=\"token keyword\">const</span> RawAnimClip<span class=\"token operator\">&amp;</span> raw<span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L2\" data-line=\"2\">                    <span class=\"token keyword\">const</span> CompressionSettings<span class=\"token operator\">&amp;</span> settings<span class=\"token punctuation\">,</span> AnimClip<span class=\"token operator\">&amp;</span> out<span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L3\" data-line=\"3\">                    CompressionReport<span class=\"token operator\">*</span> report <span class=\"token operator\">=</span> <span class=\"token keyword\">nullptr</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L4\" data-line=\"4\"><span class=\"token keyword\">void</span> <span class=\"token function\">localToModel</span><span class=\"token punctuation\">(</span><span class=\"token keyword\">const</span> Skeleton<span class=\"token operator\">&amp;</span> skeleton<span class=\"token punctuation\">,</span> <span class=\"token keyword\">const</span> LocalPose<span class=\"token operator\">&amp;</span> local<span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L5\" data-line=\"5\">                  ModelPose<span class=\"token operator\">&amp;</span> model<span class=\"token punctuation\">,</span> cysokl<span class=\"token double-colon punctuation\">::</span>u32 lod <span class=\"token operator\">=</span> <span class=\"token number\">0</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L6\" data-line=\"6\"><span class=\"token keyword\">void</span> <span class=\"token function\">buildSkinPalette</span><span class=\"token punctuation\">(</span><span class=\"token keyword\">const</span> Skeleton<span class=\"token operator\">&amp;</span> skeleton<span class=\"token punctuation\">,</span> <span class=\"token keyword\">const</span> ModelPose<span class=\"token operator\">&amp;</span> model<span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L7\" data-line=\"7\">                      SkinPalette<span class=\"token operator\">&amp;</span> palette<span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L8\" data-line=\"8\">Status <span class=\"token function\">loadCykineFile</span><span class=\"token punctuation\">(</span><span class=\"token keyword\">const</span> std<span class=\"token double-colon punctuation\">::</span>string<span class=\"token operator\">&amp;</span> path<span class=\"token punctuation\">,</span> CykineAsset<span class=\"token operator\">&amp;</span> out<span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L9\" data-line=\"9\">                      std<span class=\"token double-colon punctuation\">::</span>string<span class=\"token operator\">*</span> message <span class=\"token operator\">=</span> <span class=\"token keyword\">nullptr</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span></code></pre></div><p>Allocate output poses for the skeleton before evaluation. Check status with <code>failed()</code> / <code>succeeded()</code>. Compression requires Cook; reading containers requires Core. Keep skeletons and clips alive while objects hold references to them.</p>\n<h2 id=\"exports\">Exported package information<a class=\"heading-anchor\" href=\"#/en/api/exports\" aria-label=\"Link to Exported package information\">#</a></h2><p>The package exports <code>CyKine_SHADERS_DIR</code>, <code>CyKine_SHADER_INCLUDE_DIRS</code>, <code>CyKine_HAS_COOK</code>, <code>CyKine_HAS_GLTF</code> and <code>CyKine_HAS_CYPHYS_BRIDGE</code>. <code>CyKine::GpuShaders</code> carries the <code>CYKINE_SHADERS_DIR</code> property. <code>versionString()</code> returns the linked library version; <code>libraryFloatEnvironmentIsStrict()</code> reports its floating-point compilation mode.</p>\n",
+      "text": "Includes and targets # Include cykine/CyKine.h for Core. Optional APIs have separate includes and link targets: Include Target Main entry points cykine/skeleton/Skeleton.h Core Skeleton::build , topological bone indices cykine/skeleton/Pose.h Core LocalPose , ModelPose , SkinPalette , localToModel , buildSkinPalette cykine/clip/ClipSampler.h Core ClipSampler::create , sample , sampleCurves , rootMotionDelta cykine/graph/AnimGraph.h Core AnimGraph , AnimGraphInstance cykine/locomotion/MotionMatcher.h Core MotionMatchingController cykine/cook/ClipCompressor.h Cook compressClip , measureClipError cykine/cook/BatVatBaker.h Cook BAT/VAT cooking cykine/cook/BinaryCodec.h Core CykineAsset , binary readers/writers cykine/io/GltfAnimImporter.h Gltf importGltfFile , importGltfMemory cykine/bridge/CyphysBridge.h CyphysBridge CyphysRigBridge , CyphysTerrainRaycaster Target names use the CyKine:: prefix. Types are explicitly cyskalyr::Vec3 , Quat , Transform , Mat3x4 and DualQuat ; integer/size types use cysokl:: . No CyKine math aliases are provided. Pose and clip functions # cpp Copy Status compressClip ( const Skeleton & skeleton , const RawAnimClip & raw , const CompressionSettings & settings , AnimClip & out , CompressionReport * report = nullptr ) ; void localToModel ( const Skeleton & skeleton , const LocalPose & local , ModelPose & model , cysokl :: u32 lod = 0 ) ; void buildSkinPalette ( const Skeleton & skeleton , const ModelPose & model , SkinPalette & palette ) ; Status loadCykineFile ( const std :: string & path , CykineAsset & out , std :: string * message = nullptr ) ; Allocate output poses for the skeleton before evaluation. Check status with failed() / succeeded() . Compression requires Cook; reading containers requires Core. Keep skeletons and clips alive while objects hold references to them. Exported package information # The package exports CyKine_SHADERS_DIR , CyKine_SHADER_INCLUDE_DIRS , CyKine_HAS_COOK , CyKine_HAS_GLTF and CyKine_HAS_CYPHYS_BRIDGE . CyKine::GpuShaders carries the CYKINE_SHADERS_DIR property. versionString() returns the linked library version; libraryFloatEnvironmentIsStrict() reports its floating-point compilation mode. Status compressClip(const Skeleton& skeleton, const RawAnimClip& raw, const CompressionSettings& settings, AnimClip& out, CompressionReport* report = nullptr); void localToModel(const Skeleton& skeleton, const LocalPose& local, ModelPose& model, cysokl::u32 lod = 0); void buildSkinPalette(const Skeleton& skeleton, const ModelPose& model, SkinPalette& palette); Status loadCykineFile(const std::string& path, CykineAsset& out, std::string* message = nullptr);",
+      "headings": [
+        {
+          "id": "headers",
+          "text": "Includes and targets",
+          "level": 2
+        },
+        {
+          "id": "functions",
+          "text": "Pose and clip functions",
+          "level": 2
+        },
+        {
+          "id": "exports",
+          "text": "Exported package information",
+          "level": 2
+        }
+      ],
+      "anchors": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L6",
+        "L7",
+        "L8",
+        "L9"
+      ],
+      "searchSections": [
+        {
+          "anchor": "headers",
+          "start": 23,
+          "end": 1054
+        },
+        {
+          "anchor": "functions",
+          "start": 1081,
+          "end": 1829
+        },
+        {
+          "anchor": "exports",
+          "start": 1861,
+          "end": 2186
+        }
+      ],
+      "languages": [
+        "cpp"
+      ],
+      "code": "Status compressClip(const Skeleton& skeleton, const RawAnimClip& raw,\n                    const CompressionSettings& settings, AnimClip& out,\n                    CompressionReport* report = nullptr);\nvoid localToModel(const Skeleton& skeleton, const LocalPose& local,\n                  ModelPose& model, cysokl::u32 lod = 0);\nvoid buildSkinPalette(const Skeleton& skeleton, const ModelPose& model,\n                      SkinPalette& palette);\nStatus loadCykineFile(const std::string& path, CykineAsset& out,\n                      std::string* message = nullptr);",
+      "assets": [],
+      "links": [],
+      "kind": "guide"
+    },
+    {
+      "id": "assets",
+      "title": "Import, compression and binary assets",
+      "description": "Convert glTF, compress clips and load format 2 containers.",
+      "section": "CyKine",
+      "order": 70,
+      "parent": "overview",
+      "revision": "1",
+      "locale": "en",
+      "html": "<h2 id=\"import\">Import glTF<a class=\"heading-anchor\" href=\"#/en/assets/import\" aria-label=\"Link to Import glTF\">#</a></h2><p>Enable <code>CYKINE_BUILD_GLTF</code>, link <code>CyKine::Gltf</code> and include <code>cykine/io/GltfAnimImporter.h</code>. <code>importGltfFile</code> resolves external buffers; <code>importGltfMemory</code> accepts GLB or JSON with data URIs. The importer produces a topologically sorted skeleton, raw clips, a skinned mesh and optional sparse morph targets. Inspect <code>GltfImportResult::warnings</code> after import.</p>\n<p><code>GltfImportSettings::unitScale</code> is <strong>metres per source unit</strong>: use 1 for ordinary glTF and 0.01 for centimetre-authored input. The importer then converts to the Cyngine frame and cm. Set <code>skinIndex</code>, <code>sampleRate</code>, root-motion and loop settings for the intended asset.</p>\n<h2 id=\"compression\">Compress clips<a class=\"heading-anchor\" href=\"#/en/assets/compression\" aria-label=\"Link to Compress clips\">#</a></h2><p>Link <code>CyKine::Cook</code> and call <code>compressClip(skeleton, raw, settings, clip, &amp;report)</code>. Tracks must be in skeleton order. <code>CompressionSettings::tolerance</code> defaults to 0.05 cm; rotations use adaptive Smallest-Three, translations/scales use range reduction and static tracks are removed. Check the returned <code>Status</code>; <code>NotConverged</code> means the requested tolerance was not met. <code>report.maxError</code> measures model-space virtual-vertex error at key frames, in cm; validate your own interpolation requirements too.</p>\n<h2 id=\"format\">Store and load<a class=\"heading-anchor\" href=\"#/en/assets/format\" aria-label=\"Link to Store and load\">#</a></h2><p><code>CykineAsset</code> groups typed sections. Use <code>saveCykineFile</code> / <code>loadCykineFile</code> for paths, or <code>writeCykine</code> / <code>readCykine</code> for byte buffers. Runtime loading belongs to Core. Format 2 is little-endian, field-by-field, with a 24-byte header and an FNV-1a payload checksum. Sections include <code>SKEL</code>, <code>CLIP</code>, <code>MDB0</code>, <code>BAT0</code>, <code>VAT0</code> and <code>MRPH</code>; unknown sections are preserved. The checksum detects corruption, not authenticity.</p>\n<p><code>AnimClip::compressedSizeBytes()</code> counts the serialized CLIP section excluding its name, independently of platform container sizes.</p>\n<h2 id=\"compatibility\">Upgrade from format 1<a class=\"heading-anchor\" href=\"#/en/assets/compatibility\" aria-label=\"Link to Upgrade from format 1\">#</a></h2><p>Format 1 used metres and a different frame. CyKine 0.2 refuses it with <code>Status::VersionMismatch</code>; it does not convert it automatically. Pass a message string to the reader to obtain the explanation, then import the original glTF and recook. <code>peekCykineFormat(bytes)</code> inspects the header before full loading.</p>\n",
+      "text": "Import glTF # Enable CYKINE_BUILD_GLTF , link CyKine::Gltf and include cykine/io/GltfAnimImporter.h . importGltfFile resolves external buffers; importGltfMemory accepts GLB or JSON with data URIs. The importer produces a topologically sorted skeleton, raw clips, a skinned mesh and optional sparse morph targets. Inspect GltfImportResult::warnings after import. GltfImportSettings::unitScale is metres per source unit : use 1 for ordinary glTF and 0.01 for centimetre-authored input. The importer then converts to the Cyngine frame and cm. Set skinIndex , sampleRate , root-motion and loop settings for the intended asset. Compress clips # Link CyKine::Cook and call compressClip(skeleton, raw, settings, clip, &report) . Tracks must be in skeleton order. CompressionSettings::tolerance defaults to 0.05 cm; rotations use adaptive Smallest-Three, translations/scales use range reduction and static tracks are removed. Check the returned Status ; NotConverged means the requested tolerance was not met. report.maxError measures model-space virtual-vertex error at key frames, in cm; validate your own interpolation requirements too. Store and load # CykineAsset groups typed sections. Use saveCykineFile / loadCykineFile for paths, or writeCykine / readCykine for byte buffers. Runtime loading belongs to Core. Format 2 is little-endian, field-by-field, with a 24-byte header and an FNV-1a payload checksum. Sections include SKEL , CLIP , MDB0 , BAT0 , VAT0 and MRPH ; unknown sections are preserved. The checksum detects corruption, not authenticity. AnimClip::compressedSizeBytes() counts the serialized CLIP section excluding its name, independently of platform container sizes. Upgrade from format 1 # Format 1 used metres and a different frame. CyKine 0.2 refuses it with Status::VersionMismatch ; it does not convert it automatically. Pass a message string to the reader to obtain the explanation, then import the original glTF and recook. peekCykineFormat(bytes) inspects the header before full loading.",
+      "headings": [
+        {
+          "id": "import",
+          "text": "Import glTF",
+          "level": 2
+        },
+        {
+          "id": "compression",
+          "text": "Compress clips",
+          "level": 2
+        },
+        {
+          "id": "format",
+          "text": "Store and load",
+          "level": 2
+        },
+        {
+          "id": "compatibility",
+          "text": "Upgrade from format 1",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "import",
+          "start": 14,
+          "end": 622
+        },
+        {
+          "anchor": "compression",
+          "start": 640,
+          "end": 1131
+        },
+        {
+          "anchor": "format",
+          "start": 1149,
+          "end": 1680
+        },
+        {
+          "anchor": "compatibility",
+          "start": 1705,
+          "end": 2009
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [],
+      "links": [],
+      "kind": "guide"
+    },
+    {
+      "id": "gpu",
+      "title": "GPU crowds and animation tiers",
+      "description": "Bake BAT/VAT atlases and promote agents between GPU and CPU evaluation.",
+      "section": "CyKine",
+      "order": 60,
+      "parent": "overview",
+      "revision": "1",
+      "locale": "en",
+      "html": "<h2 id=\"tiers\">Four tiers, one driver<a class=\"heading-anchor\" href=\"#/en/gpu/tiers\" aria-label=\"Link to Four tiers, one driver\">#</a></h2><table>\n<thead>\n<tr>\n<th>Tier</th>\n<th>Evaluation</th>\n</tr>\n</thead>\n<tbody><tr>\n<td><code>FullPhysicalRig</code></td>\n<td>CPU graph/motion matching, IK, physics and morphs</td>\n</tr>\n<tr>\n<td><code>CpuSkeletonLod</code></td>\n<td>CPU skeleton LOD and reduced update frequency</td>\n</tr>\n<tr>\n<td><code>GpuBat</code></td>\n<td>GPU bone animation texture/buffer evaluation and skinning</td>\n</tr>\n<tr>\n<td><code>GpuVat</code></td>\n<td>GPU vertex animation, without CPU bones or runtime skinning</td>\n</tr>\n</tbody></table>\n<p>All agents share the 32-byte, 16-byte-aligned <code>GpuAnimDriver</code> layout from <code>cykine/shared/GpuAnimDriver.h</code>. Times A/B are normalized. <code>AnimTierManager</code> chooses desired tiers from distance, speed and hysteresis, then updates drivers.</p>\n<h2 id=\"atlas\">Bake and upload<a class=\"heading-anchor\" href=\"#/en/gpu/atlas\" aria-label=\"Link to Bake and upload\">#</a></h2><p><code>BatVatBaker</code> produces both atlases from the same clips. BAT stores a skinning dual quaternion as eight snorm16 values: 16 bytes/bone/frame. VAT stores position deltas and octahedral normals: 8 bytes/vertex/frame. VAT is baked from decoded BAT frames. Adaptive sampling uses <code>interpolationTolerance</code> in cm.</p>\n<p>Upload <code>BatAtlas::gpuBuffer()</code>, <code>VatAtlas::gpuBuffer()</code> and <code>AnimTierManager::drivers()</code>, along with descriptors and influence records. Keep atlas clip tables consistent with driver clip indices.</p>\n<h2 id=\"promotion\">Promote without a discontinuity<a class=\"heading-anchor\" href=\"#/en/gpu/promotion\" aria-label=\"Link to Promote without a discontinuity\">#</a></h2><p><code>OnDemandPromoter</code> decodes the current BAT pose into a CPU slot and starts inertialization from that exact pose. CPU-to-GPU demotion first converges to the BAT pose, then releases the CPU slot. Preallocate enough slots for the desired CPU population. Apply host IK/physics after CPU animation evaluation.</p>\n<h2 id=\"shaders\">Compile the shaders<a class=\"heading-anchor\" href=\"#/en/gpu/shaders\" aria-label=\"Link to Compile the shaders\">#</a></h2><p>Use <code>slangc -I ${CyKine_SHADERS_DIR}</code>. Installed files live under <code>share/CyKine/shaders/cykine/</code>, with shared headers in <code>cykine/shared/</code>. Entry points are <code>cykBatEvalMain</code>, <code>cykVatEvalMain</code> and <code>cykSkinningMain</code>.</p>\n<p>Define <code>CYK_NO_ENTRY_POINTS</code> to import functions only, or <code>CYK_ATLAS_BUFFER RWByteAddressBuffer</code> for a compatible bindless heap. Route by <code>driver.flags &amp; kDriverTierMask</code>: a VAT agent blending through BAT carries <code>GpuBat | kDriverFlagVatViaBat</code>. See <code>examples/UnifiedTierPromotionBatVat.cpp</code>.</p>\n",
+      "text": "Four tiers, one driver # Tier Evaluation FullPhysicalRig CPU graph/motion matching, IK, physics and morphs CpuSkeletonLod CPU skeleton LOD and reduced update frequency GpuBat GPU bone animation texture/buffer evaluation and skinning GpuVat GPU vertex animation, without CPU bones or runtime skinning All agents share the 32-byte, 16-byte-aligned GpuAnimDriver layout from cykine/shared/GpuAnimDriver.h . Times A/B are normalized. AnimTierManager chooses desired tiers from distance, speed and hysteresis, then updates drivers. Bake and upload # BatVatBaker produces both atlases from the same clips. BAT stores a skinning dual quaternion as eight snorm16 values: 16 bytes/bone/frame. VAT stores position deltas and octahedral normals: 8 bytes/vertex/frame. VAT is baked from decoded BAT frames. Adaptive sampling uses interpolationTolerance in cm. Upload BatAtlas::gpuBuffer() , VatAtlas::gpuBuffer() and AnimTierManager::drivers() , along with descriptors and influence records. Keep atlas clip tables consistent with driver clip indices. Promote without a discontinuity # OnDemandPromoter decodes the current BAT pose into a CPU slot and starts inertialization from that exact pose. CPU-to-GPU demotion first converges to the BAT pose, then releases the CPU slot. Preallocate enough slots for the desired CPU population. Apply host IK/physics after CPU animation evaluation. Compile the shaders # Use slangc -I ${CyKine_SHADERS_DIR} . Installed files live under share/CyKine/shaders/cykine/ , with shared headers in cykine/shared/ . Entry points are cykBatEvalMain , cykVatEvalMain and cykSkinningMain . Define CYK_NO_ENTRY_POINTS to import functions only, or CYK_ATLAS_BUFFER RWByteAddressBuffer for a compatible bindless heap. Route by driver.flags & kDriverTierMask : a VAT agent blending through BAT carries GpuBat | kDriverFlagVatViaBat . See examples/UnifiedTierPromotionBatVat.cpp .",
+      "headings": [
+        {
+          "id": "tiers",
+          "text": "Four tiers, one driver",
+          "level": 2
+        },
+        {
+          "id": "atlas",
+          "text": "Bake and upload",
+          "level": 2
+        },
+        {
+          "id": "promotion",
+          "text": "Promote without a discontinuity",
+          "level": 2
+        },
+        {
+          "id": "shaders",
+          "text": "Compile the shaders",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "tiers",
+          "start": 25,
+          "end": 526
+        },
+        {
+          "anchor": "atlas",
+          "start": 545,
+          "end": 1039
+        },
+        {
+          "anchor": "promotion",
+          "start": 1074,
+          "end": 1376
+        },
+        {
+          "anchor": "shaders",
+          "start": 1399,
+          "end": 1891
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [],
+      "links": [],
+      "kind": "guide"
+    },
+    {
+      "id": "integration",
+      "title": "Integrate a character",
+      "description": "Link the installed package and evaluate a first pose.",
+      "section": "CyKine",
+      "order": 20,
+      "parent": "overview",
+      "revision": "1",
+      "locale": "en",
+      "html": "<h2 id=\"cmake\">Link the package<a class=\"heading-anchor\" href=\"#/en/integration/cmake\" aria-label=\"Link to Link the package\">#</a></h2><p>Add the installed CyKine, CySkalyr and CySokl prefixes to <code>CMAKE_PREFIX_PATH</code>. Use this <code>CMakeLists.txt</code> beside a <code>main.cpp</code>:</p>\n<div class=\"code-block\"><div class=\"code-toolbar\"><span>cmake</span><button type=\"button\" data-copy-code>Copy</button></div><pre><code class=\"language-cmake\"><span class=\"code-line\" id=\"L1\" data-line=\"1\"><span class=\"token keyword\">cmake_minimum_required</span><span class=\"token punctuation\">(</span><span class=\"token property\">VERSION</span> <span class=\"token number\">3.24</span><span class=\"token punctuation\">)</span></span><span class=\"code-line\" id=\"L2\" data-line=\"2\"><span class=\"token keyword\">project</span><span class=\"token punctuation\">(</span>Character LANGUAGES CXX<span class=\"token punctuation\">)</span></span><span class=\"code-line\" id=\"L3\" data-line=\"3\"><span class=\"token keyword\">find_package</span><span class=\"token punctuation\">(</span>CyKine <span class=\"token number\">0.2</span> CONFIG REQUIRED<span class=\"token punctuation\">)</span></span><span class=\"code-line\" id=\"L4\" data-line=\"4\"><span class=\"token keyword\">add_executable</span><span class=\"token punctuation\">(</span>character main.cpp<span class=\"token punctuation\">)</span></span><span class=\"code-line\" id=\"L5\" data-line=\"5\"><span class=\"token keyword\">target_compile_features</span><span class=\"token punctuation\">(</span>character <span class=\"token namespace\">PRIVATE</span> <span class=\"token property\">cxx_std_20</span><span class=\"token punctuation\">)</span></span><span class=\"code-line\" id=\"L6\" data-line=\"6\"><span class=\"token keyword\">target_link_libraries</span><span class=\"token punctuation\">(</span>character <span class=\"token namespace\">PRIVATE</span> <span class=\"token inserted class-name\">CyKine::CyKine</span><span class=\"token punctuation\">)</span></span></code></pre></div><p><code>CyKine::CyKine</code> aggregates Core, Cook when enabled, and GpuShaders. Link only <code>CyKine::Core</code> when the application loads prebuilt assets and does not cook them. Optional <code>CyKine::Gltf</code> and <code>CyKine::CyphysBridge</code> require their own headers and targets.</p>\n<h2 id=\"pose\">Evaluate a pose<a class=\"heading-anchor\" href=\"#/en/integration/pose\" aria-label=\"Link to Evaluate a pose\">#</a></h2><p>This complete example creates a two-bone skeleton with a child 100 cm above the root, compresses a rotating clip and evaluates a skin palette:</p>\n<div class=\"code-block\"><div class=\"code-toolbar\"><span>cpp</span><button type=\"button\" data-copy-code>Copy</button></div><pre><code class=\"language-cpp\"><span class=\"code-line\" id=\"code-2-L1\" data-line=\"1\"><span class=\"token macro property\"><span class=\"token directive-hash\">#</span><span class=\"token directive keyword\">include</span> <span class=\"token string\">&lt;cykine/CyKine.h></span></span></span><span class=\"code-line\" id=\"code-2-L2\" data-line=\"2\"><span class=\"token macro property\"><span class=\"token directive-hash\">#</span><span class=\"token directive keyword\">include</span> <span class=\"token string\">&lt;cykine/cook/ClipCompressor.h></span></span></span><span class=\"code-line\" id=\"code-2-L3\" data-line=\"3\"><span class=\"token macro property\"><span class=\"token directive-hash\">#</span><span class=\"token directive keyword\">include</span> <span class=\"token string\">&lt;vector></span></span></span><span class=\"code-line\" id=\"code-2-L4\" data-line=\"4\"> </span><span class=\"code-line\" id=\"code-2-L5\" data-line=\"5\"><span class=\"token keyword\">int</span> <span class=\"token function\">main</span><span class=\"token punctuation\">(</span><span class=\"token punctuation\">)</span> <span class=\"token punctuation\">{</span></span><span class=\"code-line\" id=\"code-2-L6\" data-line=\"6\">    <span class=\"token keyword\">using</span> <span class=\"token keyword\">namespace</span> cykine<span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L7\" data-line=\"7\">    std<span class=\"token double-colon punctuation\">::</span>vector<span class=\"token operator\">&lt;</span>BoneDesc<span class=\"token operator\">></span> <span class=\"token function\">bones</span><span class=\"token punctuation\">(</span><span class=\"token number\">2</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L8\" data-line=\"8\">    bones<span class=\"token punctuation\">[</span><span class=\"token number\">0</span><span class=\"token punctuation\">]</span><span class=\"token punctuation\">.</span>name <span class=\"token operator\">=</span> <span class=\"token string\">\"root\"</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L9\" data-line=\"9\">    bones<span class=\"token punctuation\">[</span><span class=\"token number\">1</span><span class=\"token punctuation\">]</span><span class=\"token punctuation\">.</span>name <span class=\"token operator\">=</span> <span class=\"token string\">\"child\"</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L10\" data-line=\"10\">    bones<span class=\"token punctuation\">[</span><span class=\"token number\">1</span><span class=\"token punctuation\">]</span><span class=\"token punctuation\">.</span>parent <span class=\"token operator\">=</span> <span class=\"token number\">0</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L11\" data-line=\"11\">    bones<span class=\"token punctuation\">[</span><span class=\"token number\">1</span><span class=\"token punctuation\">]</span><span class=\"token punctuation\">.</span>bindLocal<span class=\"token punctuation\">.</span>translation <span class=\"token operator\">=</span> <span class=\"token punctuation\">{</span><span class=\"token number\">0</span><span class=\"token punctuation\">,</span> <span class=\"token number\">0</span><span class=\"token punctuation\">,</span> <span class=\"token number\">100.0f</span><span class=\"token punctuation\">}</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L12\" data-line=\"12\">    Skeleton skeleton<span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L13\" data-line=\"13\">    <span class=\"token keyword\">if</span> <span class=\"token punctuation\">(</span><span class=\"token function\">failed</span><span class=\"token punctuation\">(</span><span class=\"token class-name\">Skeleton</span><span class=\"token double-colon punctuation\">::</span><span class=\"token function\">build</span><span class=\"token punctuation\">(</span>bones<span class=\"token punctuation\">,</span> skeleton<span class=\"token punctuation\">)</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">)</span> <span class=\"token keyword\">return</span> <span class=\"token number\">1</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L14\" data-line=\"14\"> </span><span class=\"code-line\" id=\"code-2-L15\" data-line=\"15\">    RawAnimClip raw<span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L16\" data-line=\"16\">    raw<span class=\"token punctuation\">.</span>name <span class=\"token operator\">=</span> <span class=\"token string\">\"spin\"</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L17\" data-line=\"17\">    raw<span class=\"token punctuation\">.</span>frameCount <span class=\"token operator\">=</span> <span class=\"token number\">31</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L18\" data-line=\"18\">    raw<span class=\"token punctuation\">.</span>tracks<span class=\"token punctuation\">.</span><span class=\"token function\">resize</span><span class=\"token punctuation\">(</span><span class=\"token number\">2</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L19\" data-line=\"19\">    <span class=\"token keyword\">for</span> <span class=\"token punctuation\">(</span>cysokl<span class=\"token double-colon punctuation\">::</span>u32 f <span class=\"token operator\">=</span> <span class=\"token number\">0</span><span class=\"token punctuation\">;</span> f <span class=\"token operator\">&lt;</span> raw<span class=\"token punctuation\">.</span>frameCount<span class=\"token punctuation\">;</span> <span class=\"token operator\">++</span>f<span class=\"token punctuation\">)</span></span><span class=\"code-line\" id=\"code-2-L20\" data-line=\"20\">        raw<span class=\"token punctuation\">.</span>tracks<span class=\"token punctuation\">[</span><span class=\"token number\">1</span><span class=\"token punctuation\">]</span><span class=\"token punctuation\">.</span>rotations<span class=\"token punctuation\">.</span><span class=\"token function\">push_back</span><span class=\"token punctuation\">(</span>cyskalyr<span class=\"token double-colon punctuation\">::</span><span class=\"token class-name\">Quat</span><span class=\"token double-colon punctuation\">::</span><span class=\"token function\">fromAxisAngle</span><span class=\"token punctuation\">(</span></span><span class=\"code-line\" id=\"code-2-L21\" data-line=\"21\">            cyskalyr<span class=\"token double-colon punctuation\">::</span><span class=\"token class-name\">Vec3</span><span class=\"token double-colon punctuation\">::</span><span class=\"token function\">up</span><span class=\"token punctuation\">(</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">,</span> <span class=\"token number\">0.1f</span> <span class=\"token operator\">*</span> <span class=\"token generic-function\"><span class=\"token function\">static_cast</span><span class=\"token generic class-name\"><span class=\"token operator\">&lt;</span><span class=\"token keyword\">float</span><span class=\"token operator\">></span></span></span><span class=\"token punctuation\">(</span>f<span class=\"token punctuation\">)</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L22\" data-line=\"22\">    AnimClip clip<span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L23\" data-line=\"23\">    <span class=\"token keyword\">if</span> <span class=\"token punctuation\">(</span><span class=\"token function\">failed</span><span class=\"token punctuation\">(</span><span class=\"token function\">compressClip</span><span class=\"token punctuation\">(</span>skeleton<span class=\"token punctuation\">,</span> raw<span class=\"token punctuation\">,</span> CompressionSettings<span class=\"token punctuation\">{</span><span class=\"token punctuation\">}</span><span class=\"token punctuation\">,</span> clip<span class=\"token punctuation\">)</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">)</span> <span class=\"token keyword\">return</span> <span class=\"token number\">2</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L24\" data-line=\"24\"> </span><span class=\"code-line\" id=\"code-2-L25\" data-line=\"25\">    ClipSampler sampler<span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L26\" data-line=\"26\">    LocalPose local<span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L27\" data-line=\"27\">    ModelPose model<span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L28\" data-line=\"28\">    SkinPalette palette<span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L29\" data-line=\"29\">    <span class=\"token keyword\">if</span> <span class=\"token punctuation\">(</span><span class=\"token function\">failed</span><span class=\"token punctuation\">(</span>sampler<span class=\"token punctuation\">.</span><span class=\"token function\">create</span><span class=\"token punctuation\">(</span>skeleton<span class=\"token punctuation\">)</span><span class=\"token punctuation\">)</span> <span class=\"token operator\">||</span> <span class=\"token function\">failed</span><span class=\"token punctuation\">(</span>local<span class=\"token punctuation\">.</span><span class=\"token function\">create</span><span class=\"token punctuation\">(</span>skeleton<span class=\"token punctuation\">)</span><span class=\"token punctuation\">)</span> <span class=\"token operator\">||</span></span><span class=\"code-line\" id=\"code-2-L30\" data-line=\"30\">        <span class=\"token function\">failed</span><span class=\"token punctuation\">(</span>model<span class=\"token punctuation\">.</span><span class=\"token function\">create</span><span class=\"token punctuation\">(</span>skeleton<span class=\"token punctuation\">)</span><span class=\"token punctuation\">)</span> <span class=\"token operator\">||</span> <span class=\"token function\">failed</span><span class=\"token punctuation\">(</span>palette<span class=\"token punctuation\">.</span><span class=\"token function\">create</span><span class=\"token punctuation\">(</span>skeleton<span class=\"token punctuation\">)</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">)</span> <span class=\"token keyword\">return</span> <span class=\"token number\">3</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L31\" data-line=\"31\">    sampler<span class=\"token punctuation\">.</span><span class=\"token function\">sample</span><span class=\"token punctuation\">(</span>clip<span class=\"token punctuation\">,</span> <span class=\"token number\">0.25f</span><span class=\"token punctuation\">,</span> local<span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L32\" data-line=\"32\">    <span class=\"token function\">localToModel</span><span class=\"token punctuation\">(</span>skeleton<span class=\"token punctuation\">,</span> local<span class=\"token punctuation\">,</span> model<span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L33\" data-line=\"33\">    <span class=\"token function\">buildSkinPalette</span><span class=\"token punctuation\">(</span>skeleton<span class=\"token punctuation\">,</span> model<span class=\"token punctuation\">,</span> palette<span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L34\" data-line=\"34\">    <span class=\"token keyword\">return</span> <span class=\"token number\">0</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L35\" data-line=\"35\"><span class=\"token punctuation\">}</span></span></code></pre></div><p>Creation and cooking happen during loading. Keep pose buffers, samplers and per-thread <code>EvalContext</code> objects alive for subsequent frames; resize or recreate them when the skeleton changes. The resulting <code>palette.gpuData()</code> contains <code>GpuMat3x4</code> records for upload.</p>\n<h2 id=\"engine\">Connect the engine<a class=\"heading-anchor\" href=\"#/en/integration/engine\" aria-label=\"Link to Connect the engine\">#</a></h2><table>\n<thead>\n<tr>\n<th>Host subsystem</th>\n<th>Integration</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>Renderer / Cyveyl</td>\n<td>Upload palettes, atlas buffers and 32-byte drivers; compile Slang with <code>CyKine_SHADERS_DIR</code></td>\n</tr>\n<tr>\n<td>Physics</td>\n<td>Implement <code>IPhysicsRigBridge</code>, or use the optional Cyphys adapter</td>\n</tr>\n<tr>\n<td>Terrain / CyVekyr</td>\n<td>Implement <code>ITerrainRaycastProvider</code>; provide character-relative up</td>\n</tr>\n<tr>\n<td>ECS / CyOrbe</td>\n<td>Keep an animation instance per CPU character and update the tier manager once per world</td>\n</tr>\n<tr>\n<td>Audio / CyPhonyr</td>\n<td>Consume weighted notifies and drive facial overrides from visemes</td>\n</tr>\n<tr>\n<td>Meshlets / Cyprisme</td>\n<td>Consume the same <code>GpuMat3x4</code>, <code>GpuDualQuat</code> and influence layouts</td>\n</tr>\n</tbody></table>\n<p>The host schedules jobs through <code>IJobSystem</code>, advances physics and submits GPU work. Apply root-motion deltas through navigation or character movement rather than moving the same root twice.</p>\n",
+      "text": "Link the package # Add the installed CyKine, CySkalyr and CySokl prefixes to CMAKE_PREFIX_PATH . Use this CMakeLists.txt beside a main.cpp : cmake Copy cmake_minimum_required ( VERSION 3.24 ) project ( Character LANGUAGES CXX ) find_package ( CyKine 0.2 CONFIG REQUIRED ) add_executable ( character main.cpp ) target_compile_features ( character PRIVATE cxx_std_20 ) target_link_libraries ( character PRIVATE CyKine::CyKine ) CyKine::CyKine aggregates Core, Cook when enabled, and GpuShaders. Link only CyKine::Core when the application loads prebuilt assets and does not cook them. Optional CyKine::Gltf and CyKine::CyphysBridge require their own headers and targets. Evaluate a pose # This complete example creates a two-bone skeleton with a child 100 cm above the root, compresses a rotating clip and evaluates a skin palette: cpp Copy # include <cykine/CyKine.h> # include <cykine/cook/ClipCompressor.h> # include <vector> int main ( ) { using namespace cykine ; std :: vector < BoneDesc > bones ( 2 ) ; bones [ 0 ] . name = \"root\" ; bones [ 1 ] . name = \"child\" ; bones [ 1 ] . parent = 0 ; bones [ 1 ] . bindLocal . translation = { 0 , 0 , 100.0f } ; Skeleton skeleton ; if ( failed ( Skeleton :: build ( bones , skeleton ) ) ) return 1 ; RawAnimClip raw ; raw . name = \"spin\" ; raw . frameCount = 31 ; raw . tracks . resize ( 2 ) ; for ( cysokl :: u32 f = 0 ; f < raw . frameCount ; ++ f ) raw . tracks [ 1 ] . rotations . push_back ( cyskalyr :: Quat :: fromAxisAngle ( cyskalyr :: Vec3 :: up ( ) , 0.1f * static_cast < float > ( f ) ) ) ; AnimClip clip ; if ( failed ( compressClip ( skeleton , raw , CompressionSettings { } , clip ) ) ) return 2 ; ClipSampler sampler ; LocalPose local ; ModelPose model ; SkinPalette palette ; if ( failed ( sampler . create ( skeleton ) ) || failed ( local . create ( skeleton ) ) || failed ( model . create ( skeleton ) ) || failed ( palette . create ( skeleton ) ) ) return 3 ; sampler . sample ( clip , 0.25f , local ) ; localToModel ( skeleton , local , model ) ; buildSkinPalette ( skeleton , model , palette ) ; return 0 ; } Creation and cooking happen during loading. Keep pose buffers, samplers and per-thread EvalContext objects alive for subsequent frames; resize or recreate them when the skeleton changes. The resulting palette.gpuData() contains GpuMat3x4 records for upload. Connect the engine # Host subsystem Integration Renderer / Cyveyl Upload palettes, atlas buffers and 32-byte drivers; compile Slang with CyKine_SHADERS_DIR Physics Implement IPhysicsRigBridge , or use the optional Cyphys adapter Terrain / CyVekyr Implement ITerrainRaycastProvider ; provide character-relative up ECS / CyOrbe Keep an animation instance per CPU character and update the tier manager once per world Audio / CyPhonyr Consume weighted notifies and drive facial overrides from visemes Meshlets / Cyprisme Consume the same GpuMat3x4 , GpuDualQuat and influence layouts The host schedules jobs through IJobSystem , advances physics and submits GPU work. Apply root-motion deltas through navigation or character movement rather than moving the same root twice. cmake_minimum_required(VERSION 3.24) project(Character LANGUAGES CXX) find_package(CyKine 0.2 CONFIG REQUIRED) add_executable(character main.cpp) target_compile_features(character PRIVATE cxx_std_20) target_link_libraries(character PRIVATE CyKine::CyKine) #include <cykine/CyKine.h> #include <cykine/cook/ClipCompressor.h> #include <vector> int main() { using namespace cykine; std::vector<BoneDesc> bones(2); bones[0].name = \"root\"; bones[1].name = \"child\"; bones[1].parent = 0; bones[1].bindLocal.translation = {0, 0, 100.0f}; Skeleton skeleton; if (failed(Skeleton::build(bones, skeleton))) return 1; RawAnimClip raw; raw.name = \"spin\"; raw.frameCount = 31; raw.tracks.resize(2); for (cysokl::u32 f = 0; f < raw.frameCount; ++f) raw.tracks[1].rotations.push_back(cyskalyr::Quat::fromAxisAngle( cyskalyr::Vec3::up(), 0.1f * static_cast<float>(f))); AnimClip clip; if (failed(compressClip(skeleton, raw, CompressionSettings{}, clip))) return 2; ClipSampler sampler; LocalPose local; ModelPose model; SkinPalette palette; if (failed(sampler.create(skeleton)) || failed(local.create(skeleton)) || failed(model.create(skeleton)) || failed(palette.create(skeleton))) return 3; sampler.sample(clip, 0.25f, local); localToModel(skeleton, local, model); buildSkinPalette(skeleton, model, palette); return 0; }",
+      "headings": [
+        {
+          "id": "cmake",
+          "text": "Link the package",
+          "level": 2
+        },
+        {
+          "id": "pose",
+          "text": "Evaluate a pose",
+          "level": 2
+        },
+        {
+          "id": "engine",
+          "text": "Connect the engine",
+          "level": 2
+        }
+      ],
+      "anchors": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L6",
+        "code-2-L1",
+        "code-2-L2",
+        "code-2-L3",
+        "code-2-L4",
+        "code-2-L5",
+        "code-2-L6",
+        "code-2-L7",
+        "code-2-L8",
+        "code-2-L9",
+        "code-2-L10",
+        "code-2-L11",
+        "code-2-L12",
+        "code-2-L13",
+        "code-2-L14",
+        "code-2-L15",
+        "code-2-L16",
+        "code-2-L17",
+        "code-2-L18",
+        "code-2-L19",
+        "code-2-L20",
+        "code-2-L21",
+        "code-2-L22",
+        "code-2-L23",
+        "code-2-L24",
+        "code-2-L25",
+        "code-2-L26",
+        "code-2-L27",
+        "code-2-L28",
+        "code-2-L29",
+        "code-2-L30",
+        "code-2-L31",
+        "code-2-L32",
+        "code-2-L33",
+        "code-2-L34",
+        "code-2-L35"
+      ],
+      "searchSections": [
+        {
+          "anchor": "cmake",
+          "start": 19,
+          "end": 668
+        },
+        {
+          "anchor": "pose",
+          "start": 687,
+          "end": 2333
+        },
+        {
+          "anchor": "engine",
+          "start": 2355,
+          "end": 3103
+        }
+      ],
+      "languages": [
+        "cmake",
+        "cpp"
+      ],
+      "code": "cmake_minimum_required(VERSION 3.24)\nproject(Character LANGUAGES CXX)\nfind_package(CyKine 0.2 CONFIG REQUIRED)\nadd_executable(character main.cpp)\ntarget_compile_features(character PRIVATE cxx_std_20)\ntarget_link_libraries(character PRIVATE CyKine::CyKine)\n#include <cykine/CyKine.h>\n#include <cykine/cook/ClipCompressor.h>\n#include <vector>\n\nint main() {\n    using namespace cykine;\n    std::vector<BoneDesc> bones(2);\n    bones[0].name = \"root\";\n    bones[1].name = \"child\";\n    bones[1].parent = 0;\n    bones[1].bindLocal.translation = {0, 0, 100.0f};\n    Skeleton skeleton;\n    if (failed(Skeleton::build(bones, skeleton))) return 1;\n\n    RawAnimClip raw;\n    raw.name = \"spin\";\n    raw.frameCount = 31;\n    raw.tracks.resize(2);\n    for (cysokl::u32 f = 0; f < raw.frameCount; ++f)\n        raw.tracks[1].rotations.push_back(cyskalyr::Quat::fromAxisAngle(\n            cyskalyr::Vec3::up(), 0.1f * static_cast<float>(f)));\n    AnimClip clip;\n    if (failed(compressClip(skeleton, raw, CompressionSettings{}, clip))) return 2;\n\n    ClipSampler sampler;\n    LocalPose local;\n    ModelPose model;\n    SkinPalette palette;\n    if (failed(sampler.create(skeleton)) || failed(local.create(skeleton)) ||\n        failed(model.create(skeleton)) || failed(palette.create(skeleton))) return 3;\n    sampler.sample(clip, 0.25f, local);\n    localToModel(skeleton, local, model);\n    buildSkinPalette(skeleton, model, palette);\n    return 0;\n}",
+      "assets": [],
+      "links": [],
+      "kind": "guide"
+    },
+    {
+      "id": "licenses",
+      "title": "Licenses",
+      "description": "Understand CyKine and component license scopes.",
+      "section": "CyKine",
+      "order": 100,
+      "parent": "overview",
+      "revision": "1",
+      "locale": "en",
+      "html": "<h2 id=\"cykine\">CyKine<a class=\"heading-anchor\" href=\"#/en/licenses/cykine\" aria-label=\"Link to CyKine\">#</a></h2><p>CyKine is distributed under the MIT license. Copyright (c) 2026 MrMybal CyberAlien. Preserve its license notice when distributing copies or substantial portions.</p>\n<h2 id=\"components\">Components<a class=\"heading-anchor\" href=\"#/en/licenses/components\" aria-label=\"Link to Components\">#</a></h2><table>\n<thead>\n<tr>\n<th>Component</th>\n<th>License</th>\n<th>Scope</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>CySkalyr 0.10</td>\n<td>MIT</td>\n<td>Required mathematics dependency</td>\n</tr>\n<tr>\n<td>CySokl 0.2</td>\n<td>MIT</td>\n<td>Required base types and CPU detection</td>\n</tr>\n<tr>\n<td>cgltf 1.15</td>\n<td>MIT, Johannes Kuhlmann</td>\n<td>Vendored, optional glTF importer only</td>\n</tr>\n<tr>\n<td>Cyphys 0.3.1</td>\n<td>MIT</td>\n<td>Optional physics adapter dependency; preserve its distributed third-party notices</td>\n</tr>\n<tr>\n<td>CyDoc 0.2.0</td>\n<td>MIT</td>\n<td>This documentation reader, independent of the C++ runtime</td>\n</tr>\n<tr>\n<td>marked, PrismJS, esbuild</td>\n<td>MIT</td>\n<td>Documentation generation tools</td>\n</tr>\n</tbody></table>\n<p>Complete CyKine/cgltf notices accompany the installed library under <code>share/CyKine/</code>. The reader&#39;s CyDoc notice is distributed in <code>DocData/assets/notices/CyDoc.LICENSE.txt</code>. Dependency installations supply their own complete notices. This index does not replace those texts.</p>\n",
+      "text": "CyKine # CyKine is distributed under the MIT license. Copyright (c) 2026 MrMybal CyberAlien. Preserve its license notice when distributing copies or substantial portions. Components # Component License Scope CySkalyr 0.10 MIT Required mathematics dependency CySokl 0.2 MIT Required base types and CPU detection cgltf 1.15 MIT, Johannes Kuhlmann Vendored, optional glTF importer only Cyphys 0.3.1 MIT Optional physics adapter dependency; preserve its distributed third-party notices CyDoc 0.2.0 MIT This documentation reader, independent of the C++ runtime marked, PrismJS, esbuild MIT Documentation generation tools Complete CyKine/cgltf notices accompany the installed library under share/CyKine/ . The reader's CyDoc notice is distributed in DocData/assets/notices/CyDoc.LICENSE.txt . Dependency installations supply their own complete notices. This index does not replace those texts.",
+      "headings": [
+        {
+          "id": "cykine",
+          "text": "CyKine",
+          "level": 2
+        },
+        {
+          "id": "components",
+          "text": "Components",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "cykine",
+          "start": 9,
+          "end": 170
+        },
+        {
+          "anchor": "components",
+          "start": 184,
+          "end": 887
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [],
+      "links": [],
+      "kind": "guide"
+    },
+    {
+      "id": "overview",
+      "title": "CyKine 0.2.0",
+      "description": "Skeletal animation, procedural rigging, physical animation and GPU crowds.",
+      "section": "CyKine",
+      "order": 0,
+      "revision": "1",
+      "locale": "en",
+      "html": "<p>CyKine is the C++20 and Slang animation library of Cyngine. It lets engine developers share clips between CPU characters, physical rigs and GPU crowds. It uses CySkalyr 0.10 for mathematics and CySokl 0.2 for base types and CPU detection.</p>\n<h2 id=\"start\">Start here<a class=\"heading-anchor\" href=\"#/en/overview/start\" aria-label=\"Link to Start here\">#</a></h2><ol>\n<li><a href=\"#/en/quickstart\">Build and install</a> the library and its dependencies.</li>\n<li><a href=\"#/en/integration\">Integrate a first character</a> with the installed CMake package.</li>\n<li>Choose <a href=\"#/en/animation\">animation graphs and motion matching</a>, <a href=\"#/en/rigging\">procedural rigging</a>, <a href=\"#/en/physical\">physical animation</a> or <a href=\"#/en/gpu\">GPU crowds</a>.</li>\n<li><a href=\"#/en/assets\">Import and cook assets</a>, then consult the <a href=\"#/en/api\">public API map</a>.</li>\n</ol>\n<h2 id=\"coordinates\">Coordinates and units<a class=\"heading-anchor\" href=\"#/en/overview/coordinates\" aria-label=\"Link to Coordinates and units\">#</a></h2><p>The Cyngine frame is left-handed: <strong>+X forward, +Y right, +Z up</strong>. Lengths are centimetres, angles radians and time seconds. One metre is 100 units. Angular stiffness, damping and torque use the corresponding kg·cm² units; 1 N·m is 10,000 kg·cm²/s². Do not mix metre-based constants with these APIs.</p>\n<p>The glTF importer converts through <code>cyskalyr::kGltfFrame</code>. Scale-free poses use <code>cyskalyr::RigidTransform</code>; Cyphys world poses use <code>cyskalyr::WorldRigidTransform</code>.</p>\n<h2 id=\"pipeline\">Runtime pipeline<a class=\"heading-anchor\" href=\"#/en/overview/pipeline\" aria-label=\"Link to Runtime pipeline\">#</a></h2><figure class=\"diagram\"><svg role=\"img\" aria-label=\"Character evaluation\" aria-describedby=\"diagram-description-overview-0\" viewBox=\"0 0 710 100\" width=\"710\" height=\"100\" xmlns=\"http://www.w3.org/2000/svg\"><defs><marker id=\"arrow-overview-0\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto-start-reverse\"><path d=\"M0 0 10 5 0 10Z\" style=\"fill:var(--accent,#278169);stroke:none\"/></marker></defs><path d=\"M210 31L240 31\" marker-end=\"url(#arrow-overview-0)\"/><path d=\"M450 31L480 31\" marker-end=\"url(#arrow-overview-0)\"/><rect x=\"0\" y=\"0\" width=\"210\" height=\"62\" rx=\"8\"/><text text-anchor=\"middle\" font-weight=\"600\"><tspan x=\"105\" y=\"35\">Clips and graph</tspan></text><rect x=\"240\" y=\"0\" width=\"210\" height=\"62\" rx=\"8\"/><text text-anchor=\"middle\" font-weight=\"600\"><tspan x=\"345\" y=\"35\">IK and physics</tspan></text><rect x=\"480\" y=\"0\" width=\"210\" height=\"62\" rx=\"8\"/><text text-anchor=\"middle\" font-weight=\"600\"><tspan x=\"585\" y=\"35\">Skin palette</tspan></text></svg><figcaption>Character evaluation</figcaption><details class=\"diagram-description\" id=\"diagram-description-overview-0\"><summary>Read the diagram explanation</summary><p>Evaluate animation, apply procedural constraints, then produce a skin palette for the renderer.</p><p>Elements: Clips and graph · IK and physics · Skin palette</p><ol><li>Clips and graph → IK and physics</li><li>IK and physics → Skin palette</li></ol></details></figure><p>The host owns the renderer and physics stepping. CyKine provides poses, shared GPU layouts, atlas buffers and optional adapters. See <a href=\"#/en/integration/engine\">integration</a>.</p>\n<h2 id=\"compatibility\">Version compatibility<a class=\"heading-anchor\" href=\"#/en/overview/compatibility\" aria-label=\"Link to Version compatibility\">#</a></h2><p>Version 0.2.0 changes API types, units and the binary format from 0.1. Assets use <code>.cykine</code> format <strong>2</strong>; recook format 1 assets from their original sources. See <a href=\"#/en/assets/compatibility\">asset compatibility</a> and <a href=\"#/en/troubleshooting\">troubleshooting</a>.</p>\n",
+      "text": "CyKine is the C++20 and Slang animation library of Cyngine. It lets engine developers share clips between CPU characters, physical rigs and GPU crowds. It uses CySkalyr 0.10 for mathematics and CySokl 0.2 for base types and CPU detection. Start here # Build and install the library and its dependencies. Integrate a first character with the installed CMake package. Choose animation graphs and motion matching , procedural rigging , physical animation or GPU crowds . Import and cook assets , then consult the public API map . Coordinates and units # The Cyngine frame is left-handed: +X forward, +Y right, +Z up . Lengths are centimetres, angles radians and time seconds. One metre is 100 units. Angular stiffness, damping and torque use the corresponding kg·cm² units; 1 N·m is 10,000 kg·cm²/s². Do not mix metre-based constants with these APIs. The glTF importer converts through cyskalyr::kGltfFrame . Scale-free poses use cyskalyr::RigidTransform ; Cyphys world poses use cyskalyr::WorldRigidTransform . Runtime pipeline # Clips and graph IK and physics Skin palette Character evaluation Read the diagram explanation Evaluate animation, apply procedural constraints, then produce a skin palette for the renderer. Elements: Clips and graph · IK and physics · Skin palette Clips and graph → IK and physics IK and physics → Skin palette The host owns the renderer and physics stepping. CyKine provides poses, shared GPU layouts, atlas buffers and optional adapters. See integration . Version compatibility # Version 0.2.0 changes API types, units and the binary format from 0.1. Assets use .cykine format 2 ; recook format 1 assets from their original sources. See asset compatibility and troubleshooting .",
+      "headings": [
+        {
+          "id": "start",
+          "text": "Start here",
+          "level": 2
+        },
+        {
+          "id": "coordinates",
+          "text": "Coordinates and units",
+          "level": 2
+        },
+        {
+          "id": "pipeline",
+          "text": "Runtime pipeline",
+          "level": 2
+        },
+        {
+          "id": "compatibility",
+          "text": "Version compatibility",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "start",
+          "start": 252,
+          "end": 526
+        },
+        {
+          "anchor": "coordinates",
+          "start": 551,
+          "end": 1008
+        },
+        {
+          "anchor": "pipeline",
+          "start": 1028,
+          "end": 1485
+        },
+        {
+          "anchor": "compatibility",
+          "start": 1510,
+          "end": 1708
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [],
+      "links": [
+        "#/en/quickstart",
+        "#/en/integration",
+        "#/en/animation",
+        "#/en/rigging",
+        "#/en/physical",
+        "#/en/gpu",
+        "#/en/assets",
+        "#/en/api",
+        "#/en/integration/engine",
+        "#/en/assets/compatibility",
+        "#/en/troubleshooting"
+      ],
+      "kind": "guide"
+    },
+    {
+      "id": "physical",
+      "title": "Physical animation",
+      "description": "Connect a physics rig and control active ragdolls, reflexes and get-up.",
+      "section": "CyKine",
+      "order": 50,
+      "parent": "overview",
+      "revision": "1",
+      "locale": "en",
+      "html": "<h2 id=\"bridge\">Bridge and profiles<a class=\"heading-anchor\" href=\"#/en/physical/bridge\" aria-label=\"Link to Bridge and profiles\">#</a></h2><p>Implement <code>IPhysicsRigBridge</code> for body reads, kinematic targets and drives, or enable <code>CyKine::CyphysBridge</code> against Cyphys 0.3.1. CyKine does not step an arbitrary physics world automatically.</p>\n<p><code>PhysicalProfile</code> sets per-bone stiffness, damping, torque limits and physical weights. Begin with <code>makeAnimated</code>, <code>makeActive</code> or <code>makeLimp</code>; blend profiles for transitions. <code>computePdTorque</code> limits the proportional/derivative response by <code>maxTorque</code>. Keep angular gains in the <a href=\"#/en/overview/coordinates\">Cyngine units</a>.</p>\n<h2 id=\"recovery\">Balance, reflexes and recovery<a class=\"heading-anchor\" href=\"#/en/physical/recovery\" aria-label=\"Link to Balance, reflexes and recovery\">#</a></h2><p><code>BalanceController</code> computes centre of mass, support polygon and capture point, predicts recovery steps and waits for real contact. <code>ReflexBehaviors</code> supplies localized hit reactions, catch-fall hands and head protection. <code>PhysicalAnimationController</code> combines these with profiles, IK and <code>RagdollTransition</code>.</p>\n<p>The transition path is Animated ↔ ActiveRagdoll ↔ FullRagdoll → Resting → GettingUp → Animated. Rest velocity/time thresholds determine readiness to get up. Torso orientation chooses FaceUp/FaceDown, the root realigns under the pelvis, and the physical pose initializes inertialization. Supply suitable get-up clips.</p>\n<h2 id=\"cyphys\">Step Cyphys<a class=\"heading-anchor\" href=\"#/en/physical/cyphys\" aria-label=\"Link to Step Cyphys\">#</a></h2><p>Create the bridge with the skeleton, simulated bone list, initial pose and character transform. Capsules follow local Z; ConeTwist twist uses local X. The adapter excludes connected bodies and initially overlapping capsules from self collision; <code>disableSelfCollision</code> disables all internal contacts.</p>\n<p>Call controller <code>update()</code>, then <code>CyphysRigBridge::step(world, dt, 4)</code> for four drive/physics substeps. If your engine advances the world elsewhere, call <code>applyDrives(h)</code> before every physics <code>step(h)</code> instead. Keep a single owner of world stepping. Destroy the bridge to remove its collision exclusions. See <code>examples/PhysicalAnimationBalanceDemo.cpp</code> for the controller workflow.</p>\n",
+      "text": "Bridge and profiles # Implement IPhysicsRigBridge for body reads, kinematic targets and drives, or enable CyKine::CyphysBridge against Cyphys 0.3.1. CyKine does not step an arbitrary physics world automatically. PhysicalProfile sets per-bone stiffness, damping, torque limits and physical weights. Begin with makeAnimated , makeActive or makeLimp ; blend profiles for transitions. computePdTorque limits the proportional/derivative response by maxTorque . Keep angular gains in the Cyngine units . Balance, reflexes and recovery # BalanceController computes centre of mass, support polygon and capture point, predicts recovery steps and waits for real contact. ReflexBehaviors supplies localized hit reactions, catch-fall hands and head protection. PhysicalAnimationController combines these with profiles, IK and RagdollTransition . The transition path is Animated ↔ ActiveRagdoll ↔ FullRagdoll → Resting → GettingUp → Animated. Rest velocity/time thresholds determine readiness to get up. Torso orientation chooses FaceUp/FaceDown, the root realigns under the pelvis, and the physical pose initializes inertialization. Supply suitable get-up clips. Step Cyphys # Create the bridge with the skeleton, simulated bone list, initial pose and character transform. Capsules follow local Z; ConeTwist twist uses local X. The adapter excludes connected bodies and initially overlapping capsules from self collision; disableSelfCollision disables all internal contacts. Call controller update() , then CyphysRigBridge::step(world, dt, 4) for four drive/physics substeps. If your engine advances the world elsewhere, call applyDrives(h) before every physics step(h) instead. Keep a single owner of world stepping. Destroy the bridge to remove its collision exclusions. See examples/PhysicalAnimationBalanceDemo.cpp for the controller workflow.",
+      "headings": [
+        {
+          "id": "bridge",
+          "text": "Bridge and profiles",
+          "level": 2
+        },
+        {
+          "id": "recovery",
+          "text": "Balance, reflexes and recovery",
+          "level": 2
+        },
+        {
+          "id": "cyphys",
+          "text": "Step Cyphys",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "bridge",
+          "start": 22,
+          "end": 497
+        },
+        {
+          "anchor": "recovery",
+          "start": 531,
+          "end": 1150
+        },
+        {
+          "anchor": "cyphys",
+          "start": 1165,
+          "end": 1835
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [],
+      "links": [
+        "#/en/overview/coordinates"
+      ],
+      "kind": "guide"
+    },
+    {
+      "id": "quickstart",
+      "title": "Build and install",
+      "description": "Prepare dependencies, choose a preset and install the CMake package.",
+      "section": "CyKine",
+      "order": 10,
+      "parent": "overview",
+      "revision": "1",
+      "locale": "en",
+      "html": "<h2 id=\"requirements\">Requirements<a class=\"heading-anchor\" href=\"#/en/quickstart/requirements\" aria-label=\"Link to Requirements\">#</a></h2><p>Use a C++20 compiler and CMake 3.24 or later. Windows presets use Visual Studio 2022 x64; portable Linux presets use Ninja. Android presets require an arm64 NDK toolchain. Slang is optional for shader validation and required when compiling the supplied shaders for your renderer.</p>\n<p>Install <strong>CySkalyr 0.10</strong> and <strong>CySokl 0.2</strong> in sibling checkouts. Default Windows prefixes are <code>../CySkalyr/build/install</code> and <code>../CySokl/build/install</code>; Linux presets use <code>install-linux</code>. Keep static/shared flavours consistent across all libraries in a process. For other locations, supply <code>CMAKE_PREFIX_PATH</code> when configuring.</p>\n<h2 id=\"windows\">Build on Windows<a class=\"heading-anchor\" href=\"#/en/quickstart/windows\" aria-label=\"Link to Build on Windows\">#</a></h2><div class=\"code-block\"><div class=\"code-toolbar\"><span>bash</span><button type=\"button\" data-copy-code>Copy</button></div><pre><code class=\"language-bash\"><span class=\"code-line\" id=\"L1\" data-line=\"1\"><span class=\"token function\">git</span> clone https://github.com/MrMybal/CyKine.git</span><span class=\"code-line\" id=\"L2\" data-line=\"2\"><span class=\"token builtin class-name\">cd</span> CyKine</span><span class=\"code-line\" id=\"L3\" data-line=\"3\">python scripts/build.py <span class=\"token parameter variable\">--preset</span> windows-x64-tests --install-prefix build/install</span></code></pre></div><p>This builds the runtime, cooking tools, glTF importer and examples, then installs libraries, headers, shaders, CMake files and this manual. <code>windows-x64-tests-shared</code> selects shared CySkalyr/CySokl dependencies; CyKine&#39;s own compiled libraries are static.</p>\n<h2 id=\"linux\">Build on Linux<a class=\"heading-anchor\" href=\"#/en/quickstart/linux\" aria-label=\"Link to Build on Linux\">#</a></h2><div class=\"code-block\"><div class=\"code-toolbar\"><span>bash</span><button type=\"button\" data-copy-code>Copy</button></div><pre><code class=\"language-bash\"><span class=\"code-line\" id=\"code-2-L1\" data-line=\"1\">cmake <span class=\"token parameter variable\">--preset</span> portable-tests</span><span class=\"code-line\" id=\"code-2-L2\" data-line=\"2\">cmake <span class=\"token parameter variable\">--build</span> build/portable-tests <span class=\"token parameter variable\">--parallel</span></span><span class=\"code-line\" id=\"code-2-L3\" data-line=\"3\">cmake <span class=\"token parameter variable\">--install</span> build/portable-tests <span class=\"token parameter variable\">--prefix</span> build/install</span></code></pre></div><p>Use <code>portable-tests-shared</code> for shared base dependencies. Android uses <code>android-arm64</code> or <code>android-arm64-shared</code> and <code>scripts/build_android.py</code>.</p>\n<h2 id=\"modules\">Choose modules<a class=\"heading-anchor\" href=\"#/en/quickstart/modules\" aria-label=\"Link to Choose modules\">#</a></h2><table>\n<thead>\n<tr>\n<th>CMake option</th>\n<th>Default</th>\n<th>Purpose</th>\n</tr>\n</thead>\n<tbody><tr>\n<td><code>CYKINE_BUILD_COOK</code></td>\n<td>ON</td>\n<td>Compression, motion database and atlas baking</td>\n</tr>\n<tr>\n<td><code>CYKINE_BUILD_GLTF</code></td>\n<td>OFF</td>\n<td>glTF/GLB importer; requires Cook</td>\n</tr>\n<tr>\n<td><code>CYKINE_ENABLE_CYPHYS</code></td>\n<td>OFF</td>\n<td>Optional Cyphys 0.3.1 adapter</td>\n</tr>\n<tr>\n<td><code>CYKINE_ENABLE_SIMD</code></td>\n<td>ON</td>\n<td>Architecture-specific kernels</td>\n</tr>\n<tr>\n<td><code>CYKINE_DETERMINISTIC</code></td>\n<td>ON</td>\n<td>Strict floating-point compilation</td>\n</tr>\n<tr>\n<td><code>CYKINE_BUILD_EXAMPLES</code></td>\n<td>OFF</td>\n<td>Command-line examples</td>\n</tr>\n</tbody></table>\n<p>The test presets enable glTF and examples. Cyphys presets include <code>windows-x64-cyphys</code>, <code>windows-x64-cyphys-shared</code>, <code>portable-cyphys</code>, <code>portable-cyphys-shared</code> and <code>android-arm64-cyphys</code>. They expect matching installed Cyphys dependencies; the static Windows Cyphys prefix also needs its Cyprism prefix.</p>\n<p>Next: <a href=\"#/en/integration/cmake\">consume the package</a>.</p>\n",
+      "text": "Requirements # Use a C++20 compiler and CMake 3.24 or later. Windows presets use Visual Studio 2022 x64; portable Linux presets use Ninja. Android presets require an arm64 NDK toolchain. Slang is optional for shader validation and required when compiling the supplied shaders for your renderer. Install CySkalyr 0.10 and CySokl 0.2 in sibling checkouts. Default Windows prefixes are ../CySkalyr/build/install and ../CySokl/build/install ; Linux presets use install-linux . Keep static/shared flavours consistent across all libraries in a process. For other locations, supply CMAKE_PREFIX_PATH when configuring. Build on Windows # bash Copy git clone https://github.com/MrMybal/CyKine.git cd CyKine python scripts/build.py --preset windows-x64-tests --install-prefix build/install This builds the runtime, cooking tools, glTF importer and examples, then installs libraries, headers, shaders, CMake files and this manual. windows-x64-tests-shared selects shared CySkalyr/CySokl dependencies; CyKine's own compiled libraries are static. Build on Linux # bash Copy cmake --preset portable-tests cmake --build build/portable-tests --parallel cmake --install build/portable-tests --prefix build/install Use portable-tests-shared for shared base dependencies. Android uses android-arm64 or android-arm64-shared and scripts/build_android.py . Choose modules # CMake option Default Purpose CYKINE_BUILD_COOK ON Compression, motion database and atlas baking CYKINE_BUILD_GLTF OFF glTF/GLB importer; requires Cook CYKINE_ENABLE_CYPHYS OFF Optional Cyphys 0.3.1 adapter CYKINE_ENABLE_SIMD ON Architecture-specific kernels CYKINE_DETERMINISTIC ON Strict floating-point compilation CYKINE_BUILD_EXAMPLES OFF Command-line examples The test presets enable glTF and examples. Cyphys presets include windows-x64-cyphys , windows-x64-cyphys-shared , portable-cyphys , portable-cyphys-shared and android-arm64-cyphys . They expect matching installed Cyphys dependencies; the static Windows Cyphys prefix also needs its Cyprism prefix. Next: consume the package . git clone https://github.com/MrMybal/CyKine.git cd CyKine python scripts/build.py --preset windows-x64-tests --install-prefix build/install cmake --preset portable-tests cmake --build build/portable-tests --parallel cmake --install build/portable-tests --prefix build/install",
+      "headings": [
+        {
+          "id": "requirements",
+          "text": "Requirements",
+          "level": 2
+        },
+        {
+          "id": "windows",
+          "text": "Build on Windows",
+          "level": 2
+        },
+        {
+          "id": "linux",
+          "text": "Build on Linux",
+          "level": 2
+        },
+        {
+          "id": "modules",
+          "text": "Choose modules",
+          "level": 2
+        }
+      ],
+      "anchors": [
+        "L1",
+        "L2",
+        "L3",
+        "code-2-L1",
+        "code-2-L2",
+        "code-2-L3"
+      ],
+      "searchSections": [
+        {
+          "anchor": "requirements",
+          "start": 15,
+          "end": 610
+        },
+        {
+          "anchor": "windows",
+          "start": 630,
+          "end": 1033
+        },
+        {
+          "anchor": "linux",
+          "start": 1051,
+          "end": 1334
+        },
+        {
+          "anchor": "modules",
+          "start": 1352,
+          "end": 2042
+        }
+      ],
+      "languages": [
+        "bash"
+      ],
+      "code": "git clone https://github.com/MrMybal/CyKine.git\ncd CyKine\npython scripts/build.py --preset windows-x64-tests --install-prefix build/install\ncmake --preset portable-tests\ncmake --build build/portable-tests --parallel\ncmake --install build/portable-tests --prefix build/install",
+      "assets": [],
+      "links": [
+        "#/en/integration/cmake"
+      ],
+      "kind": "guide"
+    },
+    {
+      "id": "rigging",
+      "title": "Procedural rigging",
+      "description": "Use IK, terrain contact, retargeting, secondary motion and facial morphs.",
+      "section": "CyKine",
+      "order": 40,
+      "parent": "overview",
+      "revision": "1",
+      "locale": "en",
+      "html": "<h2 id=\"ik\">Choose an IK solver<a class=\"heading-anchor\" href=\"#/en/rigging/ik\" aria-label=\"Link to Choose an IK solver\">#</a></h2><table>\n<thead>\n<tr>\n<th>Solver</th>\n<th>Use</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>Two-Bone</td>\n<td>Arms and legs; pole, soft reach, angle limits and effector alignment</td>\n</tr>\n<tr>\n<td>Aim / Look-At</td>\n<td>Distributed gaze along a chain with a cone limit</td>\n</tr>\n<tr>\n<td>FABRIK</td>\n<td>Iterative chains with joint cones and unreachable-target handling</td>\n</tr>\n<tr>\n<td>Full-Body IK</td>\n<td>Multiple effectors, pelvis adjustment and upper-body response</td>\n</tr>\n</tbody></table>\n<p>Solvers operate on local/model pose pairs in character space and update the affected subtree. <code>IkResult::distanceError</code> is in cm; <code>angleError</code> is in radians. Check the relevant result instead of the removed 0.1 <code>error</code> field.</p>\n<h2 id=\"feet\">Lock feet to terrain<a class=\"heading-anchor\" href=\"#/en/rigging/feet\" aria-label=\"Link to Lock feet to terrain\">#</a></h2><p>Provide <code>ITerrainRaycastProvider</code>. FootLock casts along the negative character-up direction, supports stairs and rotated surfaces, locks planted feet and releases them beyond <code>unlockDistance</code>. Set ankle height and all distance thresholds in cm. Supply the actual character orientation for walls or ceilings. The pelvis follows the lowest support; swinging feet preserve their animated clearance.</p>\n<h2 id=\"retarget\">Retarget and add motion<a class=\"heading-anchor\" href=\"#/en/rigging/retarget\" aria-label=\"Link to Retarget and add motion\">#</a></h2><p>Retargeting transfers model-space rotations with bind-pose compensation, scales hip translation and root motion by the hip-height ratio, and can correct foot effectors with IK. <code>alignBindDirections</code> handles differing bind directions such as T/A poses.</p>\n<p>SecondaryMotion uses damped Verlet chains with fixed substeps, length constraints and angular limits. Initialize chains from the animated pose; use stable substeps for capes, tails or antennae.</p>\n<h2 id=\"facial\">Facial animation<a class=\"heading-anchor\" href=\"#/en/rigging/facial\" aria-label=\"Link to Facial animation\">#</a></h2><p>FacialRig maps 52 ARKit channels to sparse morph targets, corrective pairs and bone drivers. Bind clip curves with <code>bindClip</code>, then add procedural overrides such as blinks or visemes using <code>setOverride</code>. <code>MorphTargetSet</code> stores sparse position/normal deltas. See <code>examples/RetargetingAndFacialDemo.cpp</code>.</p>\n",
+      "text": "Choose an IK solver # Solver Use Two-Bone Arms and legs; pole, soft reach, angle limits and effector alignment Aim / Look-At Distributed gaze along a chain with a cone limit FABRIK Iterative chains with joint cones and unreachable-target handling Full-Body IK Multiple effectors, pelvis adjustment and upper-body response Solvers operate on local/model pose pairs in character space and update the affected subtree. IkResult::distanceError is in cm; angleError is in radians. Check the relevant result instead of the removed 0.1 error field. Lock feet to terrain # Provide ITerrainRaycastProvider . FootLock casts along the negative character-up direction, supports stairs and rotated surfaces, locks planted feet and releases them beyond unlockDistance . Set ankle height and all distance thresholds in cm. Supply the actual character orientation for walls or ceilings. The pelvis follows the lowest support; swinging feet preserve their animated clearance. Retarget and add motion # Retargeting transfers model-space rotations with bind-pose compensation, scales hip translation and root motion by the hip-height ratio, and can correct foot effectors with IK. alignBindDirections handles differing bind directions such as T/A poses. SecondaryMotion uses damped Verlet chains with fixed substeps, length constraints and angular limits. Initialize chains from the animated pose; use stable substeps for capes, tails or antennae. Facial animation # FacialRig maps 52 ARKit channels to sparse morph targets, corrective pairs and bone drivers. Bind clip curves with bindClip , then add procedural overrides such as blinks or visemes using setOverride . MorphTargetSet stores sparse position/normal deltas. See examples/RetargetingAndFacialDemo.cpp .",
+      "headings": [
+        {
+          "id": "ik",
+          "text": "Choose an IK solver",
+          "level": 2
+        },
+        {
+          "id": "feet",
+          "text": "Lock feet to terrain",
+          "level": 2
+        },
+        {
+          "id": "retarget",
+          "text": "Retarget and add motion",
+          "level": 2
+        },
+        {
+          "id": "facial",
+          "text": "Facial animation",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "ik",
+          "start": 22,
+          "end": 541
+        },
+        {
+          "anchor": "feet",
+          "start": 565,
+          "end": 958
+        },
+        {
+          "anchor": "retarget",
+          "start": 985,
+          "end": 1428
+        },
+        {
+          "anchor": "facial",
+          "start": 1448,
+          "end": 1746
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [],
+      "links": [],
+      "kind": "guide"
+    },
+    {
+      "id": "troubleshooting",
+      "title": "Troubleshooting and limits",
+      "description": "Resolve dependency, version, coordinate, SIMD and shader problems.",
+      "section": "CyKine",
+      "order": 90,
+      "parent": "overview",
+      "revision": "1",
+      "locale": "en",
+      "html": "<h2 id=\"dependencies\">CMake cannot find CySkalyr<a class=\"heading-anchor\" href=\"#/en/troubleshooting/dependencies\" aria-label=\"Link to CMake cannot find CySkalyr\">#</a></h2><p>Check installed prefixes, not just source directories. Point <code>CMAKE_PREFIX_PATH</code> at CyKine, CySkalyr and CySokl installations. Select the same static/shared flavour. If a DLL is missing, deploy the shared dependencies beside the executable or on the runtime library search path. CyKine&#39;s build helper copies runtime DLLs for its own Windows targets.</p>\n<h2 id=\"version\">Assets return VersionMismatch<a class=\"heading-anchor\" href=\"#/en/troubleshooting/version\" aria-label=\"Link to Assets return VersionMismatch\">#</a></h2><p>Inspect the reader&#39;s diagnostic message. Recook format 1 files from their sources with CyKine 0.2; renaming the file cannot update its coordinate system or binary layout. See <a href=\"#/en/assets/compatibility\">asset compatibility</a>.</p>\n<h2 id=\"units\">Characters are rotated or 100 times too large<a class=\"heading-anchor\" href=\"#/en/troubleshooting/units\" aria-label=\"Link to Characters are rotated or 100 times too large\">#</a></h2><p>Check +X forward, +Y right, +Z up and cm throughout the host. For glTF, <code>unitScale</code> is metres per file unit; do not convert into cm a second time after import. Set gravity to <code>(0, 0, -981)</code> for Earth gravity in cm/s².</p>\n<h2 id=\"simd\">SIMD or determinism differs<a class=\"heading-anchor\" href=\"#/en/troubleshooting/simd\" aria-label=\"Link to SIMD or determinism differs\">#</a></h2><p>Use <code>CYSOKL_MAX_CPU_BACKEND</code> to cap the shared Cyngine tier, for example <code>scalar</code>, <code>sse2</code>, <code>sse42</code>, <code>avx2</code>, <code>avx512</code>, <code>neon</code> or <code>sve</code>, subject to compiled and hardware support. <code>CYKINE_SIMD</code> is obsolete. Do not enable fast-math, FMA contraction or global <code>-march=native</code>. Inspect <code>libraryFloatEnvironmentIsStrict()</code> and keep the timestep/input order consistent. A requested tier can be clamped to available kernels.</p>\n<h2 id=\"shaders\">Shaders cannot find shared headers<a class=\"heading-anchor\" href=\"#/en/troubleshooting/shaders\" aria-label=\"Link to Shaders cannot find shared headers\">#</a></h2><p>Pass the installed <code>CyKine_SHADERS_DIR</code> as an include root and copy the whole shader tree. Do not pass only its <code>cykine</code> subdirectory. Verify that <code>cykine/shared/GpuAnimDriver.h</code> is present.</p>\n<h2 id=\"limits\">Platform and renderer limits<a class=\"heading-anchor\" href=\"#/en/troubleshooting/limits\" aria-label=\"Link to Platform and renderer limits\">#</a></h2><p>The existing project validation covers Windows x64, Linux x64 and Android arm64 on Meta Quest 3. macOS, Windows ARM64 and execution of SVE kernels are not established by that validation. GPU submission and rendering are host responsibilities; compiling Slang does not itself run a renderer. The repository&#39;s issue tracker is <a href=\"https://github.com/MrMybal/CyKine/issues\" target=\"_blank\" rel=\"noopener noreferrer\">GitHub Issues</a>.</p>\n",
+      "text": "CMake cannot find CySkalyr # Check installed prefixes, not just source directories. Point CMAKE_PREFIX_PATH at CyKine, CySkalyr and CySokl installations. Select the same static/shared flavour. If a DLL is missing, deploy the shared dependencies beside the executable or on the runtime library search path. CyKine's build helper copies runtime DLLs for its own Windows targets. Assets return VersionMismatch # Inspect the reader's diagnostic message. Recook format 1 files from their sources with CyKine 0.2; renaming the file cannot update its coordinate system or binary layout. See asset compatibility . Characters are rotated or 100 times too large # Check +X forward, +Y right, +Z up and cm throughout the host. For glTF, unitScale is metres per file unit; do not convert into cm a second time after import. Set gravity to (0, 0, -981) for Earth gravity in cm/s². SIMD or determinism differs # Use CYSOKL_MAX_CPU_BACKEND to cap the shared Cyngine tier, for example scalar , sse2 , sse42 , avx2 , avx512 , neon or sve , subject to compiled and hardware support. CYKINE_SIMD is obsolete. Do not enable fast-math, FMA contraction or global -march=native . Inspect libraryFloatEnvironmentIsStrict() and keep the timestep/input order consistent. A requested tier can be clamped to available kernels. Shaders cannot find shared headers # Pass the installed CyKine_SHADERS_DIR as an include root and copy the whole shader tree. Do not pass only its cykine subdirectory. Verify that cykine/shared/GpuAnimDriver.h is present. Platform and renderer limits # The existing project validation covers Windows x64, Linux x64 and Android arm64 on Meta Quest 3. macOS, Windows ARM64 and execution of SVE kernels are not established by that validation. GPU submission and rendering are host responsibilities; compiling Slang does not itself run a renderer. The repository's issue tracker is GitHub Issues .",
+      "headings": [
+        {
+          "id": "dependencies",
+          "text": "CMake cannot find CySkalyr",
+          "level": 2
+        },
+        {
+          "id": "version",
+          "text": "Assets return VersionMismatch",
+          "level": 2
+        },
+        {
+          "id": "units",
+          "text": "Characters are rotated or 100 times too large",
+          "level": 2
+        },
+        {
+          "id": "simd",
+          "text": "SIMD or determinism differs",
+          "level": 2
+        },
+        {
+          "id": "shaders",
+          "text": "Shaders cannot find shared headers",
+          "level": 2
+        },
+        {
+          "id": "limits",
+          "text": "Platform and renderer limits",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "dependencies",
+          "start": 29,
+          "end": 376
+        },
+        {
+          "anchor": "version",
+          "start": 409,
+          "end": 605
+        },
+        {
+          "anchor": "units",
+          "start": 654,
+          "end": 867
+        },
+        {
+          "anchor": "simd",
+          "start": 898,
+          "end": 1298
+        },
+        {
+          "anchor": "shaders",
+          "start": 1336,
+          "end": 1520
+        },
+        {
+          "anchor": "limits",
+          "start": 1552,
+          "end": 1892
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [],
+      "links": [
+        "#/en/assets/compatibility",
+        "https://github.com/MrMybal/CyKine/issues"
+      ],
+      "kind": "guide"
+    },
+    {
+      "id": "animation",
+      "title": "Graphes d'animation et motion matching",
+      "description": "Mélanger les clips, synchroniser la locomotion et changer de mouvement.",
+      "section": "CyKine",
+      "order": 30,
+      "parent": "overview",
+      "sourceRevision": "1",
+      "locale": "fr",
+      "html": "<h2 id=\"graph\">Graphes et états<a class=\"heading-anchor\" href=\"#/fr/animation/graph\" aria-label=\"Lien vers Graphes et états\">#</a></h2><p>Construisez un <code>AnimGraph</code> avec des nœuds de clip, BlendSpace 1D/2D, mélange à deux entrées, couches, animation additive et machine d&#39;états, puis compilez-le avant de créer les instances. Le graphe compilé utilise une table plate de nœuds. Allouez la pile de poses de chaque instance avant l&#39;évaluation.</p>\n<p>Les paramètres des machines d&#39;états sont des flottants, booléens ou triggers. Les conditions se combinent avec ET ; les transitions gèrent temps de sortie normalisés, priorités, départ depuis tout état et interruptions. Choisissez Crossfade, Inertialize ou Immediate selon la continuité souhaitée.</p>\n<h2 id=\"sync\">Synchronisation et événements<a class=\"heading-anchor\" href=\"#/fr/animation/sync\" aria-label=\"Lien vers Synchronisation et événements\">#</a></h2><p>Utilisez les SyncGroups pour les clips de locomotion qui doivent partager leur phase. Le membre de poids le plus élevé dirige l&#39;accumulateur commun. Le mode marqueurs aligne les segments définis, comme les contacts des pieds gauche/droit ; le mode normalisé aligne le cycle entier. Les notifies comprennent des événements instantanés et des fenêtres Begin/End. À temps égal, événements et marqueurs gardent l&#39;ordre source. Filtrez si nécessaire les événements de pas de faible poids dans le consommateur audio.</p>\n<h2 id=\"inertial\">Inertialisation<a class=\"heading-anchor\" href=\"#/fr/animation/inertial\" aria-label=\"Lien vers Inertialisation\">#</a></h2><p><code>Inertializer</code> enregistre l&#39;écart de pose et de vitesse entre la sortie et la cible, puis le réduit par une courbe quintique ou cubique. Il évite d&#39;évaluer deux graphes complets pendant toute la transition. <code>start()</code> utilise les poses précédentes ; <code>startFromPose()</code> démarre avec une vitesse d&#39;écart nulle et sert aux promotions GPU et aux relevés. Conservez l&#39;historique de poses et un pas de temps cohérent.</p>\n<h2 id=\"matching\">Motion matching<a class=\"heading-anchor\" href=\"#/fr/animation/matching\" aria-label=\"Lien vers Motion matching\">#</a></h2><p><code>MotionDbBuilder</code> échantillonne les clips en features de 27 dimensions dans le repère racine : positions/vitesses des pieds, vitesse des hanches et positions/directions de trajectoire prévue. <code>MotionMatchingController</code> recherche les features normalisées et pondérées à chaque <code>searchInterval</code>, applique un biais de continuation et exclut les images proches du clip courant. <code>trajectoryHalflife</code> règle le lissage de trajectoire. Chaque changement sélectionné lance une inertialisation.</p>\n<p>Préparez la base à la cuisson et fournissez les objectifs de trajectoire depuis la navigation. L&#39;exemple <code>examples/MotionMatchingAndIkDemo.cpp</code> de la distribution source réunit ces étapes.</p>\n",
+      "text": "Graphes et états # Construisez un AnimGraph avec des nœuds de clip, BlendSpace 1D/2D, mélange à deux entrées, couches, animation additive et machine d'états, puis compilez-le avant de créer les instances. Le graphe compilé utilise une table plate de nœuds. Allouez la pile de poses de chaque instance avant l'évaluation. Les paramètres des machines d'états sont des flottants, booléens ou triggers. Les conditions se combinent avec ET ; les transitions gèrent temps de sortie normalisés, priorités, départ depuis tout état et interruptions. Choisissez Crossfade, Inertialize ou Immediate selon la continuité souhaitée. Synchronisation et événements # Utilisez les SyncGroups pour les clips de locomotion qui doivent partager leur phase. Le membre de poids le plus élevé dirige l'accumulateur commun. Le mode marqueurs aligne les segments définis, comme les contacts des pieds gauche/droit ; le mode normalisé aligne le cycle entier. Les notifies comprennent des événements instantanés et des fenêtres Begin/End. À temps égal, événements et marqueurs gardent l'ordre source. Filtrez si nécessaire les événements de pas de faible poids dans le consommateur audio. Inertialisation # Inertializer enregistre l'écart de pose et de vitesse entre la sortie et la cible, puis le réduit par une courbe quintique ou cubique. Il évite d'évaluer deux graphes complets pendant toute la transition. start() utilise les poses précédentes ; startFromPose() démarre avec une vitesse d'écart nulle et sert aux promotions GPU et aux relevés. Conservez l'historique de poses et un pas de temps cohérent. Motion matching # MotionDbBuilder échantillonne les clips en features de 27 dimensions dans le repère racine : positions/vitesses des pieds, vitesse des hanches et positions/directions de trajectoire prévue. MotionMatchingController recherche les features normalisées et pondérées à chaque searchInterval , applique un biais de continuation et exclut les images proches du clip courant. trajectoryHalflife règle le lissage de trajectoire. Chaque changement sélectionné lance une inertialisation. Préparez la base à la cuisson et fournissez les objectifs de trajectoire depuis la navigation. L'exemple examples/MotionMatchingAndIkDemo.cpp de la distribution source réunit ces étapes.",
+      "headings": [
+        {
+          "id": "graph",
+          "text": "Graphes et états",
+          "level": 2
+        },
+        {
+          "id": "sync",
+          "text": "Synchronisation et événements",
+          "level": 2
+        },
+        {
+          "id": "inertial",
+          "text": "Inertialisation",
+          "level": 2
+        },
+        {
+          "id": "matching",
+          "text": "Motion matching",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "graph",
+          "start": 19,
+          "end": 618
+        },
+        {
+          "anchor": "sync",
+          "start": 651,
+          "end": 1161
+        },
+        {
+          "anchor": "inertial",
+          "start": 1180,
+          "end": 1583
+        },
+        {
+          "anchor": "matching",
+          "start": 1602,
+          "end": 2266
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [],
+      "links": [],
+      "kind": "guide",
+      "revision": "f15b4601ec08"
+    },
+    {
+      "id": "api",
+      "title": "Plan de l'API publique",
+      "description": "Retrouver en-têtes, fonctions, types publics et exports du package.",
+      "section": "CyKine",
+      "order": 80,
+      "parent": "overview",
+      "sourceRevision": "1",
+      "locale": "fr",
+      "html": "<h2 id=\"headers\">En-têtes et cibles<a class=\"heading-anchor\" href=\"#/fr/api/headers\" aria-label=\"Lien vers En-têtes et cibles\">#</a></h2><p>Incluez <code>cykine/CyKine.h</code> pour Core. Les API optionnelles ont leurs propres en-têtes et cibles de liaison :</p>\n<table>\n<thead>\n<tr>\n<th>En-tête</th>\n<th>Cible</th>\n<th>Points d&#39;entrée principaux</th>\n</tr>\n</thead>\n<tbody><tr>\n<td><code>cykine/skeleton/Skeleton.h</code></td>\n<td>Core</td>\n<td><code>Skeleton::build</code>, indices topologiques des os</td>\n</tr>\n<tr>\n<td><code>cykine/skeleton/Pose.h</code></td>\n<td>Core</td>\n<td><code>LocalPose</code>, <code>ModelPose</code>, <code>SkinPalette</code>, <code>localToModel</code>, <code>buildSkinPalette</code></td>\n</tr>\n<tr>\n<td><code>cykine/clip/ClipSampler.h</code></td>\n<td>Core</td>\n<td><code>ClipSampler::create</code>, <code>sample</code>, <code>sampleCurves</code>, <code>rootMotionDelta</code></td>\n</tr>\n<tr>\n<td><code>cykine/graph/AnimGraph.h</code></td>\n<td>Core</td>\n<td><code>AnimGraph</code>, <code>AnimGraphInstance</code></td>\n</tr>\n<tr>\n<td><code>cykine/locomotion/MotionMatcher.h</code></td>\n<td>Core</td>\n<td><code>MotionMatchingController</code></td>\n</tr>\n<tr>\n<td><code>cykine/cook/ClipCompressor.h</code></td>\n<td>Cook</td>\n<td><code>compressClip</code>, <code>measureClipError</code></td>\n</tr>\n<tr>\n<td><code>cykine/cook/BatVatBaker.h</code></td>\n<td>Cook</td>\n<td>Cuisson BAT/VAT</td>\n</tr>\n<tr>\n<td><code>cykine/cook/BinaryCodec.h</code></td>\n<td>Core</td>\n<td><code>CykineAsset</code>, lecture/écriture binaire</td>\n</tr>\n<tr>\n<td><code>cykine/io/GltfAnimImporter.h</code></td>\n<td>Gltf</td>\n<td><code>importGltfFile</code>, <code>importGltfMemory</code></td>\n</tr>\n<tr>\n<td><code>cykine/bridge/CyphysBridge.h</code></td>\n<td>CyphysBridge</td>\n<td><code>CyphysRigBridge</code>, <code>CyphysTerrainRaycaster</code></td>\n</tr>\n</tbody></table>\n<p>Les noms de cibles portent le préfixe <code>CyKine::</code>. Les types sont explicitement <code>cyskalyr::Vec3</code>, <code>Quat</code>, <code>Transform</code>, <code>Mat3x4</code> et <code>DualQuat</code> ; entiers et tailles utilisent <code>cysokl::</code>. CyKine ne fournit pas d&#39;alias mathématiques propres.</p>\n<h2 id=\"functions\">Fonctions de pose et de clip<a class=\"heading-anchor\" href=\"#/fr/api/functions\" aria-label=\"Lien vers Fonctions de pose et de clip\">#</a></h2><div class=\"code-block\"><div class=\"code-toolbar\"><span>cpp</span><button type=\"button\" data-copy-code>Copier</button></div><pre><code class=\"language-cpp\"><span class=\"code-line\" id=\"L1\" data-line=\"1\">Status <span class=\"token function\">compressClip</span><span class=\"token punctuation\">(</span><span class=\"token keyword\">const</span> Skeleton<span class=\"token operator\">&amp;</span> skeleton<span class=\"token punctuation\">,</span> <span class=\"token keyword\">const</span> RawAnimClip<span class=\"token operator\">&amp;</span> raw<span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L2\" data-line=\"2\">                    <span class=\"token keyword\">const</span> CompressionSettings<span class=\"token operator\">&amp;</span> settings<span class=\"token punctuation\">,</span> AnimClip<span class=\"token operator\">&amp;</span> out<span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L3\" data-line=\"3\">                    CompressionReport<span class=\"token operator\">*</span> report <span class=\"token operator\">=</span> <span class=\"token keyword\">nullptr</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L4\" data-line=\"4\"><span class=\"token keyword\">void</span> <span class=\"token function\">localToModel</span><span class=\"token punctuation\">(</span><span class=\"token keyword\">const</span> Skeleton<span class=\"token operator\">&amp;</span> skeleton<span class=\"token punctuation\">,</span> <span class=\"token keyword\">const</span> LocalPose<span class=\"token operator\">&amp;</span> local<span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L5\" data-line=\"5\">                  ModelPose<span class=\"token operator\">&amp;</span> model<span class=\"token punctuation\">,</span> cysokl<span class=\"token double-colon punctuation\">::</span>u32 lod <span class=\"token operator\">=</span> <span class=\"token number\">0</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L6\" data-line=\"6\"><span class=\"token keyword\">void</span> <span class=\"token function\">buildSkinPalette</span><span class=\"token punctuation\">(</span><span class=\"token keyword\">const</span> Skeleton<span class=\"token operator\">&amp;</span> skeleton<span class=\"token punctuation\">,</span> <span class=\"token keyword\">const</span> ModelPose<span class=\"token operator\">&amp;</span> model<span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L7\" data-line=\"7\">                      SkinPalette<span class=\"token operator\">&amp;</span> palette<span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"L8\" data-line=\"8\">Status <span class=\"token function\">loadCykineFile</span><span class=\"token punctuation\">(</span><span class=\"token keyword\">const</span> std<span class=\"token double-colon punctuation\">::</span>string<span class=\"token operator\">&amp;</span> path<span class=\"token punctuation\">,</span> CykineAsset<span class=\"token operator\">&amp;</span> out<span class=\"token punctuation\">,</span></span><span class=\"code-line\" id=\"L9\" data-line=\"9\">                      std<span class=\"token double-colon punctuation\">::</span>string<span class=\"token operator\">*</span> message <span class=\"token operator\">=</span> <span class=\"token keyword\">nullptr</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span></code></pre></div><p>Allouez les poses de sortie pour le squelette avant l&#39;évaluation. Vérifiez les statuts avec <code>failed()</code> / <code>succeeded()</code>. La compression demande Cook ; la lecture de conteneurs demande Core. Gardez squelettes et clips en vie tant que des objets les référencent.</p>\n<h2 id=\"exports\">Informations exportées du package<a class=\"heading-anchor\" href=\"#/fr/api/exports\" aria-label=\"Lien vers Informations exportées du package\">#</a></h2><p>Le package exporte <code>CyKine_SHADERS_DIR</code>, <code>CyKine_SHADER_INCLUDE_DIRS</code>, <code>CyKine_HAS_COOK</code>, <code>CyKine_HAS_GLTF</code> et <code>CyKine_HAS_CYPHYS_BRIDGE</code>. <code>CyKine::GpuShaders</code> porte la propriété <code>CYKINE_SHADERS_DIR</code>. <code>versionString()</code> retourne la version de la bibliothèque liée ; <code>libraryFloatEnvironmentIsStrict()</code> indique son mode de compilation flottante.</p>\n",
+      "text": "En-têtes et cibles # Incluez cykine/CyKine.h pour Core. Les API optionnelles ont leurs propres en-têtes et cibles de liaison : En-tête Cible Points d'entrée principaux cykine/skeleton/Skeleton.h Core Skeleton::build , indices topologiques des os cykine/skeleton/Pose.h Core LocalPose , ModelPose , SkinPalette , localToModel , buildSkinPalette cykine/clip/ClipSampler.h Core ClipSampler::create , sample , sampleCurves , rootMotionDelta cykine/graph/AnimGraph.h Core AnimGraph , AnimGraphInstance cykine/locomotion/MotionMatcher.h Core MotionMatchingController cykine/cook/ClipCompressor.h Cook compressClip , measureClipError cykine/cook/BatVatBaker.h Cook Cuisson BAT/VAT cykine/cook/BinaryCodec.h Core CykineAsset , lecture/écriture binaire cykine/io/GltfAnimImporter.h Gltf importGltfFile , importGltfMemory cykine/bridge/CyphysBridge.h CyphysBridge CyphysRigBridge , CyphysTerrainRaycaster Les noms de cibles portent le préfixe CyKine:: . Les types sont explicitement cyskalyr::Vec3 , Quat , Transform , Mat3x4 et DualQuat ; entiers et tailles utilisent cysokl:: . CyKine ne fournit pas d'alias mathématiques propres. Fonctions de pose et de clip # cpp Copier Status compressClip ( const Skeleton & skeleton , const RawAnimClip & raw , const CompressionSettings & settings , AnimClip & out , CompressionReport * report = nullptr ) ; void localToModel ( const Skeleton & skeleton , const LocalPose & local , ModelPose & model , cysokl :: u32 lod = 0 ) ; void buildSkinPalette ( const Skeleton & skeleton , const ModelPose & model , SkinPalette & palette ) ; Status loadCykineFile ( const std :: string & path , CykineAsset & out , std :: string * message = nullptr ) ; Allouez les poses de sortie pour le squelette avant l'évaluation. Vérifiez les statuts avec failed() / succeeded() . La compression demande Cook ; la lecture de conteneurs demande Core. Gardez squelettes et clips en vie tant que des objets les référencent. Informations exportées du package # Le package exporte CyKine_SHADERS_DIR , CyKine_SHADER_INCLUDE_DIRS , CyKine_HAS_COOK , CyKine_HAS_GLTF et CyKine_HAS_CYPHYS_BRIDGE . CyKine::GpuShaders porte la propriété CYKINE_SHADERS_DIR . versionString() retourne la version de la bibliothèque liée ; libraryFloatEnvironmentIsStrict() indique son mode de compilation flottante. Status compressClip(const Skeleton& skeleton, const RawAnimClip& raw, const CompressionSettings& settings, AnimClip& out, CompressionReport* report = nullptr); void localToModel(const Skeleton& skeleton, const LocalPose& local, ModelPose& model, cysokl::u32 lod = 0); void buildSkinPalette(const Skeleton& skeleton, const ModelPose& model, SkinPalette& palette); Status loadCykineFile(const std::string& path, CykineAsset& out, std::string* message = nullptr);",
+      "headings": [
+        {
+          "id": "headers",
+          "text": "En-têtes et cibles",
+          "level": 2
+        },
+        {
+          "id": "functions",
+          "text": "Fonctions de pose et de clip",
+          "level": 2
+        },
+        {
+          "id": "exports",
+          "text": "Informations exportées du package",
+          "level": 2
+        }
+      ],
+      "anchors": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L6",
+        "L7",
+        "L8",
+        "L9"
+      ],
+      "searchSections": [
+        {
+          "anchor": "headers",
+          "start": 21,
+          "end": 1122
+        },
+        {
+          "anchor": "functions",
+          "start": 1154,
+          "end": 1929
+        },
+        {
+          "anchor": "exports",
+          "start": 1966,
+          "end": 2296
+        }
+      ],
+      "languages": [
+        "cpp"
+      ],
+      "code": "Status compressClip(const Skeleton& skeleton, const RawAnimClip& raw,\n                    const CompressionSettings& settings, AnimClip& out,\n                    CompressionReport* report = nullptr);\nvoid localToModel(const Skeleton& skeleton, const LocalPose& local,\n                  ModelPose& model, cysokl::u32 lod = 0);\nvoid buildSkinPalette(const Skeleton& skeleton, const ModelPose& model,\n                      SkinPalette& palette);\nStatus loadCykineFile(const std::string& path, CykineAsset& out,\n                      std::string* message = nullptr);",
+      "assets": [],
+      "links": [],
+      "kind": "guide",
+      "revision": "17cbd4b0f05f"
+    },
+    {
+      "id": "assets",
+      "title": "Import, compression et assets binaires",
+      "description": "Convertir glTF, compresser les clips et charger les conteneurs du format 2.",
+      "section": "CyKine",
+      "order": 70,
+      "parent": "overview",
+      "sourceRevision": "1",
+      "locale": "fr",
+      "html": "<h2 id=\"import\">Importer glTF<a class=\"heading-anchor\" href=\"#/fr/assets/import\" aria-label=\"Lien vers Importer glTF\">#</a></h2><p>Activez <code>CYKINE_BUILD_GLTF</code>, liez <code>CyKine::Gltf</code> et incluez <code>cykine/io/GltfAnimImporter.h</code>. <code>importGltfFile</code> résout les buffers externes ; <code>importGltfMemory</code> accepte GLB ou JSON avec des URI de données. L&#39;importeur produit un squelette trié topologiquement, des clips bruts, un mesh skinné et des morph targets creux optionnels. Examinez <code>GltfImportResult::warnings</code> après l&#39;import.</p>\n<p><code>GltfImportSettings::unitScale</code> est en <strong>mètres par unité source</strong> : utilisez 1 pour un glTF habituel et 0.01 pour une source définie en centimètres. L&#39;importeur convertit ensuite vers le repère Cyngine et les cm. Réglez <code>skinIndex</code>, <code>sampleRate</code>, root motion et bouclage selon l&#39;asset.</p>\n<h2 id=\"compression\">Compresser les clips<a class=\"heading-anchor\" href=\"#/fr/assets/compression\" aria-label=\"Lien vers Compresser les clips\">#</a></h2><p>Liez <code>CyKine::Cook</code> et appelez <code>compressClip(skeleton, raw, settings, clip, &amp;report)</code>. Les pistes doivent suivre l&#39;ordre du squelette. <code>CompressionSettings::tolerance</code> vaut 0.05 cm par défaut ; les rotations utilisent Smallest-Three adaptatif, translations/échelles une réduction de plage et les pistes statiques sont supprimées. Vérifiez le <code>Status</code> retourné ; <code>NotConverged</code> indique que la tolérance demandée n&#39;est pas atteinte. <code>report.maxError</code> mesure l&#39;erreur des sommets virtuels en espace modèle aux images clés, en cm ; contrôlez aussi vos exigences d&#39;interpolation.</p>\n<h2 id=\"format\">Stocker et charger<a class=\"heading-anchor\" href=\"#/fr/assets/format\" aria-label=\"Lien vers Stocker et charger\">#</a></h2><p><code>CykineAsset</code> regroupe les sections typées. Utilisez <code>saveCykineFile</code> / <code>loadCykineFile</code> pour les chemins, ou <code>writeCykine</code> / <code>readCykine</code> pour les buffers d&#39;octets. Le chargement à l&#39;exécution appartient à Core. Le format 2 est little-endian, écrit champ par champ, avec un en-tête de 24 octets et un checksum FNV-1a du payload. Les sections comprennent <code>SKEL</code>, <code>CLIP</code>, <code>MDB0</code>, <code>BAT0</code>, <code>VAT0</code> et <code>MRPH</code> ; les sections inconnues sont conservées. Le checksum détecte la corruption, pas l&#39;authenticité.</p>\n<p><code>AnimClip::compressedSizeBytes()</code> compte la section CLIP sérialisée hors nom, indépendamment de la taille des conteneurs de la plateforme.</p>\n<h2 id=\"compatibility\">Passer du format 1 au format 2<a class=\"heading-anchor\" href=\"#/fr/assets/compatibility\" aria-label=\"Lien vers Passer du format 1 au format 2\">#</a></h2><p>Le format 1 utilisait les mètres et un autre repère. CyKine 0.2 le refuse avec <code>Status::VersionMismatch</code> ; il ne le convertit pas automatiquement. Passez une chaîne de message au lecteur pour obtenir l&#39;explication, puis importez le glTF original et recuisez-le. <code>peekCykineFormat(bytes)</code> inspecte l&#39;en-tête avant le chargement complet.</p>\n",
+      "text": "Importer glTF # Activez CYKINE_BUILD_GLTF , liez CyKine::Gltf et incluez cykine/io/GltfAnimImporter.h . importGltfFile résout les buffers externes ; importGltfMemory accepte GLB ou JSON avec des URI de données. L'importeur produit un squelette trié topologiquement, des clips bruts, un mesh skinné et des morph targets creux optionnels. Examinez GltfImportResult::warnings après l'import. GltfImportSettings::unitScale est en mètres par unité source : utilisez 1 pour un glTF habituel et 0.01 pour une source définie en centimètres. L'importeur convertit ensuite vers le repère Cyngine et les cm. Réglez skinIndex , sampleRate , root motion et bouclage selon l'asset. Compresser les clips # Liez CyKine::Cook et appelez compressClip(skeleton, raw, settings, clip, &report) . Les pistes doivent suivre l'ordre du squelette. CompressionSettings::tolerance vaut 0.05 cm par défaut ; les rotations utilisent Smallest-Three adaptatif, translations/échelles une réduction de plage et les pistes statiques sont supprimées. Vérifiez le Status retourné ; NotConverged indique que la tolérance demandée n'est pas atteinte. report.maxError mesure l'erreur des sommets virtuels en espace modèle aux images clés, en cm ; contrôlez aussi vos exigences d'interpolation. Stocker et charger # CykineAsset regroupe les sections typées. Utilisez saveCykineFile / loadCykineFile pour les chemins, ou writeCykine / readCykine pour les buffers d'octets. Le chargement à l'exécution appartient à Core. Le format 2 est little-endian, écrit champ par champ, avec un en-tête de 24 octets et un checksum FNV-1a du payload. Les sections comprennent SKEL , CLIP , MDB0 , BAT0 , VAT0 et MRPH ; les sections inconnues sont conservées. Le checksum détecte la corruption, pas l'authenticité. AnimClip::compressedSizeBytes() compte la section CLIP sérialisée hors nom, indépendamment de la taille des conteneurs de la plateforme. Passer du format 1 au format 2 # Le format 1 utilisait les mètres et un autre repère. CyKine 0.2 le refuse avec Status::VersionMismatch ; il ne le convertit pas automatiquement. Passez une chaîne de message au lecteur pour obtenir l'explication, puis importez le glTF original et recuisez-le. peekCykineFormat(bytes) inspecte l'en-tête avant le chargement complet.",
+      "headings": [
+        {
+          "id": "import",
+          "text": "Importer glTF",
+          "level": 2
+        },
+        {
+          "id": "compression",
+          "text": "Compresser les clips",
+          "level": 2
+        },
+        {
+          "id": "format",
+          "text": "Stocker et charger",
+          "level": 2
+        },
+        {
+          "id": "compatibility",
+          "text": "Passer du format 1 au format 2",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "import",
+          "start": 16,
+          "end": 667
+        },
+        {
+          "anchor": "compression",
+          "start": 691,
+          "end": 1254
+        },
+        {
+          "anchor": "format",
+          "start": 1276,
+          "end": 1895
+        },
+        {
+          "anchor": "compatibility",
+          "start": 1929,
+          "end": 2260
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [],
+      "links": [],
+      "kind": "guide",
+      "revision": "eef53ffe4230"
+    },
+    {
+      "id": "gpu",
+      "title": "Foules GPU et tiers d'animation",
+      "description": "Cuire les atlas BAT/VAT et promouvoir les agents entre évaluations GPU et CPU.",
+      "section": "CyKine",
+      "order": 60,
+      "parent": "overview",
+      "sourceRevision": "1",
+      "locale": "fr",
+      "html": "<h2 id=\"tiers\">Quatre tiers, un driver<a class=\"heading-anchor\" href=\"#/fr/gpu/tiers\" aria-label=\"Lien vers Quatre tiers, un driver\">#</a></h2><table>\n<thead>\n<tr>\n<th>Tier</th>\n<th>Évaluation</th>\n</tr>\n</thead>\n<tbody><tr>\n<td><code>FullPhysicalRig</code></td>\n<td>Graphe/motion matching CPU, IK, physique et morphs</td>\n</tr>\n<tr>\n<td><code>CpuSkeletonLod</code></td>\n<td>LOD du squelette CPU et fréquence de mise à jour réduite</td>\n</tr>\n<tr>\n<td><code>GpuBat</code></td>\n<td>Évaluation GPU de l&#39;animation des os dans un atlas et skinning</td>\n</tr>\n<tr>\n<td><code>GpuVat</code></td>\n<td>Animation GPU des sommets, sans os CPU ni skinning à l&#39;exécution</td>\n</tr>\n</tbody></table>\n<p>Tous les agents partagent la disposition <code>GpuAnimDriver</code> de 32 octets, alignée sur 16 octets, de <code>cykine/shared/GpuAnimDriver.h</code>. Les temps A/B sont normalisés. <code>AnimTierManager</code> choisit les tiers souhaités selon distance, vitesse et hystérésis, puis actualise les drivers.</p>\n<h2 id=\"atlas\">Cuire et transférer<a class=\"heading-anchor\" href=\"#/fr/gpu/atlas\" aria-label=\"Lien vers Cuire et transférer\">#</a></h2><p><code>BatVatBaker</code> produit les deux atlas depuis les mêmes clips. BAT stocke le dual-quaternion de skinning en huit valeurs snorm16 : 16 octets/os/image. VAT stocke les deltas de position et les normales octaédriques : 8 octets/sommet/image. VAT est cuit depuis les images BAT décodées. L&#39;échantillonnage adaptatif utilise <code>interpolationTolerance</code> en cm.</p>\n<p>Transférez <code>BatAtlas::gpuBuffer()</code>, <code>VatAtlas::gpuBuffer()</code> et <code>AnimTierManager::drivers()</code>, ainsi que les descripteurs et influences. Gardez les tables de clips des atlas cohérentes avec les indices des drivers.</p>\n<h2 id=\"promotion\">Promouvoir sans discontinuité<a class=\"heading-anchor\" href=\"#/fr/gpu/promotion\" aria-label=\"Lien vers Promouvoir sans discontinuité\">#</a></h2><p><code>OnDemandPromoter</code> décode la pose BAT courante dans un slot CPU et démarre l&#39;inertialisation depuis cette pose exacte. La démotion CPU vers GPU converge d&#39;abord vers la pose BAT, puis libère le slot CPU. Préallouez assez de slots pour la population CPU souhaitée. Appliquez IK et physique de l&#39;hôte après l&#39;évaluation de l&#39;animation CPU.</p>\n<h2 id=\"shaders\">Compiler les shaders<a class=\"heading-anchor\" href=\"#/fr/gpu/shaders\" aria-label=\"Lien vers Compiler les shaders\">#</a></h2><p>Utilisez <code>slangc -I ${CyKine_SHADERS_DIR}</code>. Les fichiers installés sont sous <code>share/CyKine/shaders/cykine/</code>, avec les en-têtes partagés dans <code>cykine/shared/</code>. Les points d&#39;entrée sont <code>cykBatEvalMain</code>, <code>cykVatEvalMain</code> et <code>cykSkinningMain</code>.</p>\n<p>Définissez <code>CYK_NO_ENTRY_POINTS</code> pour importer seulement les fonctions, ou <code>CYK_ATLAS_BUFFER RWByteAddressBuffer</code> pour un heap bindless compatible. Routez avec <code>driver.flags &amp; kDriverTierMask</code> : un agent VAT en fondu par BAT porte <code>GpuBat | kDriverFlagVatViaBat</code>. Consultez <code>examples/UnifiedTierPromotionBatVat.cpp</code>.</p>\n",
+      "text": "Quatre tiers, un driver # Tier Évaluation FullPhysicalRig Graphe/motion matching CPU, IK, physique et morphs CpuSkeletonLod LOD du squelette CPU et fréquence de mise à jour réduite GpuBat Évaluation GPU de l'animation des os dans un atlas et skinning GpuVat Animation GPU des sommets, sans os CPU ni skinning à l'exécution Tous les agents partagent la disposition GpuAnimDriver de 32 octets, alignée sur 16 octets, de cykine/shared/GpuAnimDriver.h . Les temps A/B sont normalisés. AnimTierManager choisit les tiers souhaités selon distance, vitesse et hystérésis, puis actualise les drivers. Cuire et transférer # BatVatBaker produit les deux atlas depuis les mêmes clips. BAT stocke le dual-quaternion de skinning en huit valeurs snorm16 : 16 octets/os/image. VAT stocke les deltas de position et les normales octaédriques : 8 octets/sommet/image. VAT est cuit depuis les images BAT décodées. L'échantillonnage adaptatif utilise interpolationTolerance en cm. Transférez BatAtlas::gpuBuffer() , VatAtlas::gpuBuffer() et AnimTierManager::drivers() , ainsi que les descripteurs et influences. Gardez les tables de clips des atlas cohérentes avec les indices des drivers. Promouvoir sans discontinuité # OnDemandPromoter décode la pose BAT courante dans un slot CPU et démarre l'inertialisation depuis cette pose exacte. La démotion CPU vers GPU converge d'abord vers la pose BAT, puis libère le slot CPU. Préallouez assez de slots pour la population CPU souhaitée. Appliquez IK et physique de l'hôte après l'évaluation de l'animation CPU. Compiler les shaders # Utilisez slangc -I ${CyKine_SHADERS_DIR} . Les fichiers installés sont sous share/CyKine/shaders/cykine/ , avec les en-têtes partagés dans cykine/shared/ . Les points d'entrée sont cykBatEvalMain , cykVatEvalMain et cykSkinningMain . Définissez CYK_NO_ENTRY_POINTS pour importer seulement les fonctions, ou CYK_ATLAS_BUFFER RWByteAddressBuffer pour un heap bindless compatible. Routez avec driver.flags & kDriverTierMask : un agent VAT en fondu par BAT porte GpuBat | kDriverFlagVatViaBat . Consultez examples/UnifiedTierPromotionBatVat.cpp .",
+      "headings": [
+        {
+          "id": "tiers",
+          "text": "Quatre tiers, un driver",
+          "level": 2
+        },
+        {
+          "id": "atlas",
+          "text": "Cuire et transférer",
+          "level": 2
+        },
+        {
+          "id": "promotion",
+          "text": "Promouvoir sans discontinuité",
+          "level": 2
+        },
+        {
+          "id": "shaders",
+          "text": "Compiler les shaders",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "tiers",
+          "start": 26,
+          "end": 591
+        },
+        {
+          "anchor": "atlas",
+          "start": 614,
+          "end": 1168
+        },
+        {
+          "anchor": "promotion",
+          "start": 1201,
+          "end": 1536
+        },
+        {
+          "anchor": "shaders",
+          "start": 1560,
+          "end": 2102
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [],
+      "links": [],
+      "kind": "guide",
+      "revision": "e6b211a6b3ba"
+    },
+    {
+      "id": "integration",
+      "title": "Intégrer un personnage",
+      "description": "Lier le package installé et évaluer une première pose.",
+      "section": "CyKine",
+      "order": 20,
+      "parent": "overview",
+      "sourceRevision": "1",
+      "locale": "fr",
+      "html": "<h2 id=\"cmake\">Lier le package<a class=\"heading-anchor\" href=\"#/fr/integration/cmake\" aria-label=\"Lien vers Lier le package\">#</a></h2><p>Ajoutez les préfixes installés de CyKine, CySkalyr et CySokl à <code>CMAKE_PREFIX_PATH</code>. Placez ce <code>CMakeLists.txt</code> à côté d&#39;un <code>main.cpp</code> :</p>\n<div class=\"code-block\"><div class=\"code-toolbar\"><span>cmake</span><button type=\"button\" data-copy-code>Copier</button></div><pre><code class=\"language-cmake\"><span class=\"code-line\" id=\"L1\" data-line=\"1\"><span class=\"token keyword\">cmake_minimum_required</span><span class=\"token punctuation\">(</span><span class=\"token property\">VERSION</span> <span class=\"token number\">3.24</span><span class=\"token punctuation\">)</span></span><span class=\"code-line\" id=\"L2\" data-line=\"2\"><span class=\"token keyword\">project</span><span class=\"token punctuation\">(</span>Character LANGUAGES CXX<span class=\"token punctuation\">)</span></span><span class=\"code-line\" id=\"L3\" data-line=\"3\"><span class=\"token keyword\">find_package</span><span class=\"token punctuation\">(</span>CyKine <span class=\"token number\">0.2</span> CONFIG REQUIRED<span class=\"token punctuation\">)</span></span><span class=\"code-line\" id=\"L4\" data-line=\"4\"><span class=\"token keyword\">add_executable</span><span class=\"token punctuation\">(</span>character main.cpp<span class=\"token punctuation\">)</span></span><span class=\"code-line\" id=\"L5\" data-line=\"5\"><span class=\"token keyword\">target_compile_features</span><span class=\"token punctuation\">(</span>character <span class=\"token namespace\">PRIVATE</span> <span class=\"token property\">cxx_std_20</span><span class=\"token punctuation\">)</span></span><span class=\"code-line\" id=\"L6\" data-line=\"6\"><span class=\"token keyword\">target_link_libraries</span><span class=\"token punctuation\">(</span>character <span class=\"token namespace\">PRIVATE</span> <span class=\"token inserted class-name\">CyKine::CyKine</span><span class=\"token punctuation\">)</span></span></code></pre></div><p><code>CyKine::CyKine</code> regroupe Core, Cook lorsqu&#39;il est activé, et GpuShaders. Liez seulement <code>CyKine::Core</code> si l&#39;application charge des assets déjà cuits. Les modules optionnels <code>CyKine::Gltf</code> et <code>CyKine::CyphysBridge</code> demandent leurs en-têtes et cibles propres.</p>\n<h2 id=\"pose\">Évaluer une pose<a class=\"heading-anchor\" href=\"#/fr/integration/pose\" aria-label=\"Lien vers Évaluer une pose\">#</a></h2><p>Cet exemple complet crée un squelette de deux os dont l&#39;enfant est 100 cm au-dessus de la racine, compresse un clip de rotation et évalue une palette de skinning :</p>\n<div class=\"code-block\"><div class=\"code-toolbar\"><span>cpp</span><button type=\"button\" data-copy-code>Copier</button></div><pre><code class=\"language-cpp\"><span class=\"code-line\" id=\"code-2-L1\" data-line=\"1\"><span class=\"token macro property\"><span class=\"token directive-hash\">#</span><span class=\"token directive keyword\">include</span> <span class=\"token string\">&lt;cykine/CyKine.h></span></span></span><span class=\"code-line\" id=\"code-2-L2\" data-line=\"2\"><span class=\"token macro property\"><span class=\"token directive-hash\">#</span><span class=\"token directive keyword\">include</span> <span class=\"token string\">&lt;cykine/cook/ClipCompressor.h></span></span></span><span class=\"code-line\" id=\"code-2-L3\" data-line=\"3\"><span class=\"token macro property\"><span class=\"token directive-hash\">#</span><span class=\"token directive keyword\">include</span> <span class=\"token string\">&lt;vector></span></span></span><span class=\"code-line\" id=\"code-2-L4\" data-line=\"4\"> </span><span class=\"code-line\" id=\"code-2-L5\" data-line=\"5\"><span class=\"token keyword\">int</span> <span class=\"token function\">main</span><span class=\"token punctuation\">(</span><span class=\"token punctuation\">)</span> <span class=\"token punctuation\">{</span></span><span class=\"code-line\" id=\"code-2-L6\" data-line=\"6\">    <span class=\"token keyword\">using</span> <span class=\"token keyword\">namespace</span> cykine<span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L7\" data-line=\"7\">    std<span class=\"token double-colon punctuation\">::</span>vector<span class=\"token operator\">&lt;</span>BoneDesc<span class=\"token operator\">></span> <span class=\"token function\">bones</span><span class=\"token punctuation\">(</span><span class=\"token number\">2</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L8\" data-line=\"8\">    bones<span class=\"token punctuation\">[</span><span class=\"token number\">0</span><span class=\"token punctuation\">]</span><span class=\"token punctuation\">.</span>name <span class=\"token operator\">=</span> <span class=\"token string\">\"root\"</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L9\" data-line=\"9\">    bones<span class=\"token punctuation\">[</span><span class=\"token number\">1</span><span class=\"token punctuation\">]</span><span class=\"token punctuation\">.</span>name <span class=\"token operator\">=</span> <span class=\"token string\">\"child\"</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L10\" data-line=\"10\">    bones<span class=\"token punctuation\">[</span><span class=\"token number\">1</span><span class=\"token punctuation\">]</span><span class=\"token punctuation\">.</span>parent <span class=\"token operator\">=</span> <span class=\"token number\">0</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L11\" data-line=\"11\">    bones<span class=\"token punctuation\">[</span><span class=\"token number\">1</span><span class=\"token punctuation\">]</span><span class=\"token punctuation\">.</span>bindLocal<span class=\"token punctuation\">.</span>translation <span class=\"token operator\">=</span> <span class=\"token punctuation\">{</span><span class=\"token number\">0</span><span class=\"token punctuation\">,</span> <span class=\"token number\">0</span><span class=\"token punctuation\">,</span> <span class=\"token number\">100.0f</span><span class=\"token punctuation\">}</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L12\" data-line=\"12\">    Skeleton skeleton<span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L13\" data-line=\"13\">    <span class=\"token keyword\">if</span> <span class=\"token punctuation\">(</span><span class=\"token function\">failed</span><span class=\"token punctuation\">(</span><span class=\"token class-name\">Skeleton</span><span class=\"token double-colon punctuation\">::</span><span class=\"token function\">build</span><span class=\"token punctuation\">(</span>bones<span class=\"token punctuation\">,</span> skeleton<span class=\"token punctuation\">)</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">)</span> <span class=\"token keyword\">return</span> <span class=\"token number\">1</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L14\" data-line=\"14\"> </span><span class=\"code-line\" id=\"code-2-L15\" data-line=\"15\">    RawAnimClip raw<span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L16\" data-line=\"16\">    raw<span class=\"token punctuation\">.</span>name <span class=\"token operator\">=</span> <span class=\"token string\">\"spin\"</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L17\" data-line=\"17\">    raw<span class=\"token punctuation\">.</span>frameCount <span class=\"token operator\">=</span> <span class=\"token number\">31</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L18\" data-line=\"18\">    raw<span class=\"token punctuation\">.</span>tracks<span class=\"token punctuation\">.</span><span class=\"token function\">resize</span><span class=\"token punctuation\">(</span><span class=\"token number\">2</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L19\" data-line=\"19\">    <span class=\"token keyword\">for</span> <span class=\"token punctuation\">(</span>cysokl<span class=\"token double-colon punctuation\">::</span>u32 f <span class=\"token operator\">=</span> <span class=\"token number\">0</span><span class=\"token punctuation\">;</span> f <span class=\"token operator\">&lt;</span> raw<span class=\"token punctuation\">.</span>frameCount<span class=\"token punctuation\">;</span> <span class=\"token operator\">++</span>f<span class=\"token punctuation\">)</span></span><span class=\"code-line\" id=\"code-2-L20\" data-line=\"20\">        raw<span class=\"token punctuation\">.</span>tracks<span class=\"token punctuation\">[</span><span class=\"token number\">1</span><span class=\"token punctuation\">]</span><span class=\"token punctuation\">.</span>rotations<span class=\"token punctuation\">.</span><span class=\"token function\">push_back</span><span class=\"token punctuation\">(</span>cyskalyr<span class=\"token double-colon punctuation\">::</span><span class=\"token class-name\">Quat</span><span class=\"token double-colon punctuation\">::</span><span class=\"token function\">fromAxisAngle</span><span class=\"token punctuation\">(</span></span><span class=\"code-line\" id=\"code-2-L21\" data-line=\"21\">            cyskalyr<span class=\"token double-colon punctuation\">::</span><span class=\"token class-name\">Vec3</span><span class=\"token double-colon punctuation\">::</span><span class=\"token function\">up</span><span class=\"token punctuation\">(</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">,</span> <span class=\"token number\">0.1f</span> <span class=\"token operator\">*</span> <span class=\"token generic-function\"><span class=\"token function\">static_cast</span><span class=\"token generic class-name\"><span class=\"token operator\">&lt;</span><span class=\"token keyword\">float</span><span class=\"token operator\">></span></span></span><span class=\"token punctuation\">(</span>f<span class=\"token punctuation\">)</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L22\" data-line=\"22\">    AnimClip clip<span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L23\" data-line=\"23\">    <span class=\"token keyword\">if</span> <span class=\"token punctuation\">(</span><span class=\"token function\">failed</span><span class=\"token punctuation\">(</span><span class=\"token function\">compressClip</span><span class=\"token punctuation\">(</span>skeleton<span class=\"token punctuation\">,</span> raw<span class=\"token punctuation\">,</span> CompressionSettings<span class=\"token punctuation\">{</span><span class=\"token punctuation\">}</span><span class=\"token punctuation\">,</span> clip<span class=\"token punctuation\">)</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">)</span> <span class=\"token keyword\">return</span> <span class=\"token number\">2</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L24\" data-line=\"24\"> </span><span class=\"code-line\" id=\"code-2-L25\" data-line=\"25\">    ClipSampler sampler<span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L26\" data-line=\"26\">    LocalPose local<span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L27\" data-line=\"27\">    ModelPose model<span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L28\" data-line=\"28\">    SkinPalette palette<span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L29\" data-line=\"29\">    <span class=\"token keyword\">if</span> <span class=\"token punctuation\">(</span><span class=\"token function\">failed</span><span class=\"token punctuation\">(</span>sampler<span class=\"token punctuation\">.</span><span class=\"token function\">create</span><span class=\"token punctuation\">(</span>skeleton<span class=\"token punctuation\">)</span><span class=\"token punctuation\">)</span> <span class=\"token operator\">||</span> <span class=\"token function\">failed</span><span class=\"token punctuation\">(</span>local<span class=\"token punctuation\">.</span><span class=\"token function\">create</span><span class=\"token punctuation\">(</span>skeleton<span class=\"token punctuation\">)</span><span class=\"token punctuation\">)</span> <span class=\"token operator\">||</span></span><span class=\"code-line\" id=\"code-2-L30\" data-line=\"30\">        <span class=\"token function\">failed</span><span class=\"token punctuation\">(</span>model<span class=\"token punctuation\">.</span><span class=\"token function\">create</span><span class=\"token punctuation\">(</span>skeleton<span class=\"token punctuation\">)</span><span class=\"token punctuation\">)</span> <span class=\"token operator\">||</span> <span class=\"token function\">failed</span><span class=\"token punctuation\">(</span>palette<span class=\"token punctuation\">.</span><span class=\"token function\">create</span><span class=\"token punctuation\">(</span>skeleton<span class=\"token punctuation\">)</span><span class=\"token punctuation\">)</span><span class=\"token punctuation\">)</span> <span class=\"token keyword\">return</span> <span class=\"token number\">3</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L31\" data-line=\"31\">    sampler<span class=\"token punctuation\">.</span><span class=\"token function\">sample</span><span class=\"token punctuation\">(</span>clip<span class=\"token punctuation\">,</span> <span class=\"token number\">0.25f</span><span class=\"token punctuation\">,</span> local<span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L32\" data-line=\"32\">    <span class=\"token function\">localToModel</span><span class=\"token punctuation\">(</span>skeleton<span class=\"token punctuation\">,</span> local<span class=\"token punctuation\">,</span> model<span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L33\" data-line=\"33\">    <span class=\"token function\">buildSkinPalette</span><span class=\"token punctuation\">(</span>skeleton<span class=\"token punctuation\">,</span> model<span class=\"token punctuation\">,</span> palette<span class=\"token punctuation\">)</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L34\" data-line=\"34\">    <span class=\"token keyword\">return</span> <span class=\"token number\">0</span><span class=\"token punctuation\">;</span></span><span class=\"code-line\" id=\"code-2-L35\" data-line=\"35\"><span class=\"token punctuation\">}</span></span></code></pre></div><p>La création et la cuisson se font au chargement. Conservez les buffers de pose, les samplers et les objets <code>EvalContext</code> propres à chaque thread pour les images suivantes ; recréez-les ou redimensionnez-les si le squelette change. <code>palette.gpuData()</code> contient les enregistrements <code>GpuMat3x4</code> à transférer.</p>\n<h2 id=\"engine\">Raccorder le moteur<a class=\"heading-anchor\" href=\"#/fr/integration/engine\" aria-label=\"Lien vers Raccorder le moteur\">#</a></h2><table>\n<thead>\n<tr>\n<th>Sous-système hôte</th>\n<th>Intégration</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>Rendu / Cyveyl</td>\n<td>Transférer palettes, buffers d&#39;atlas et drivers de 32 octets ; compiler Slang avec <code>CyKine_SHADERS_DIR</code></td>\n</tr>\n<tr>\n<td>Physique</td>\n<td>Implémenter <code>IPhysicsRigBridge</code>, ou utiliser l&#39;adaptateur optionnel Cyphys</td>\n</tr>\n<tr>\n<td>Terrain / CyVekyr</td>\n<td>Implémenter <code>ITerrainRaycastProvider</code> ; fournir le haut relatif au personnage</td>\n</tr>\n<tr>\n<td>ECS / CyOrbe</td>\n<td>Conserver une instance d&#39;animation par personnage CPU et mettre à jour le gestionnaire de tiers une fois par monde</td>\n</tr>\n<tr>\n<td>Audio / CyPhonyr</td>\n<td>Consommer les notifies pondérés et piloter les overrides faciaux par les visèmes</td>\n</tr>\n<tr>\n<td>Meshlets / Cyprisme</td>\n<td>Consommer les mêmes dispositions <code>GpuMat3x4</code>, <code>GpuDualQuat</code> et influences</td>\n</tr>\n</tbody></table>\n<p>L&#39;hôte ordonnance les tâches avec <code>IJobSystem</code>, avance la physique et soumet le travail GPU. Appliquez les deltas de root motion dans la navigation ou le déplacement du personnage sans déplacer deux fois la même racine.</p>\n",
+      "text": "Lier le package # Ajoutez les préfixes installés de CyKine, CySkalyr et CySokl à CMAKE_PREFIX_PATH . Placez ce CMakeLists.txt à côté d'un main.cpp : cmake Copier cmake_minimum_required ( VERSION 3.24 ) project ( Character LANGUAGES CXX ) find_package ( CyKine 0.2 CONFIG REQUIRED ) add_executable ( character main.cpp ) target_compile_features ( character PRIVATE cxx_std_20 ) target_link_libraries ( character PRIVATE CyKine::CyKine ) CyKine::CyKine regroupe Core, Cook lorsqu'il est activé, et GpuShaders. Liez seulement CyKine::Core si l'application charge des assets déjà cuits. Les modules optionnels CyKine::Gltf et CyKine::CyphysBridge demandent leurs en-têtes et cibles propres. Évaluer une pose # Cet exemple complet crée un squelette de deux os dont l'enfant est 100 cm au-dessus de la racine, compresse un clip de rotation et évalue une palette de skinning : cpp Copier # include <cykine/CyKine.h> # include <cykine/cook/ClipCompressor.h> # include <vector> int main ( ) { using namespace cykine ; std :: vector < BoneDesc > bones ( 2 ) ; bones [ 0 ] . name = \"root\" ; bones [ 1 ] . name = \"child\" ; bones [ 1 ] . parent = 0 ; bones [ 1 ] . bindLocal . translation = { 0 , 0 , 100.0f } ; Skeleton skeleton ; if ( failed ( Skeleton :: build ( bones , skeleton ) ) ) return 1 ; RawAnimClip raw ; raw . name = \"spin\" ; raw . frameCount = 31 ; raw . tracks . resize ( 2 ) ; for ( cysokl :: u32 f = 0 ; f < raw . frameCount ; ++ f ) raw . tracks [ 1 ] . rotations . push_back ( cyskalyr :: Quat :: fromAxisAngle ( cyskalyr :: Vec3 :: up ( ) , 0.1f * static_cast < float > ( f ) ) ) ; AnimClip clip ; if ( failed ( compressClip ( skeleton , raw , CompressionSettings { } , clip ) ) ) return 2 ; ClipSampler sampler ; LocalPose local ; ModelPose model ; SkinPalette palette ; if ( failed ( sampler . create ( skeleton ) ) || failed ( local . create ( skeleton ) ) || failed ( model . create ( skeleton ) ) || failed ( palette . create ( skeleton ) ) ) return 3 ; sampler . sample ( clip , 0.25f , local ) ; localToModel ( skeleton , local , model ) ; buildSkinPalette ( skeleton , model , palette ) ; return 0 ; } La création et la cuisson se font au chargement. Conservez les buffers de pose, les samplers et les objets EvalContext propres à chaque thread pour les images suivantes ; recréez-les ou redimensionnez-les si le squelette change. palette.gpuData() contient les enregistrements GpuMat3x4 à transférer. Raccorder le moteur # Sous-système hôte Intégration Rendu / Cyveyl Transférer palettes, buffers d'atlas et drivers de 32 octets ; compiler Slang avec CyKine_SHADERS_DIR Physique Implémenter IPhysicsRigBridge , ou utiliser l'adaptateur optionnel Cyphys Terrain / CyVekyr Implémenter ITerrainRaycastProvider ; fournir le haut relatif au personnage ECS / CyOrbe Conserver une instance d'animation par personnage CPU et mettre à jour le gestionnaire de tiers une fois par monde Audio / CyPhonyr Consommer les notifies pondérés et piloter les overrides faciaux par les visèmes Meshlets / Cyprisme Consommer les mêmes dispositions GpuMat3x4 , GpuDualQuat et influences L'hôte ordonnance les tâches avec IJobSystem , avance la physique et soumet le travail GPU. Appliquez les deltas de root motion dans la navigation ou le déplacement du personnage sans déplacer deux fois la même racine. cmake_minimum_required(VERSION 3.24) project(Character LANGUAGES CXX) find_package(CyKine 0.2 CONFIG REQUIRED) add_executable(character main.cpp) target_compile_features(character PRIVATE cxx_std_20) target_link_libraries(character PRIVATE CyKine::CyKine) #include <cykine/CyKine.h> #include <cykine/cook/ClipCompressor.h> #include <vector> int main() { using namespace cykine; std::vector<BoneDesc> bones(2); bones[0].name = \"root\"; bones[1].name = \"child\"; bones[1].parent = 0; bones[1].bindLocal.translation = {0, 0, 100.0f}; Skeleton skeleton; if (failed(Skeleton::build(bones, skeleton))) return 1; RawAnimClip raw; raw.name = \"spin\"; raw.frameCount = 31; raw.tracks.resize(2); for (cysokl::u32 f = 0; f < raw.frameCount; ++f) raw.tracks[1].rotations.push_back(cyskalyr::Quat::fromAxisAngle( cyskalyr::Vec3::up(), 0.1f * static_cast<float>(f))); AnimClip clip; if (failed(compressClip(skeleton, raw, CompressionSettings{}, clip))) return 2; ClipSampler sampler; LocalPose local; ModelPose model; SkinPalette palette; if (failed(sampler.create(skeleton)) || failed(local.create(skeleton)) || failed(model.create(skeleton)) || failed(palette.create(skeleton))) return 3; sampler.sample(clip, 0.25f, local); localToModel(skeleton, local, model); buildSkinPalette(skeleton, model, palette); return 0; }",
+      "headings": [
+        {
+          "id": "cmake",
+          "text": "Lier le package",
+          "level": 2
+        },
+        {
+          "id": "pose",
+          "text": "Évaluer une pose",
+          "level": 2
+        },
+        {
+          "id": "engine",
+          "text": "Raccorder le moteur",
+          "level": 2
+        }
+      ],
+      "anchors": [
+        "L1",
+        "L2",
+        "L3",
+        "L4",
+        "L5",
+        "L6",
+        "code-2-L1",
+        "code-2-L2",
+        "code-2-L3",
+        "code-2-L4",
+        "code-2-L5",
+        "code-2-L6",
+        "code-2-L7",
+        "code-2-L8",
+        "code-2-L9",
+        "code-2-L10",
+        "code-2-L11",
+        "code-2-L12",
+        "code-2-L13",
+        "code-2-L14",
+        "code-2-L15",
+        "code-2-L16",
+        "code-2-L17",
+        "code-2-L18",
+        "code-2-L19",
+        "code-2-L20",
+        "code-2-L21",
+        "code-2-L22",
+        "code-2-L23",
+        "code-2-L24",
+        "code-2-L25",
+        "code-2-L26",
+        "code-2-L27",
+        "code-2-L28",
+        "code-2-L29",
+        "code-2-L30",
+        "code-2-L31",
+        "code-2-L32",
+        "code-2-L33",
+        "code-2-L34",
+        "code-2-L35"
+      ],
+      "searchSections": [
+        {
+          "anchor": "cmake",
+          "start": 18,
+          "end": 686
+        },
+        {
+          "anchor": "pose",
+          "start": 706,
+          "end": 2417
+        },
+        {
+          "anchor": "engine",
+          "start": 2440,
+          "end": 3299
+        }
+      ],
+      "languages": [
+        "cmake",
+        "cpp"
+      ],
+      "code": "cmake_minimum_required(VERSION 3.24)\nproject(Character LANGUAGES CXX)\nfind_package(CyKine 0.2 CONFIG REQUIRED)\nadd_executable(character main.cpp)\ntarget_compile_features(character PRIVATE cxx_std_20)\ntarget_link_libraries(character PRIVATE CyKine::CyKine)\n#include <cykine/CyKine.h>\n#include <cykine/cook/ClipCompressor.h>\n#include <vector>\n\nint main() {\n    using namespace cykine;\n    std::vector<BoneDesc> bones(2);\n    bones[0].name = \"root\";\n    bones[1].name = \"child\";\n    bones[1].parent = 0;\n    bones[1].bindLocal.translation = {0, 0, 100.0f};\n    Skeleton skeleton;\n    if (failed(Skeleton::build(bones, skeleton))) return 1;\n\n    RawAnimClip raw;\n    raw.name = \"spin\";\n    raw.frameCount = 31;\n    raw.tracks.resize(2);\n    for (cysokl::u32 f = 0; f < raw.frameCount; ++f)\n        raw.tracks[1].rotations.push_back(cyskalyr::Quat::fromAxisAngle(\n            cyskalyr::Vec3::up(), 0.1f * static_cast<float>(f)));\n    AnimClip clip;\n    if (failed(compressClip(skeleton, raw, CompressionSettings{}, clip))) return 2;\n\n    ClipSampler sampler;\n    LocalPose local;\n    ModelPose model;\n    SkinPalette palette;\n    if (failed(sampler.create(skeleton)) || failed(local.create(skeleton)) ||\n        failed(model.create(skeleton)) || failed(palette.create(skeleton))) return 3;\n    sampler.sample(clip, 0.25f, local);\n    localToModel(skeleton, local, model);\n    buildSkinPalette(skeleton, model, palette);\n    return 0;\n}",
+      "assets": [],
+      "links": [],
+      "kind": "guide",
+      "revision": "127e44321f74"
+    },
+    {
+      "id": "licenses",
+      "title": "Licences",
+      "description": "Comprendre les licences de CyKine et des composants.",
+      "section": "CyKine",
+      "order": 100,
+      "parent": "overview",
+      "sourceRevision": "1",
+      "locale": "fr",
+      "html": "<h2 id=\"cykine\">CyKine<a class=\"heading-anchor\" href=\"#/fr/licenses/cykine\" aria-label=\"Lien vers CyKine\">#</a></h2><p>CyKine est distribué sous licence MIT. Copyright (c) 2026 MrMybal CyberAlien. Conservez sa notice de licence lors de la distribution de copies ou de parties substantielles.</p>\n<h2 id=\"components\">Composants<a class=\"heading-anchor\" href=\"#/fr/licenses/components\" aria-label=\"Lien vers Composants\">#</a></h2><table>\n<thead>\n<tr>\n<th>Composant</th>\n<th>Licence</th>\n<th>Périmètre</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>CySkalyr 0.10</td>\n<td>MIT</td>\n<td>Dépendance mathématique requise</td>\n</tr>\n<tr>\n<td>CySokl 0.2</td>\n<td>MIT</td>\n<td>Types de base et détection du CPU requis</td>\n</tr>\n<tr>\n<td>cgltf 1.15</td>\n<td>MIT, Johannes Kuhlmann</td>\n<td>Vendorisé, uniquement pour l&#39;importeur glTF optionnel</td>\n</tr>\n<tr>\n<td>Cyphys 0.3.1</td>\n<td>MIT</td>\n<td>Dépendance du pont physique optionnel ; conserver ses notices tierces distribuées</td>\n</tr>\n<tr>\n<td>CyDoc 0.2.0</td>\n<td>MIT</td>\n<td>Lecteur de cette documentation, indépendant de l&#39;exécution C++</td>\n</tr>\n<tr>\n<td>marked, PrismJS, esbuild</td>\n<td>MIT</td>\n<td>Outils de génération de la documentation</td>\n</tr>\n</tbody></table>\n<p>Les notices complètes CyKine/cgltf accompagnent la bibliothèque installée sous <code>share/CyKine/</code>. La notice CyDoc du lecteur est distribuée dans <code>DocData/assets/notices/CyDoc.LICENSE.txt</code>. Les installations des dépendances fournissent leurs propres notices complètes. Cet index ne remplace pas ces textes.</p>\n",
+      "text": "CyKine # CyKine est distribué sous licence MIT. Copyright (c) 2026 MrMybal CyberAlien. Conservez sa notice de licence lors de la distribution de copies ou de parties substantielles. Composants # Composant Licence Périmètre CySkalyr 0.10 MIT Dépendance mathématique requise CySokl 0.2 MIT Types de base et détection du CPU requis cgltf 1.15 MIT, Johannes Kuhlmann Vendorisé, uniquement pour l'importeur glTF optionnel Cyphys 0.3.1 MIT Dépendance du pont physique optionnel ; conserver ses notices tierces distribuées CyDoc 0.2.0 MIT Lecteur de cette documentation, indépendant de l'exécution C++ marked, PrismJS, esbuild MIT Outils de génération de la documentation Les notices complètes CyKine/cgltf accompagnent la bibliothèque installée sous share/CyKine/ . La notice CyDoc du lecteur est distribuée dans DocData/assets/notices/CyDoc.LICENSE.txt . Les installations des dépendances fournissent leurs propres notices complètes. Cet index ne remplace pas ces textes.",
+      "headings": [
+        {
+          "id": "cykine",
+          "text": "CyKine",
+          "level": 2
+        },
+        {
+          "id": "components",
+          "text": "Composants",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "cykine",
+          "start": 9,
+          "end": 181
+        },
+        {
+          "anchor": "components",
+          "start": 195,
+          "end": 966
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [],
+      "links": [],
+      "kind": "guide",
+      "revision": "e653588d8bda"
+    },
+    {
+      "id": "overview",
+      "title": "CyKine 0.2.0",
+      "description": "Animation squelettique, rigging procédural, animation physique et foules GPU.",
+      "section": "CyKine",
+      "order": 0,
+      "sourceRevision": "1",
+      "locale": "fr",
+      "html": "<p>CyKine est la bibliothèque d&#39;animation C++20 et Slang de Cyngine. Elle permet aux développeurs de moteurs de partager les clips entre personnages CPU, rigs physiques et foules GPU. Elle utilise CySkalyr 0.10 pour les mathématiques et CySokl 0.2 pour les types de base et la détection du CPU.</p>\n<h2 id=\"start\">Commencer<a class=\"heading-anchor\" href=\"#/fr/overview/start\" aria-label=\"Lien vers Commencer\">#</a></h2><ol>\n<li><a href=\"#/fr/quickstart\">Compilez et installez</a> la bibliothèque et ses dépendances.</li>\n<li><a href=\"#/fr/integration\">Intégrez un premier personnage</a> avec le package CMake installé.</li>\n<li>Choisissez les <a href=\"#/fr/animation\">graphes d&#39;animation et le motion matching</a>, le <a href=\"#/fr/rigging\">rigging procédural</a>, l&#39;<a href=\"#/fr/physical\">animation physique</a> ou les <a href=\"#/fr/gpu\">foules GPU</a>.</li>\n<li><a href=\"#/fr/assets\">Importez et cuisez les assets</a>, puis consultez le <a href=\"#/fr/api\">plan de l&#39;API publique</a>.</li>\n</ol>\n<h2 id=\"coordinates\">Repère et unités<a class=\"heading-anchor\" href=\"#/fr/overview/coordinates\" aria-label=\"Lien vers Repère et unités\">#</a></h2><p>Le repère Cyngine est main gauche : <strong>+X avant, +Y droite, +Z haut</strong>. Les longueurs sont en centimètres, les angles en radians et le temps en secondes. Un mètre vaut 100 unités. Raideur, amortissement et couple angulaires utilisent les unités correspondantes en kg·cm² ; 1 N·m vaut 10 000 kg·cm²/s². Ne mélangez pas de constantes en mètres avec ces API.</p>\n<p>L&#39;importeur glTF convertit par <code>cyskalyr::kGltfFrame</code>. Les poses sans échelle utilisent <code>cyskalyr::RigidTransform</code> ; les poses monde de Cyphys utilisent <code>cyskalyr::WorldRigidTransform</code>.</p>\n<h2 id=\"pipeline\">Pipeline d&#39;exécution<a class=\"heading-anchor\" href=\"#/fr/overview/pipeline\" aria-label=\"Lien vers Pipeline d&#39;exécution\">#</a></h2><figure class=\"diagram\"><svg role=\"img\" aria-label=\"Évaluation d&#39;un personnage\" aria-describedby=\"diagram-description-overview-0\" viewBox=\"0 0 710 100\" width=\"710\" height=\"100\" xmlns=\"http://www.w3.org/2000/svg\"><defs><marker id=\"arrow-overview-0\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" markerWidth=\"6\" markerHeight=\"6\" orient=\"auto-start-reverse\"><path d=\"M0 0 10 5 0 10Z\" style=\"fill:var(--accent,#278169);stroke:none\"/></marker></defs><path d=\"M210 31L240 31\" marker-end=\"url(#arrow-overview-0)\"/><path d=\"M450 31L480 31\" marker-end=\"url(#arrow-overview-0)\"/><rect x=\"0\" y=\"0\" width=\"210\" height=\"62\" rx=\"8\"/><text text-anchor=\"middle\" font-weight=\"600\"><tspan x=\"105\" y=\"35\">Clips et graphe</tspan></text><rect x=\"240\" y=\"0\" width=\"210\" height=\"62\" rx=\"8\"/><text text-anchor=\"middle\" font-weight=\"600\"><tspan x=\"345\" y=\"35\">IK et physique</tspan></text><rect x=\"480\" y=\"0\" width=\"210\" height=\"62\" rx=\"8\"/><text text-anchor=\"middle\" font-weight=\"600\"><tspan x=\"585\" y=\"35\">Palette de skinning</tspan></text></svg><figcaption>Évaluation d&#39;un personnage</figcaption><details class=\"diagram-description\" id=\"diagram-description-overview-0\"><summary>Lire l’explication du schéma</summary><p>Évaluer l&#39;animation, appliquer les contraintes procédurales, puis produire la palette de skinning destinée au moteur de rendu.</p><p>Éléments: Clips et graphe · IK et physique · Palette de skinning</p><ol><li>Clips et graphe → IK et physique</li><li>IK et physique → Palette de skinning</li></ol></details></figure><p>L&#39;hôte gère le rendu et l&#39;avancement de la physique. CyKine fournit poses, dispositions GPU partagées, buffers d&#39;atlas et adaptateurs optionnels. Consultez l&#39;<a href=\"#/fr/integration/engine\">intégration</a>.</p>\n<h2 id=\"compatibility\">Compatibilité des versions<a class=\"heading-anchor\" href=\"#/fr/overview/compatibility\" aria-label=\"Lien vers Compatibilité des versions\">#</a></h2><p>La version 0.2.0 change les types de l&#39;API, les unités et le format binaire de la 0.1. Les assets utilisent le format <code>.cykine</code> <strong>2</strong> ; recuisez les assets du format 1 depuis leurs sources originales. Consultez la <a href=\"#/fr/assets/compatibility\">compatibilité des assets</a> et le <a href=\"#/fr/troubleshooting\">dépannage</a>.</p>\n",
+      "text": "CyKine est la bibliothèque d'animation C++20 et Slang de Cyngine. Elle permet aux développeurs de moteurs de partager les clips entre personnages CPU, rigs physiques et foules GPU. Elle utilise CySkalyr 0.10 pour les mathématiques et CySokl 0.2 pour les types de base et la détection du CPU. Commencer # Compilez et installez la bibliothèque et ses dépendances. Intégrez un premier personnage avec le package CMake installé. Choisissez les graphes d'animation et le motion matching , le rigging procédural , l' animation physique ou les foules GPU . Importez et cuisez les assets , puis consultez le plan de l'API publique . Repère et unités # Le repère Cyngine est main gauche : +X avant, +Y droite, +Z haut . Les longueurs sont en centimètres, les angles en radians et le temps en secondes. Un mètre vaut 100 unités. Raideur, amortissement et couple angulaires utilisent les unités correspondantes en kg·cm² ; 1 N·m vaut 10 000 kg·cm²/s². Ne mélangez pas de constantes en mètres avec ces API. L'importeur glTF convertit par cyskalyr::kGltfFrame . Les poses sans échelle utilisent cyskalyr::RigidTransform ; les poses monde de Cyphys utilisent cyskalyr::WorldRigidTransform . Pipeline d'exécution # Clips et graphe IK et physique Palette de skinning Évaluation d'un personnage Lire l’explication du schéma Évaluer l'animation, appliquer les contraintes procédurales, puis produire la palette de skinning destinée au moteur de rendu. Éléments: Clips et graphe · IK et physique · Palette de skinning Clips et graphe → IK et physique IK et physique → Palette de skinning L'hôte gère le rendu et l'avancement de la physique. CyKine fournit poses, dispositions GPU partagées, buffers d'atlas et adaptateurs optionnels. Consultez l' intégration . Compatibilité des versions # La version 0.2.0 change les types de l'API, les unités et le format binaire de la 0.1. Les assets utilisent le format .cykine 2 ; recuisez les assets du format 1 depuis leurs sources originales. Consultez la compatibilité des assets et le dépannage .",
+      "headings": [
+        {
+          "id": "start",
+          "text": "Commencer",
+          "level": 2
+        },
+        {
+          "id": "coordinates",
+          "text": "Repère et unités",
+          "level": 2
+        },
+        {
+          "id": "pipeline",
+          "text": "Pipeline d'exécution",
+          "level": 2
+        },
+        {
+          "id": "compatibility",
+          "text": "Compatibilité des versions",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "start",
+          "start": 304,
+          "end": 624
+        },
+        {
+          "anchor": "coordinates",
+          "start": 644,
+          "end": 1176
+        },
+        {
+          "anchor": "pipeline",
+          "start": 1200,
+          "end": 1741
+        },
+        {
+          "anchor": "compatibility",
+          "start": 1771,
+          "end": 2021
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [],
+      "links": [
+        "#/fr/quickstart",
+        "#/fr/integration",
+        "#/fr/animation",
+        "#/fr/rigging",
+        "#/fr/physical",
+        "#/fr/gpu",
+        "#/fr/assets",
+        "#/fr/api",
+        "#/fr/integration/engine",
+        "#/fr/assets/compatibility",
+        "#/fr/troubleshooting"
+      ],
+      "kind": "guide",
+      "revision": "ca8e1003774a"
+    },
+    {
+      "id": "physical",
+      "title": "Animation physique",
+      "description": "Raccorder un rig physique et piloter ragdolls actifs, réflexes et relevés.",
+      "section": "CyKine",
+      "order": 50,
+      "parent": "overview",
+      "sourceRevision": "1",
+      "locale": "fr",
+      "html": "<h2 id=\"bridge\">Pont et profils<a class=\"heading-anchor\" href=\"#/fr/physical/bridge\" aria-label=\"Lien vers Pont et profils\">#</a></h2><p>Implémentez <code>IPhysicsRigBridge</code> pour lire les corps, fournir les cibles cinématiques et les moteurs, ou activez <code>CyKine::CyphysBridge</code> sur Cyphys 0.3.1. CyKine n&#39;avance pas automatiquement un monde physique arbitraire.</p>\n<p><code>PhysicalProfile</code> règle par os raideur, amortissement, limite de couple et poids physique. Commencez par <code>makeAnimated</code>, <code>makeActive</code> ou <code>makeLimp</code> ; mélangez les profils pour les transitions. <code>computePdTorque</code> borne la réponse proportionnelle/dérivée par <code>maxTorque</code>. Gardez les gains angulaires dans les <a href=\"#/fr/overview/coordinates\">unités Cyngine</a>.</p>\n<h2 id=\"recovery\">Équilibre, réflexes et récupération<a class=\"heading-anchor\" href=\"#/fr/physical/recovery\" aria-label=\"Lien vers Équilibre, réflexes et récupération\">#</a></h2><p><code>BalanceController</code> calcule centre de masse, polygone d&#39;appui et capture point, prévoit les pas de rattrapage et attend le contact réel. <code>ReflexBehaviors</code> fournit réactions localisées aux impacts, mains d&#39;amortissement de chute et protection de la tête. <code>PhysicalAnimationController</code> les combine avec les profils, l&#39;IK et <code>RagdollTransition</code>.</p>\n<p>La chaîne d&#39;états est Animated ↔ ActiveRagdoll ↔ FullRagdoll → Resting → GettingUp → Animated. Les seuils de vitesse et de durée au repos déterminent le relevé. L&#39;orientation du torse choisit FaceUp/FaceDown, la racine se réaligne sous le bassin et la pose physique initialise l&#39;inertialisation. Fournissez les clips de relevé adaptés.</p>\n<h2 id=\"cyphys\">Avancer Cyphys<a class=\"heading-anchor\" href=\"#/fr/physical/cyphys\" aria-label=\"Lien vers Avancer Cyphys\">#</a></h2><p>Créez le pont avec le squelette, la liste des os simulés, la pose initiale et la transformation du personnage. Les capsules suivent Z local ; la torsion ConeTwist utilise X local. L&#39;adaptateur exclut des collisions internes les corps articulés et les capsules qui se chevauchent initialement ; <code>disableSelfCollision</code> désactive tous les contacts internes.</p>\n<p>Appelez <code>update()</code> du contrôleur, puis <code>CyphysRigBridge::step(world, dt, 4)</code> pour quatre sous-pas moteurs/physique. Si le moteur avance le monde ailleurs, appelez plutôt <code>applyDrives(h)</code> avant chaque <code>step(h)</code> physique. Gardez un seul responsable de l&#39;avancement du monde. Détruisez le pont pour retirer ses exclusions de collision. Consultez <code>examples/PhysicalAnimationBalanceDemo.cpp</code> pour le parcours du contrôleur.</p>\n",
+      "text": "Pont et profils # Implémentez IPhysicsRigBridge pour lire les corps, fournir les cibles cinématiques et les moteurs, ou activez CyKine::CyphysBridge sur Cyphys 0.3.1. CyKine n'avance pas automatiquement un monde physique arbitraire. PhysicalProfile règle par os raideur, amortissement, limite de couple et poids physique. Commencez par makeAnimated , makeActive ou makeLimp ; mélangez les profils pour les transitions. computePdTorque borne la réponse proportionnelle/dérivée par maxTorque . Gardez les gains angulaires dans les unités Cyngine . Équilibre, réflexes et récupération # BalanceController calcule centre de masse, polygone d'appui et capture point, prévoit les pas de rattrapage et attend le contact réel. ReflexBehaviors fournit réactions localisées aux impacts, mains d'amortissement de chute et protection de la tête. PhysicalAnimationController les combine avec les profils, l'IK et RagdollTransition . La chaîne d'états est Animated ↔ ActiveRagdoll ↔ FullRagdoll → Resting → GettingUp → Animated. Les seuils de vitesse et de durée au repos déterminent le relevé. L'orientation du torse choisit FaceUp/FaceDown, la racine se réaligne sous le bassin et la pose physique initialise l'inertialisation. Fournissez les clips de relevé adaptés. Avancer Cyphys # Créez le pont avec le squelette, la liste des os simulés, la pose initiale et la transformation du personnage. Les capsules suivent Z local ; la torsion ConeTwist utilise X local. L'adaptateur exclut des collisions internes les corps articulés et les capsules qui se chevauchent initialement ; disableSelfCollision désactive tous les contacts internes. Appelez update() du contrôleur, puis CyphysRigBridge::step(world, dt, 4) pour quatre sous-pas moteurs/physique. Si le moteur avance le monde ailleurs, appelez plutôt applyDrives(h) avant chaque step(h) physique. Gardez un seul responsable de l'avancement du monde. Détruisez le pont pour retirer ses exclusions de collision. Consultez examples/PhysicalAnimationBalanceDemo.cpp pour le parcours du contrôleur.",
+      "headings": [
+        {
+          "id": "bridge",
+          "text": "Pont et profils",
+          "level": 2
+        },
+        {
+          "id": "recovery",
+          "text": "Équilibre, réflexes et récupération",
+          "level": 2
+        },
+        {
+          "id": "cyphys",
+          "text": "Avancer Cyphys",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "bridge",
+          "start": 18,
+          "end": 545
+        },
+        {
+          "anchor": "recovery",
+          "start": 584,
+          "end": 1255
+        },
+        {
+          "anchor": "cyphys",
+          "start": 1273,
+          "end": 2034
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [],
+      "links": [
+        "#/fr/overview/coordinates"
+      ],
+      "kind": "guide",
+      "revision": "cc74db6173d5"
+    },
+    {
+      "id": "quickstart",
+      "title": "Compiler et installer",
+      "description": "Préparer les dépendances, choisir un preset et installer le package CMake.",
+      "section": "CyKine",
+      "order": 10,
+      "parent": "overview",
+      "sourceRevision": "1",
+      "locale": "fr",
+      "html": "<h2 id=\"requirements\">Prérequis<a class=\"heading-anchor\" href=\"#/fr/quickstart/requirements\" aria-label=\"Lien vers Prérequis\">#</a></h2><p>Utilisez un compilateur C++20 et CMake 3.24 ou ultérieur. Les presets Windows utilisent Visual Studio 2022 x64 ; les presets Linux portables utilisent Ninja. Android demande une chaîne NDK arm64. Slang est optionnel pour valider les shaders et nécessaire pour compiler les shaders fournis dans votre moteur de rendu.</p>\n<p>Installez <strong>CySkalyr 0.10</strong> et <strong>CySokl 0.2</strong> dans des dépôts voisins. Les préfixes Windows par défaut sont <code>../CySkalyr/build/install</code> et <code>../CySokl/build/install</code> ; les presets Linux utilisent <code>install-linux</code>. Gardez la même variante statique/partagée pour toutes les bibliothèques d&#39;un processus. Pour d&#39;autres emplacements, fournissez <code>CMAKE_PREFIX_PATH</code> à la configuration.</p>\n<h2 id=\"windows\">Compiler sous Windows<a class=\"heading-anchor\" href=\"#/fr/quickstart/windows\" aria-label=\"Lien vers Compiler sous Windows\">#</a></h2><div class=\"code-block\"><div class=\"code-toolbar\"><span>bash</span><button type=\"button\" data-copy-code>Copier</button></div><pre><code class=\"language-bash\"><span class=\"code-line\" id=\"L1\" data-line=\"1\"><span class=\"token function\">git</span> clone https://github.com/MrMybal/CyKine.git</span><span class=\"code-line\" id=\"L2\" data-line=\"2\"><span class=\"token builtin class-name\">cd</span> CyKine</span><span class=\"code-line\" id=\"L3\" data-line=\"3\">python scripts/build.py <span class=\"token parameter variable\">--preset</span> windows-x64-tests --install-prefix build/install</span></code></pre></div><p>Cette commande construit l&#39;exécution, les outils de cuisson, l&#39;importeur glTF et les exemples, puis installe bibliothèques, en-têtes, shaders, fichiers CMake et ce manuel. <code>windows-x64-tests-shared</code> choisit les dépendances CySkalyr/CySokl partagées ; les bibliothèques compilées de CyKine restent statiques.</p>\n<h2 id=\"linux\">Compiler sous Linux<a class=\"heading-anchor\" href=\"#/fr/quickstart/linux\" aria-label=\"Lien vers Compiler sous Linux\">#</a></h2><div class=\"code-block\"><div class=\"code-toolbar\"><span>bash</span><button type=\"button\" data-copy-code>Copier</button></div><pre><code class=\"language-bash\"><span class=\"code-line\" id=\"code-2-L1\" data-line=\"1\">cmake <span class=\"token parameter variable\">--preset</span> portable-tests</span><span class=\"code-line\" id=\"code-2-L2\" data-line=\"2\">cmake <span class=\"token parameter variable\">--build</span> build/portable-tests <span class=\"token parameter variable\">--parallel</span></span><span class=\"code-line\" id=\"code-2-L3\" data-line=\"3\">cmake <span class=\"token parameter variable\">--install</span> build/portable-tests <span class=\"token parameter variable\">--prefix</span> build/install</span></code></pre></div><p>Utilisez <code>portable-tests-shared</code> pour les dépendances de base partagées. Android utilise <code>android-arm64</code> ou <code>android-arm64-shared</code> et <code>scripts/build_android.py</code>.</p>\n<h2 id=\"modules\">Choisir les modules<a class=\"heading-anchor\" href=\"#/fr/quickstart/modules\" aria-label=\"Lien vers Choisir les modules\">#</a></h2><table>\n<thead>\n<tr>\n<th>Option CMake</th>\n<th>Défaut</th>\n<th>Rôle</th>\n</tr>\n</thead>\n<tbody><tr>\n<td><code>CYKINE_BUILD_COOK</code></td>\n<td>ON</td>\n<td>Compression, base de mouvements et cuisson d&#39;atlas</td>\n</tr>\n<tr>\n<td><code>CYKINE_BUILD_GLTF</code></td>\n<td>OFF</td>\n<td>Importeur glTF/GLB ; nécessite Cook</td>\n</tr>\n<tr>\n<td><code>CYKINE_ENABLE_CYPHYS</code></td>\n<td>OFF</td>\n<td>Adaptateur optionnel Cyphys 0.3.1</td>\n</tr>\n<tr>\n<td><code>CYKINE_ENABLE_SIMD</code></td>\n<td>ON</td>\n<td>Noyaux propres aux architectures</td>\n</tr>\n<tr>\n<td><code>CYKINE_DETERMINISTIC</code></td>\n<td>ON</td>\n<td>Compilation flottante stricte</td>\n</tr>\n<tr>\n<td><code>CYKINE_BUILD_EXAMPLES</code></td>\n<td>OFF</td>\n<td>Exemples en ligne de commande</td>\n</tr>\n</tbody></table>\n<p>Les presets de test activent glTF et les exemples. Les presets Cyphys comprennent <code>windows-x64-cyphys</code>, <code>windows-x64-cyphys-shared</code>, <code>portable-cyphys</code>, <code>portable-cyphys-shared</code> et <code>android-arm64-cyphys</code>. Ils attendent les dépendances installées correspondantes ; le préfixe Cyphys Windows statique demande aussi son préfixe Cyprism.</p>\n<p>Suite : <a href=\"#/fr/integration/cmake\">consommer le package</a>.</p>\n",
+      "text": "Prérequis # Utilisez un compilateur C++20 et CMake 3.24 ou ultérieur. Les presets Windows utilisent Visual Studio 2022 x64 ; les presets Linux portables utilisent Ninja. Android demande une chaîne NDK arm64. Slang est optionnel pour valider les shaders et nécessaire pour compiler les shaders fournis dans votre moteur de rendu. Installez CySkalyr 0.10 et CySokl 0.2 dans des dépôts voisins. Les préfixes Windows par défaut sont ../CySkalyr/build/install et ../CySokl/build/install ; les presets Linux utilisent install-linux . Gardez la même variante statique/partagée pour toutes les bibliothèques d'un processus. Pour d'autres emplacements, fournissez CMAKE_PREFIX_PATH à la configuration. Compiler sous Windows # bash Copier git clone https://github.com/MrMybal/CyKine.git cd CyKine python scripts/build.py --preset windows-x64-tests --install-prefix build/install Cette commande construit l'exécution, les outils de cuisson, l'importeur glTF et les exemples, puis installe bibliothèques, en-têtes, shaders, fichiers CMake et ce manuel. windows-x64-tests-shared choisit les dépendances CySkalyr/CySokl partagées ; les bibliothèques compilées de CyKine restent statiques. Compiler sous Linux # bash Copier cmake --preset portable-tests cmake --build build/portable-tests --parallel cmake --install build/portable-tests --prefix build/install Utilisez portable-tests-shared pour les dépendances de base partagées. Android utilise android-arm64 ou android-arm64-shared et scripts/build_android.py . Choisir les modules # Option CMake Défaut Rôle CYKINE_BUILD_COOK ON Compression, base de mouvements et cuisson d'atlas CYKINE_BUILD_GLTF OFF Importeur glTF/GLB ; nécessite Cook CYKINE_ENABLE_CYPHYS OFF Adaptateur optionnel Cyphys 0.3.1 CYKINE_ENABLE_SIMD ON Noyaux propres aux architectures CYKINE_DETERMINISTIC ON Compilation flottante stricte CYKINE_BUILD_EXAMPLES OFF Exemples en ligne de commande Les presets de test activent glTF et les exemples. Les presets Cyphys comprennent windows-x64-cyphys , windows-x64-cyphys-shared , portable-cyphys , portable-cyphys-shared et android-arm64-cyphys . Ils attendent les dépendances installées correspondantes ; le préfixe Cyphys Windows statique demande aussi son préfixe Cyprism. Suite : consommer le package . git clone https://github.com/MrMybal/CyKine.git cd CyKine python scripts/build.py --preset windows-x64-tests --install-prefix build/install cmake --preset portable-tests cmake --build build/portable-tests --parallel cmake --install build/portable-tests --prefix build/install",
+      "headings": [
+        {
+          "id": "requirements",
+          "text": "Prérequis",
+          "level": 2
+        },
+        {
+          "id": "windows",
+          "text": "Compiler sous Windows",
+          "level": 2
+        },
+        {
+          "id": "linux",
+          "text": "Compiler sous Linux",
+          "level": 2
+        },
+        {
+          "id": "modules",
+          "text": "Choisir les modules",
+          "level": 2
+        }
+      ],
+      "anchors": [
+        "L1",
+        "L2",
+        "L3",
+        "code-2-L1",
+        "code-2-L2",
+        "code-2-L3"
+      ],
+      "searchSections": [
+        {
+          "anchor": "requirements",
+          "start": 12,
+          "end": 692
+        },
+        {
+          "anchor": "windows",
+          "start": 717,
+          "end": 1174
+        },
+        {
+          "anchor": "linux",
+          "start": 1197,
+          "end": 1499
+        },
+        {
+          "anchor": "modules",
+          "start": 1522,
+          "end": 2258
+        }
+      ],
+      "languages": [
+        "bash"
+      ],
+      "code": "git clone https://github.com/MrMybal/CyKine.git\ncd CyKine\npython scripts/build.py --preset windows-x64-tests --install-prefix build/install\ncmake --preset portable-tests\ncmake --build build/portable-tests --parallel\ncmake --install build/portable-tests --prefix build/install",
+      "assets": [],
+      "links": [
+        "#/fr/integration/cmake"
+      ],
+      "kind": "guide",
+      "revision": "b4de4b06e670"
+    },
+    {
+      "id": "rigging",
+      "title": "Rigging procédural",
+      "description": "Utiliser IK, contacts au sol, retargeting, mouvements secondaires et morphs faciaux.",
+      "section": "CyKine",
+      "order": 40,
+      "parent": "overview",
+      "sourceRevision": "1",
+      "locale": "fr",
+      "html": "<h2 id=\"ik\">Choisir un solveur IK<a class=\"heading-anchor\" href=\"#/fr/rigging/ik\" aria-label=\"Lien vers Choisir un solveur IK\">#</a></h2><table>\n<thead>\n<tr>\n<th>Solveur</th>\n<th>Usage</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>Two-Bone</td>\n<td>Bras et jambes ; pôle, portée adoucie, limites d&#39;angle et alignement de l&#39;effecteur</td>\n</tr>\n<tr>\n<td>Aim / Look-At</td>\n<td>Regard réparti le long d&#39;une chaîne avec limite conique</td>\n</tr>\n<tr>\n<td>FABRIK</td>\n<td>Chaînes itératives avec cônes articulaires et gestion des cibles inatteignables</td>\n</tr>\n<tr>\n<td>Full-Body IK</td>\n<td>Effecteurs multiples, ajustement du bassin et réponse du haut du corps</td>\n</tr>\n</tbody></table>\n<p>Les solveurs travaillent sur les paires de poses locale/modèle dans l&#39;espace du personnage et actualisent le sous-arbre concerné. <code>IkResult::distanceError</code> est en cm ; <code>angleError</code> est en radians. Vérifiez le résultat pertinent à la place du champ <code>error</code> supprimé de la 0.1.</p>\n<h2 id=\"feet\">Verrouiller les pieds au terrain<a class=\"heading-anchor\" href=\"#/fr/rigging/feet\" aria-label=\"Lien vers Verrouiller les pieds au terrain\">#</a></h2><p>Fournissez <code>ITerrainRaycastProvider</code>. FootLock lance les rayons dans la direction opposée au haut du personnage, gère escaliers et surfaces orientées, verrouille les pieds plantés et les libère au-delà de <code>unlockDistance</code>. Réglez la hauteur de cheville et tous les seuils de distance en cm. Fournissez l&#39;orientation réelle du personnage pour les murs et plafonds. Le bassin suit l&#39;appui le plus bas ; les pieds en vol conservent leur dégagement animé.</p>\n<h2 id=\"retarget\">Transférer et enrichir le mouvement<a class=\"heading-anchor\" href=\"#/fr/rigging/retarget\" aria-label=\"Lien vers Transférer et enrichir le mouvement\">#</a></h2><p>Le retargeting transfère les rotations en espace modèle avec compensation de pose de référence, adapte translation des hanches et root motion au rapport des hauteurs de hanches et peut corriger les pieds par IK. <code>alignBindDirections</code> gère les directions de référence différentes, comme les poses T/A.</p>\n<p>SecondaryMotion utilise des chaînes Verlet amorties à sous-pas fixes, avec contraintes de longueur et limites angulaires. Initialisez les chaînes depuis la pose animée ; conservez des sous-pas stables pour capes, queues ou antennes.</p>\n<h2 id=\"facial\">Animation faciale<a class=\"heading-anchor\" href=\"#/fr/rigging/facial\" aria-label=\"Lien vers Animation faciale\">#</a></h2><p>FacialRig associe 52 canaux ARKit aux morph targets creux, couples correctifs et pilotes d&#39;os. Liez les courbes de clip avec <code>bindClip</code>, puis ajoutez des overrides procéduraux de clignement ou de visèmes avec <code>setOverride</code>. <code>MorphTargetSet</code> stocke les deltas creux de position/normale. Consultez <code>examples/RetargetingAndFacialDemo.cpp</code>.</p>\n",
+      "text": "Choisir un solveur IK # Solveur Usage Two-Bone Bras et jambes ; pôle, portée adoucie, limites d'angle et alignement de l'effecteur Aim / Look-At Regard réparti le long d'une chaîne avec limite conique FABRIK Chaînes itératives avec cônes articulaires et gestion des cibles inatteignables Full-Body IK Effecteurs multiples, ajustement du bassin et réponse du haut du corps Les solveurs travaillent sur les paires de poses locale/modèle dans l'espace du personnage et actualisent le sous-arbre concerné. IkResult::distanceError est en cm ; angleError est en radians. Vérifiez le résultat pertinent à la place du champ error supprimé de la 0.1. Verrouiller les pieds au terrain # Fournissez ITerrainRaycastProvider . FootLock lance les rayons dans la direction opposée au haut du personnage, gère escaliers et surfaces orientées, verrouille les pieds plantés et les libère au-delà de unlockDistance . Réglez la hauteur de cheville et tous les seuils de distance en cm. Fournissez l'orientation réelle du personnage pour les murs et plafonds. Le bassin suit l'appui le plus bas ; les pieds en vol conservent leur dégagement animé. Transférer et enrichir le mouvement # Le retargeting transfère les rotations en espace modèle avec compensation de pose de référence, adapte translation des hanches et root motion au rapport des hauteurs de hanches et peut corriger les pieds par IK. alignBindDirections gère les directions de référence différentes, comme les poses T/A. SecondaryMotion utilise des chaînes Verlet amorties à sous-pas fixes, avec contraintes de longueur et limites angulaires. Initialisez les chaînes depuis la pose animée ; conservez des sous-pas stables pour capes, queues ou antennes. Animation faciale # FacialRig associe 52 canaux ARKit aux morph targets creux, couples correctifs et pilotes d'os. Liez les courbes de clip avec bindClip , puis ajoutez des overrides procéduraux de clignement ou de visèmes avec setOverride . MorphTargetSet stocke les deltas creux de position/normale. Consultez examples/RetargetingAndFacialDemo.cpp .",
+      "headings": [
+        {
+          "id": "ik",
+          "text": "Choisir un solveur IK",
+          "level": 2
+        },
+        {
+          "id": "feet",
+          "text": "Verrouiller les pieds au terrain",
+          "level": 2
+        },
+        {
+          "id": "retarget",
+          "text": "Transférer et enrichir le mouvement",
+          "level": 2
+        },
+        {
+          "id": "facial",
+          "text": "Animation faciale",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "ik",
+          "start": 24,
+          "end": 641
+        },
+        {
+          "anchor": "feet",
+          "start": 677,
+          "end": 1126
+        },
+        {
+          "anchor": "retarget",
+          "start": 1165,
+          "end": 1696
+        },
+        {
+          "anchor": "facial",
+          "start": 1717,
+          "end": 2048
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [],
+      "links": [],
+      "kind": "guide",
+      "revision": "3c34acb866a8"
+    },
+    {
+      "id": "troubleshooting",
+      "title": "Dépannage et limites",
+      "description": "Résoudre les problèmes de dépendances, version, repère, SIMD et shaders.",
+      "section": "CyKine",
+      "order": 90,
+      "parent": "overview",
+      "sourceRevision": "1",
+      "locale": "fr",
+      "html": "<h2 id=\"dependencies\">CMake ne trouve pas CySkalyr<a class=\"heading-anchor\" href=\"#/fr/troubleshooting/dependencies\" aria-label=\"Lien vers CMake ne trouve pas CySkalyr\">#</a></h2><p>Vérifiez les préfixes installés, pas seulement les dossiers source. Pointez <code>CMAKE_PREFIX_PATH</code> vers les installations CyKine, CySkalyr et CySokl. Choisissez la même variante statique/partagée. Si une DLL manque, déployez les dépendances partagées à côté de l&#39;exécutable ou sur le chemin de recherche des bibliothèques. Le script de construction de CyKine copie les DLL d&#39;exécution pour ses propres cibles Windows.</p>\n<h2 id=\"version\">Les assets retournent VersionMismatch<a class=\"heading-anchor\" href=\"#/fr/troubleshooting/version\" aria-label=\"Lien vers Les assets retournent VersionMismatch\">#</a></h2><p>Examinez le message du lecteur. Recuisez les fichiers du format 1 depuis leurs sources avec CyKine 0.2 ; renommer le fichier ne change ni son repère ni sa disposition binaire. Consultez la <a href=\"#/fr/assets/compatibility\">compatibilité des assets</a>.</p>\n<h2 id=\"units\">Les personnages sont tournés ou 100 fois trop grands<a class=\"heading-anchor\" href=\"#/fr/troubleshooting/units\" aria-label=\"Lien vers Les personnages sont tournés ou 100 fois trop grands\">#</a></h2><p>Vérifiez +X avant, +Y droite, +Z haut et les cm dans tout l&#39;hôte. Pour glTF, <code>unitScale</code> est en mètres par unité du fichier ; ne convertissez pas une seconde fois en cm après l&#39;import. Réglez la gravité sur <code>(0, 0, -981)</code> pour une gravité terrestre en cm/s².</p>\n<h2 id=\"simd\">Le SIMD ou le déterminisme diffère<a class=\"heading-anchor\" href=\"#/fr/troubleshooting/simd\" aria-label=\"Lien vers Le SIMD ou le déterminisme diffère\">#</a></h2><p>Utilisez <code>CYSOKL_MAX_CPU_BACKEND</code> pour plafonner le palier Cyngine commun : par exemple <code>scalar</code>, <code>sse2</code>, <code>sse42</code>, <code>avx2</code>, <code>avx512</code>, <code>neon</code> ou <code>sve</code>, selon les noyaux compilés et le matériel. <code>CYKINE_SIMD</code> est obsolète. N&#39;activez pas fast-math, la contraction FMA ou <code>-march=native</code> global. Examinez <code>libraryFloatEnvironmentIsStrict()</code> et conservez le pas de temps et l&#39;ordre des entrées. Le palier demandé peut être limité aux noyaux disponibles.</p>\n<h2 id=\"shaders\">Les shaders ne trouvent pas les en-têtes partagés<a class=\"heading-anchor\" href=\"#/fr/troubleshooting/shaders\" aria-label=\"Lien vers Les shaders ne trouvent pas les en-têtes partagés\">#</a></h2><p>Passez le <code>CyKine_SHADERS_DIR</code> installé comme racine d&#39;inclusion et copiez tout l&#39;arbre des shaders. Ne passez pas uniquement son sous-dossier <code>cykine</code>. Vérifiez la présence de <code>cykine/shared/GpuAnimDriver.h</code>.</p>\n<h2 id=\"limits\">Limites des plateformes et du rendu<a class=\"heading-anchor\" href=\"#/fr/troubleshooting/limits\" aria-label=\"Lien vers Limites des plateformes et du rendu\">#</a></h2><p>La validation existante du projet couvre Windows x64, Linux x64 et Android arm64 sur Meta Quest 3. macOS, Windows ARM64 et l&#39;exécution des noyaux SVE ne sont pas établis par cette validation. La soumission GPU et le rendu relèvent de l&#39;hôte ; compiler Slang ne lance pas un moteur de rendu. Le suivi des problèmes du dépôt est <a href=\"https://github.com/MrMybal/CyKine/issues\" target=\"_blank\" rel=\"noopener noreferrer\">GitHub Issues</a>.</p>\n",
+      "text": "CMake ne trouve pas CySkalyr # Vérifiez les préfixes installés, pas seulement les dossiers source. Pointez CMAKE_PREFIX_PATH vers les installations CyKine, CySkalyr et CySokl. Choisissez la même variante statique/partagée. Si une DLL manque, déployez les dépendances partagées à côté de l'exécutable ou sur le chemin de recherche des bibliothèques. Le script de construction de CyKine copie les DLL d'exécution pour ses propres cibles Windows. Les assets retournent VersionMismatch # Examinez le message du lecteur. Recuisez les fichiers du format 1 depuis leurs sources avec CyKine 0.2 ; renommer le fichier ne change ni son repère ni sa disposition binaire. Consultez la compatibilité des assets . Les personnages sont tournés ou 100 fois trop grands # Vérifiez +X avant, +Y droite, +Z haut et les cm dans tout l'hôte. Pour glTF, unitScale est en mètres par unité du fichier ; ne convertissez pas une seconde fois en cm après l'import. Réglez la gravité sur (0, 0, -981) pour une gravité terrestre en cm/s². Le SIMD ou le déterminisme diffère # Utilisez CYSOKL_MAX_CPU_BACKEND pour plafonner le palier Cyngine commun : par exemple scalar , sse2 , sse42 , avx2 , avx512 , neon ou sve , selon les noyaux compilés et le matériel. CYKINE_SIMD est obsolète. N'activez pas fast-math, la contraction FMA ou -march=native global. Examinez libraryFloatEnvironmentIsStrict() et conservez le pas de temps et l'ordre des entrées. Le palier demandé peut être limité aux noyaux disponibles. Les shaders ne trouvent pas les en-têtes partagés # Passez le CyKine_SHADERS_DIR installé comme racine d'inclusion et copiez tout l'arbre des shaders. Ne passez pas uniquement son sous-dossier cykine . Vérifiez la présence de cykine/shared/GpuAnimDriver.h . Limites des plateformes et du rendu # La validation existante du projet couvre Windows x64, Linux x64 et Android arm64 sur Meta Quest 3. macOS, Windows ARM64 et l'exécution des noyaux SVE ne sont pas établis par cette validation. La soumission GPU et le rendu relèvent de l'hôte ; compiler Slang ne lance pas un moteur de rendu. Le suivi des problèmes du dépôt est GitHub Issues .",
+      "headings": [
+        {
+          "id": "dependencies",
+          "text": "CMake ne trouve pas CySkalyr",
+          "level": 2
+        },
+        {
+          "id": "version",
+          "text": "Les assets retournent VersionMismatch",
+          "level": 2
+        },
+        {
+          "id": "units",
+          "text": "Les personnages sont tournés ou 100 fois trop grands",
+          "level": 2
+        },
+        {
+          "id": "simd",
+          "text": "Le SIMD ou le déterminisme diffère",
+          "level": 2
+        },
+        {
+          "id": "shaders",
+          "text": "Les shaders ne trouvent pas les en-têtes partagés",
+          "level": 2
+        },
+        {
+          "id": "limits",
+          "text": "Limites des plateformes et du rendu",
+          "level": 2
+        }
+      ],
+      "anchors": [],
+      "searchSections": [
+        {
+          "anchor": "dependencies",
+          "start": 31,
+          "end": 443
+        },
+        {
+          "anchor": "version",
+          "start": 484,
+          "end": 699
+        },
+        {
+          "anchor": "units",
+          "start": 755,
+          "end": 1009
+        },
+        {
+          "anchor": "simd",
+          "start": 1047,
+          "end": 1478
+        },
+        {
+          "anchor": "shaders",
+          "start": 1531,
+          "end": 1736
+        },
+        {
+          "anchor": "limits",
+          "start": 1775,
+          "end": 2117
+        }
+      ],
+      "languages": [],
+      "code": "",
+      "assets": [],
+      "links": [
+        "#/fr/assets/compatibility",
+        "https://github.com/MrMybal/CyKine/issues"
+      ],
+      "kind": "guide",
+      "revision": "405194ebc33b"
+    }
+  ]
+}

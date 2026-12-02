@@ -8,7 +8,7 @@ unifié 4 tiers CPU ↔ GPU BAT ↔ GPU VAT. C++20 pur + Slang, licence MIT.
 
 | Cible | Contenu | Dépendances |
 | --- | --- | --- |
-| `CyKine::Core` | core, shared, skeleton, clip, graph, locomotion, rigging, physical, tiers, lecture `.cykine` | STL uniquement |
+| `CyKine::Core` | core, shared, skeleton, clip, graph, locomotion, rigging, physical, tiers, lecture `.cykine` | CySkalyr 0.10, CySokl 0.2, bibliothèque standard C++20 |
 | `CyKine::Cook` | `ClipCompressor`, `MotionDbBuilder`, `BatVatBaker` | `CyKine::Core` |
 | `CyKine::GpuShaders` | interface : propriété `CYKINE_SHADERS_DIR`, shaders `shaders/cykine/*.slang` | `CyKine::Core` |
 | `CyKine::Gltf` (opt-in `CYKINE_BUILD_GLTF`) | `importGltfFile` / `importGltfMemory` (cgltf 1.15 vendorisé) | `CyKine::Cook` |
@@ -55,7 +55,7 @@ le parallélisme par `IJobSystem`.
 
 | Dossier | Rôle |
 | --- | --- |
-| `core/` | `Types` (Vec3, Quat, Transform, Mat3x4, DualQuat, SoaTransform4/8), `Cpu`, `Memory`, `FrameAllocator`, `Hash` (ids 64 bits FNV-1a), `JobSystem`, `Status`, `Version` |
+| `core/` | `Types` (types de CySkalyr, SoaTransform4/8), `Cpu`, `Memory`, `FrameAllocator`, `Hash` (ids 64 bits FNV-1a), `JobSystem`, `Status`, `Version` |
 | `shared/` | `GpuCommon`, `GpuAnimDriver` (32 o), `GpuSkinPalette` — compilés tels quels en C++20 et Slang |
 | `skeleton/` | `Skeleton`, `Pose` (LocalPose / ModelPose / SkinPalette / MorphWeights / BoneMask / EvalContext), `Retargeting` |
 | `clip/` | `AnimClip` (brut + compressé), `ClipSampler`, `AnimNotifies` |

@@ -1,0 +1,5 @@
+.CyDocBuild/** text eol=lf
+Documentation/** text eol=lf
+README*.md text eol=lf
+VERSION*.md text eol=lf
+*.tgz binary

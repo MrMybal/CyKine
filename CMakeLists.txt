@@ -311,6 +311,7 @@ install(FILES
 install(FILES LICENSE third_party/manifest.json DESTINATION ${CMAKE_INSTALL_DATADIR}/CyKine)
 install(DIRECTORY third_party/licenses/ DESTINATION ${CMAKE_INSTALL_DATADIR}/CyKine/licenses)
 install(DIRECTORY docs/ DESTINATION ${CMAKE_INSTALL_DOCDIR})
+install(DIRECTORY Documentation/ DESTINATION ${CMAKE_INSTALL_DOCDIR}/Documentation)
 
 # ---------------------------------------------------------------------------
 # Validation tests (opt-in)
