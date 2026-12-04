@@ -28,10 +28,11 @@
     },
     {
       "name": "CyInsightLib",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "license": "MIT",
       "repository": "https://github.com/MrMybal/CyInsightLib",
-      "revision": "fc67532b4e4d4a848820e537b594ccb003ef3895",
+      "tag": "v0.1.1",
+      "revision": "bc844721f2c1be0d037cc506be4f7d0d921329a4",
       "noticePath": "third_party/licenses/CyInsightLib.LICENSE.txt",
       "copyrights": [
         "Copyright (c) 2026 Cyberalien"

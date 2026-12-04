@@ -5,7 +5,7 @@ description: Capturer les portées CPU, métriques de charge et diagnostics de C
 section: CyKine
 order: 85
 parent: overview
-sourceRevision: 1
+sourceRevision: 2
 ---
 ## Activer l'instrumentation {#build}
 
@@ -18,11 +18,11 @@ build/windows-x64-trace/Release/cykine_ex_trace.exe build/windows-x64-trace/cyki
 
 Sous Linux, utilisez le preset `portable-trace` et lancez `build/portable-trace/cykine_ex_trace`. L'exemple évalue 120 images et 128 agents, puis indique le nombre d'événements capturés/perdus. Avec le suivi désactivé, le même exemple effectue le calcul sans ouvrir de fichier de trace. Il nécessite le module Cook.
 
-Le preset de suivi utilise les mêmes préfixes des dépendances de base que le preset de test ordinaire. Sans cible fournie par le parent ni package installé, CyKine récupère CyInsightLib depuis GitHub à la révision `fc67532b4e4d4a848820e537b594ccb003ef3895`. Le dépôt privé utilise votre gestionnaire habituel d'identifiants Git. Aucun identifiant ne doit figurer dans les fichiers CMake ou les URL.
+Le preset de suivi utilise les mêmes préfixes des dépendances de base que le preset de test ordinaire. Sans cible fournie par le parent ni package installé, CyKine récupère CyInsightLib depuis son dépôt public GitHub au tag `v0.1.1` (commit `bc844721f2c1be0d037cc506be4f7d0d921329a4`), la version utilisée par toutes les bibliothèques de l'application. Aucun identifiant ne doit figurer dans les fichiers CMake ou les URL.
 
 ## Réutiliser le runtime hôte {#runtime}
 
-Privilégiez la cible `CyInsightLib::CyInsightLib` existante de l'hôte. CyKine la réutilise et exige un runtime **partagé** pour que chaque DLL/plugin instrumenté voie la même session. Vous pouvez aussi fournir un package CyInsightLib 0.1.0 installé dans `CMAKE_PREFIX_PATH`. Réglez `CYKINE_TRACE_FETCH=OFF` pour imposer ces sources et empêcher un téléchargement. `FETCHCONTENT_SOURCE_DIR_CYINSIGHTLIB` peut désigner une copie locale du SDK.
+Privilégiez la cible `CyInsightLib::CyInsightLib` existante de l'hôte. CyKine la réutilise et exige un runtime **partagé** pour que chaque DLL/plugin instrumenté voie la même session. Vous pouvez aussi fournir un package CyInsightLib 0.1.1 installé dans `CMAKE_PREFIX_PATH`. Réglez `CYKINE_TRACE_FETCH=OFF` pour imposer ces sources et empêcher un téléchargement. `FETCHCONTENT_SOURCE_DIR_CYINSIGHTLIB` peut désigner une copie locale du SDK.
 
 CyKine reste statique quel que soit le choix partagé du runtime. `BUILD_SHARED_LIBS` et les options du SDK sont limités à sa configuration. Les packages instrumentés installés exposent `CyKine_HAS_TRACE=ON` et résolvent CyInsightLib par `find_dependency` ; les packages ordinaires exposent OFF. Déployez une seule `CyInsightLib.dll` compatible à côté de l'application sous Windows, ou résolvez la même `.so` dans votre déploiement Linux/Android. Les exemples/tests CyKine copient automatiquement leurs DLL d'exécution sous Windows. Alignez compilateur, architecture, runtime C++ et configuration dans le processus.
 

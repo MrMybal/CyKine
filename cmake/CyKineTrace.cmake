@@ -5,7 +5,7 @@ if(NOT CYKINE_TRACE)
 endif()
 
 if(NOT TARGET CyInsightLib::CyInsightLib)
-    find_package(CyInsightLib 0.1.0 CONFIG QUIET)
+    find_package(CyInsightLib 0.1.1 CONFIG QUIET)
 endif()
 if(NOT TARGET CyInsightLib::CyInsightLib)
     if(NOT CYKINE_TRACE_FETCH)
@@ -14,7 +14,7 @@ if(NOT TARGET CyInsightLib::CyInsightLib)
     include(FetchContent)
     FetchContent_Declare(CyInsightLib
         GIT_REPOSITORY https://github.com/MrMybal/CyInsightLib.git
-        GIT_TAG fc67532b4e4d4a848820e537b594ccb003ef3895
+        GIT_TAG bc844721f2c1be0d037cc506be4f7d0d921329a4 # v0.1.1
         GIT_SUBMODULES "")
     function(cykine_provide_trace_runtime)
         set(BUILD_SHARED_LIBS ON)

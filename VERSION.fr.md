@@ -1,8 +1,12 @@
 # CyKine — Versions
 
-## Non publié
+## 0.3.0 (2026-12-04)
 
-- Instrumentation optionnelle CyInsightLib de CyKine : portées CPU, jauges, avertissements, exemple de capture et intégration du package CMake. Les dépendances restent inchangées.
+Suivi optionnel et base Cyngine actuelle. Mêmes API et format binaire 2 que la 0.2 ; relier avec les nouvelles dépendances.
+
+- **Suivi** : instrumentation optionnelle CyInsightLib de CyKine (`CYKINE_TRACE`) : portées CPU, jauges, avertissements, exemple de capture et intégration du package CMake.
+- **Dépendances** : CySkalyr 0.12.0 (qui exige CySokl 0.3.1) pour `find_package` et le `find_dependency` installé ; le suivi épingle CyInsightLib 0.1.1 (tag `v0.1.1`, commit `bc84472`) et demande 0.1.1 à un package installé. `build_deps.py` construit les préfixes Debug/sanitizers depuis CySokl `a2a6c2d` et CySkalyr `a1414a4`.
+- **Package** : `find_package(CyKine 0.3)` ; la version du package reste compatible au sein d'une version mineure.
 
 ## 0.2.0 (2026-12-01)
 
@@ -47,7 +51,7 @@ Format binaire `.cykine` : 1.0.
 
 ## Limites et suivi
 
-La 0.2.0 change les API, unités et assets de la 0.1 ; recuire les anciens fichiers depuis leurs sources.
+La 0.2 a changé les API, unités et assets de la 0.1 ; recuire les anciens fichiers depuis leurs sources. La 0.3 conserve l'API et les assets de la 0.2.
 macOS, Windows ARM64 et l'exécution SVE ne sont pas vérifiés dans la matrice du projet.
 Le pont Cyphys est optionnel ; le moteur hôte gère le rendu et la physique.
 Aucun statut Alpha/Beta/Stable n'est déclaré dans les métadonnées du projet.

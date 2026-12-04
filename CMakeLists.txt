@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(CyKine VERSION 0.2.0 LANGUAGES CXX)
+project(CyKine VERSION 0.3.0 LANGUAGES CXX)
 
 # The version is written twice (here and in Version.h, which consumers read without CMake): refuse
 # to configure when they differ.
@@ -117,7 +117,7 @@ endfunction()
 # Use the same flavour everywhere (static or shared): a shared CySkalyr requires a shared
 # CySokl, and a process must not mix the two.
 # ---------------------------------------------------------------------------
-find_package(CySkalyr 0.10 CONFIG REQUIRED)
+find_package(CySkalyr 0.12.0 CONFIG REQUIRED)
 message(STATUS "CyKine: CySkalyr ${CySkalyr_VERSION} (${CySkalyr_DIR}), CySokl ${CySokl_VERSION} (${CySokl_DIR})")
 
 # ---------------------------------------------------------------------------

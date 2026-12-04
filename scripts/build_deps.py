@@ -26,9 +26,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build as cykbuild  # noqa: E402
 
-# Commits the port was validated against (CySokl 0.2.0, CySkalyr 0.10.0).
-CYSOKL_COMMIT = "6893421"
-CYSKALYR_COMMIT = "cb58923"
+# Commits CyKine is validated against (CySokl 0.3.1, CySkalyr 0.12.0).
+CYSOKL_COMMIT = "a2a6c2d"
+CYSKALYR_COMMIT = "a1414a4"
 
 VARIANTS = {
     # name: (configuration, sanitizer option suffix or None)

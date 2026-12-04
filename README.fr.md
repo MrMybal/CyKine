@@ -9,7 +9,7 @@
     <td width="400" align="center" valign="middle"><strong>CyKine</strong><br><sub>C++20 · Slang</sub></td>
     <td width="300" align="right" valign="top">
       <p><sub>Licence</sub><br><a href="LICENSE"><strong>MIT</strong></a></p>
-      <p><sub>Version</sub><br><a href="VERSION.fr.md"><strong>0.2.0</strong></a><br><sub>Distribution source</sub></p>
+      <p><sub>Version</sub><br><a href="VERSION.fr.md"><strong>0.3.0</strong></a><br><sub>Distribution source</sub></p>
       <sub>Windows x64 · Linux x64 · Android arm64</sub>
     </td>
   </tr>
@@ -19,7 +19,7 @@
 
 Bibliothèque C++20 et Slang d'animation squelettique, de rigging procédural, d'animation physique et de foules GPU de **Cyngine**, destinée aux développeurs de moteurs et de jeux.
 
-> **0.2.0** — Cette version change les API, les unités et le format des assets de la 0.1. Consultez les [notes de version et limites connues](VERSION.fr.md).
+> **0.3.0** — Suivi CyInsightLib optionnel, CySkalyr 0.12.0 et CySokl 0.3.1. Mêmes API et format `.cykine` que la 0.2. Consultez les [notes de version et limites connues](VERSION.fr.md).
 
 ## Utiliser CyKine
 
@@ -41,14 +41,14 @@ CyKine se construit depuis les sources. Le projet fournit des presets Windows x6
 Après compilation, installez le package avec `--install-prefix build/install`, puis liez-le depuis votre application :
 
 ```cmake
-find_package(CyKine 0.2 CONFIG REQUIRED)
+find_package(CyKine 0.3 CONFIG REQUIRED)
 target_link_libraries(game PRIVATE CyKine::CyKine)
 # CyKine::Core / CyKine::Cook / CyKine::Gltf / CyKine::CyphysBridge
 ```
 
 ## Sources, compilation et dépendances
 
-Prérequis : compilateur **C++20**, **CMake ≥ 3.24**, Python 3 pour les scripts, **CySkalyr 0.10** et **CySokl 0.2** installés dans des dépôts voisins. Les presets Windows attendent `../CySkalyr/build/install` et `../CySokl/build/install` ; Linux utilise `install-linux`. Fournissez `CMAKE_PREFIX_PATH` pour d'autres emplacements. Gardez la même variante statique/partagée dans le processus.
+Prérequis : compilateur **C++20**, **CMake ≥ 3.24**, Python 3 pour les scripts, **CySkalyr 0.12.0** et **CySokl 0.3.1** installés dans des dépôts voisins. Les presets Windows attendent `../CySkalyr/build/install` et `../CySokl/build/install` ; Linux utilise `install-linux`. Fournissez `CMAKE_PREFIX_PATH` pour d'autres emplacements. Gardez la même variante statique/partagée dans le processus.
 
 ```bash
 git clone https://github.com/MrMybal/CyKine.git
@@ -70,11 +70,11 @@ CyKine est sous [licence MIT](LICENSE). Copyright © 2026 MrMybal CyberAlien.
 
 | Bibliothèque · sources | Licence · texte | Utilisation / périmètre |
 | --- | --- | --- |
-| [CySkalyr 0.10](https://github.com/MrMybal/CySkalyr) | [MIT](https://github.com/MrMybal/CySkalyr/blob/main/LICENSE) | Mathématiques, requises |
-| [CySokl 0.2](https://github.com/MrMybal/CySokl) | [MIT](https://github.com/MrMybal/CySokl/blob/main/LICENSE) | Types et détection CPU, requis |
+| [CySkalyr 0.12.0](https://github.com/MrMybal/CySkalyr) | [MIT](https://github.com/MrMybal/CySkalyr/blob/main/LICENSE) | Mathématiques, requises |
+| [CySokl 0.3.1](https://github.com/MrMybal/CySokl) | [MIT](https://github.com/MrMybal/CySokl/blob/main/LICENSE) | Types et détection CPU, requis |
 | [cgltf 1.15](https://github.com/jkuhlmann/cgltf) | [MIT](third_party/licenses/cgltf.LICENSE.txt) | Importeur glTF optionnel, vendorisé |
 | [Cyphys 0.3.1](https://github.com/MrMybal/Cyphys) | [MIT](https://github.com/MrMybal/Cyphys/blob/main/LICENSE) | Pont physique optionnel ; conserver ses notices tierces |
-| [CyInsightLib 0.1.0](https://github.com/MrMybal/CyInsightLib) | [MIT](third_party/licenses/CyInsightLib.LICENSE.txt) | Runtime partagé optionnel pour le débogage |
+| [CyInsightLib 0.1.1](https://github.com/MrMybal/CyInsightLib) | [MIT](third_party/licenses/CyInsightLib.LICENSE.txt) | Runtime partagé optionnel pour le débogage |
 | [CyDoc 0.2.0](https://github.com/MrMybal/CyDoc) | [MIT](Documentation/DocData/assets/notices/CyDoc.LICENSE.txt) | Lecteur du manuel uniquement |
 | [marked](https://github.com/markedjs/marked) / [PrismJS](https://github.com/PrismJS/prism) / [esbuild](https://github.com/evanw/esbuild) | [MIT: marked](Documentation/DocData/assets/notices/marked.LICENSE.txt) · [PrismJS](Documentation/DocData/assets/notices/prismjs.LICENSE.txt) · [esbuild](Documentation/DocData/assets/notices/esbuild.LICENSE.txt) | Génération du manuel uniquement ; notices dans la chaîne npm |
 

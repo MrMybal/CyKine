@@ -1,6 +1,6 @@
 {
   "name": "CyKine",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "defaultLocale": "en",
   "locales": [
     { "code": "en", "label": "English" },

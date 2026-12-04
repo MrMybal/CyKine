@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end validation of CyKine on the Cyngine base (CySkalyr 0.10, CySokl 0.2).
+"""End-to-end validation of CyKine on the Cyngine base (CySkalyr 0.12.0, CySokl 0.3.1).
 
   1. configure + build the test preset (warnings as errors), run ctest
      (contracts, link test of the Cyngine base, job system stress, regressions of every milestone,

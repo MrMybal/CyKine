@@ -1,6 +1,6 @@
 # CyKine — Handoff consommateurs Cyngine
 
-Contrat d'intégration de CyKine 0.2.0 pour **Cyveyl**, **Cyphys**, **Cyprisme**, **CyOrbe**,
+Contrat d'intégration de CyKine 0.3.0 pour **Cyveyl**, **Cyphys**, **Cyprisme**, **CyOrbe**,
 **CyVekyr** et **CyPhonyr**. Tout ce qui suit est disponible via un package installé :
 
 ```cmake
@@ -11,8 +11,8 @@ target_link_libraries(app PRIVATE CyKine::CyKine)   # Core + Cook + GpuShaders
 
 Variables exportées : `CyKine_SHADERS_DIR` (`share/CyKine/shaders`), `CyKine_SHADER_INCLUDE_DIRS`,
 `CyKine_HAS_COOK`, `CyKine_HAS_GLTF`, `CyKine_HAS_CYPHYS_BRIDGE` ; propriété
-`CYKINE_SHADERS_DIR` sur `CyKine::GpuShaders`. Dépendance transitive : **CySkalyr 0.10** (et, par
-lui, **CySokl 0.2**), retrouvée par `find_dependency` ; le consommateur ajoute leurs préfixes à
+`CYKINE_SHADERS_DIR` sur `CyKine::GpuShaders`. Dépendance transitive : **CySkalyr 0.12.0** (et, par
+lui, **CySokl 0.3.1**), retrouvée par `find_dependency` ; le consommateur ajoute leurs préfixes à
 `CMAKE_PREFIX_PATH`, dans la même variante (statique ou partagée) pour tout le processus. En plus :
 Threads sous POSIX, `Cyphys` si le pont est construit.
 

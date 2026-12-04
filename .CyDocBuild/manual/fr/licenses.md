@@ -5,7 +5,7 @@ description: Comprendre les licences de CyKine et des composants.
 section: CyKine
 order: 100
 parent: overview
-sourceRevision: 2
+sourceRevision: 3
 ---
 ## CyKine {#cykine}
 
@@ -15,11 +15,11 @@ CyKine est distribué sous licence MIT. Copyright (c) 2026 MrMybal CyberAlien. C
 
 | Composant | Licence | Périmètre |
 | --- | --- | --- |
-| CySkalyr 0.10 | MIT | Dépendance mathématique requise |
-| CySokl 0.2 | MIT | Types de base et détection du CPU requis |
+| CySkalyr 0.12.0 | MIT | Dépendance mathématique requise |
+| CySokl 0.3.1 | MIT | Types de base et détection du CPU requis |
 | cgltf 1.15 | MIT, Johannes Kuhlmann | Vendorisé, uniquement pour l'importeur glTF optionnel |
 | Cyphys 0.3.1 | MIT | Dépendance du pont physique optionnel ; conserver ses notices tierces distribuées |
-| CyInsightLib 0.1.0 | MIT, Cyberalien | Runtime partagé optionnel de débogage |
+| CyInsightLib 0.1.1 | MIT, Cyberalien | Runtime partagé optionnel de débogage |
 | CyDoc 0.2.0 | MIT | Lecteur de cette documentation, indépendant de l'exécution C++ |
 | marked, PrismJS, esbuild | MIT | Outils de génération de la documentation |
 

@@ -5,13 +5,13 @@ description: Prepare dependencies, choose a preset and install the CMake package
 section: CyKine
 order: 10
 parent: overview
-revision: 2
+revision: 3
 ---
 ## Requirements {#requirements}
 
 Use a C++20 compiler and CMake 3.24 or later. Windows presets use Visual Studio 2022 x64; portable Linux presets use Ninja. Android presets require an arm64 NDK toolchain. Slang is optional for shader validation and required when compiling the supplied shaders for your renderer.
 
-Install **CySkalyr 0.10** and **CySokl 0.2** in sibling checkouts. Default Windows prefixes are `../CySkalyr/build/install` and `../CySokl/build/install`; Linux presets use `install-linux`. Keep static/shared flavours consistent across all libraries in a process. For other locations, supply `CMAKE_PREFIX_PATH` when configuring.
+Install **CySkalyr 0.12.0** and **CySokl 0.3.1** in sibling checkouts. Default Windows prefixes are `../CySkalyr/build/install` and `../CySokl/build/install`; Linux presets use `install-linux`. Keep static/shared flavours consistent across all libraries in a process. For other locations, supply `CMAKE_PREFIX_PATH` when configuring.
 
 ## Build on Windows {#windows}
 

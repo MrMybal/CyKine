@@ -1,8 +1,12 @@
 # CyKine — Versions
 
-## Unreleased
+## 0.3.0 (2026-12-04)
 
-- Optional CyInsightLib instrumentation in CyKine: CPU scopes, workload gauges, warnings, a capture example and CMake package integration. Dependencies remain unchanged.
+Optional tracing and the current Cyngine base. Same API and binary format 2 as 0.2; relink against the new dependencies.
+
+- **Tracing:** optional CyInsightLib instrumentation in CyKine (`CYKINE_TRACE`): CPU scopes, workload gauges, warnings, a capture example and CMake package integration.
+- **Dependencies:** CySkalyr 0.12.0 (which requires CySokl 0.3.1) for `find_package` and the installed `find_dependency`; tracing pins CyInsightLib 0.1.1 (tag `v0.1.1`, commit `bc84472`) and asks for 0.1.1 from an installed package. `build_deps.py` builds the Debug/sanitizer prefixes from CySokl `a2a6c2d` and CySkalyr `a1414a4`.
+- **Package:** `find_package(CyKine 0.3)`; the package version stays compatible within a minor version.
 
 ## 0.2.0 (2026-12-01)
 
@@ -30,7 +34,7 @@ Binary format at that version: 1.0.
 
 ## Limits and issue tracking
 
-Version 0.2.0 changes 0.1 APIs, units and assets; recook older files from their sources.
+Version 0.2 changed 0.1 APIs, units and assets; recook older files from their sources. 0.3 keeps the 0.2 API and assets.
 macOS, Windows ARM64 and SVE execution are unverified in the project's matrix.
 The Cyphys adapter is optional; the host engine owns rendering and physics stepping.
 No Alpha/Beta/Stable stage is declared in the project metadata.

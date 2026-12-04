@@ -5,7 +5,7 @@ description: Link the installed package and evaluate a first pose.
 section: CyKine
 order: 20
 parent: overview
-revision: 1
+revision: 2
 ---
 ## Link the package {#cmake}
 
@@ -14,7 +14,7 @@ Add the installed CyKine, CySkalyr and CySokl prefixes to `CMAKE_PREFIX_PATH`. U
 ```cmake
 cmake_minimum_required(VERSION 3.24)
 project(Character LANGUAGES CXX)
-find_package(CyKine 0.2 CONFIG REQUIRED)
+find_package(CyKine 0.3 CONFIG REQUIRED)
 add_executable(character main.cpp)
 target_compile_features(character PRIVATE cxx_std_20)
 target_link_libraries(character PRIVATE CyKine::CyKine)

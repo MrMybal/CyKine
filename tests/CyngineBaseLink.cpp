@@ -36,8 +36,8 @@ int main() {
     CYK_CHECK(cyskalyr::linkedVersion() == cyskalyr::kCySkalyrVersion);
     CYK_CHECK(cysokl::linkedVersion() == cysokl::kCySoklVersion);
     CYK_CHECK(cyskalyr::builtAgainstCySoklVersion() == cysokl::linkedVersion());
-    CYK_CHECK(cyskalyr::kCySkalyrVersion.major == 0 && cyskalyr::kCySkalyrVersion.minor == 10);
-    CYK_CHECK(cysokl::kCySoklVersion.major == 0 && cysokl::kCySoklVersion.minor == 2);
+    CYK_CHECK(cyskalyr::kCySkalyrVersion.major == 0 && cyskalyr::kCySkalyrVersion.minor == 12);
+    CYK_CHECK(cysokl::kCySoklVersion.major == 0 && cysokl::kCySoklVersion.minor == 3 && cysokl::kCySoklVersion.patch >= 1);
 #if defined(CYSKALYR_SHARED)
     std::printf("  flavour                            shared\n");
 #else

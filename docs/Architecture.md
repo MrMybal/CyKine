@@ -8,7 +8,7 @@ unifié 4 tiers CPU ↔ GPU BAT ↔ GPU VAT. C++20 pur + Slang, licence MIT.
 
 | Cible | Contenu | Dépendances |
 | --- | --- | --- |
-| `CyKine::Core` | core, shared, skeleton, clip, graph, locomotion, rigging, physical, tiers, lecture `.cykine` | CySkalyr 0.10, CySokl 0.2, bibliothèque standard C++20 |
+| `CyKine::Core` | core, shared, skeleton, clip, graph, locomotion, rigging, physical, tiers, lecture `.cykine` | CySkalyr 0.12.0, CySokl 0.3.1, bibliothèque standard C++20 |
 | `CyKine::Cook` | `ClipCompressor`, `MotionDbBuilder`, `BatVatBaker` | `CyKine::Core` |
 | `CyKine::GpuShaders` | interface : propriété `CYKINE_SHADERS_DIR`, shaders `shaders/cykine/*.slang` | `CyKine::Core` |
 | `CyKine::Gltf` (opt-in `CYKINE_BUILD_GLTF`) | `importGltfFile` / `importGltfMemory` (cgltf 1.15 vendorisé) | `CyKine::Cook` |
